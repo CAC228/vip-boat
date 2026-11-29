@@ -142,9 +142,7 @@ body:not(:has(.hero)) .header .btn--ghost:hover { color: #fff; background: var(-
 .fleet-empty { padding: 42px 0; }
 .fleet-empty p { margin-top: 6px; }
 .fleet-grid { row-gap: 42px; }
-.fleet-card .card__media { aspect-ratio: 4 / 3; }
-.fleet-card .card__media .photo { height: 100%; }
-.fleet-card__interior { position: absolute; inset: 0; display: none; pointer-events: none; }
+.fleet-card__interior { display: none; pointer-events: none; }
 .fleet-card:focus-visible .fleet-card__interior { display: block; }
 @media (hover: hover) { .fleet-card:hover .fleet-card__interior { display: block; } }
 .fleet-card__specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; margin: 10px 0 0; font-size: 13px; }
@@ -310,7 +308,9 @@ body:has(.enquire-dialog[open], .contact-dialog[open]) { overflow: hidden; }
   .fleet-filters { grid-template-columns: minmax(0, 1fr); padding-bottom: 4px; }
   .fleet-filters__quick .btn { padding-inline: 11px; letter-spacing: .06em; }
   .fleet-filters__advanced { padding-bottom: 8px; }
-  .fleet-content .fleet-card .card__media { aspect-ratio: 16 / 10; }
+  .fleet-grid { row-gap: 32px; }
+  .fleet-content .fleet-card .card__media { padding-top: 62.5%; }
+  .fleet-card .card__body h2, .fleet-card .card__body h3 { font-size: clamp(21px, 6vw, 26px); }
   .estimate__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .estimate__choices { grid-template-columns: minmax(0, 1fr); }
   .estimate__choices label { min-height: 44px; align-items: center; }
