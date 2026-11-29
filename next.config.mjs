@@ -3,6 +3,7 @@ const nextConfig = {
   reactStrictMode: true,
   // The catalog metadata is derived locally. Include it in the first HTML head.
   htmlLimitedBots: /.*/,
+  output: 'standalone',
   // Each locale has its own root layout and document language.
   experimental: { globalNotFound: true },
   async redirects() {
