@@ -43,6 +43,7 @@ export function Occasions() {
           ))}
         </ul>
         <div className="build__cta">
+          <Link className="btn btn--ghost" href="/arenda-yachty" prefetch={false}>Смотреть каталог →</Link>
           <EnquireButton>Подобрать судно</EnquireButton>
         </div>
       </Reveal>

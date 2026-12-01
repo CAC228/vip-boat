@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { editorial, type EditorialSection } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
+import { readMediaSettings } from "@/lib/content";
 import { EnquireButton } from "../EnquireButton";
+import { ExternalMedia } from "../ExternalMedia";
+import { MediaCarousel } from "../MediaCarousel";
 import { Photo } from "../Photo";
+import { CateringPartners } from "./CateringPartners";
 import { InteriorHeading } from "./InteriorHeading";
 
 const copy = {
@@ -11,11 +15,19 @@ const copy = {
   zh: { details: "查看详情", menu: "下载菜单样本（俄语）", choose: "选择船只", format: "咨询活动安排" },
 };
 
-export function EditorialPage({ section, language, slug }: { section: EditorialSection; language: Language; slug?: string }) {
+export async function EditorialPage({ section, language, slug }: { section: EditorialSection; language: Language; slug?: string }) {
   const collection = editorial[section];
   const labels = copy[language];
   const nav = interfaceText[language];
   const selected = collection.items.find(item => item.slug === slug);
+  const cruise = section === "cruises" ? await readMediaSettings() : undefined;
+  const cruisePhotos = cruise?.cruisePhotos?.length ? cruise.cruisePhotos : ["politruk-bocharov", "politruk-bocharov-salon"];
+  const cruiseFrames = cruisePhotos.map((asset, index) => (
+    <Photo key={asset} src={asset} sizes="(max-width: 860px) 94vw, 56vw" priority={index === 0} />
+  ));
+  if (cruise?.cruiseVideo) cruiseFrames.push(<ExternalMedia key="video" src={cruise.cruiseVideo} title={collection.title[language]} language={language} />);
+  const cruiseCarousel = cruise && <MediaCarousel frames={cruiseFrames} label={collection.title[language]} language={language}
+    autoplay className="editorial-carousel" />;
   const path = localized(language, `/${section}`);
   const fleet = localized(language, section === "catering" || section === "events" ? "/arenda-teplohoda" : "/arenda-yachty");
   return (
@@ -29,7 +41,7 @@ export function EditorialPage({ section, language, slug }: { section: EditorialS
       <div className="interior-content editorial">
         {selected ? (
           <article className="editorial-feature">
-            <Photo src={selected.image} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority />
+            {cruiseCarousel || <Photo src={selected.image} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority />}
             <div className="editorial-feature__body">
               {selected.duration && <p className="kicker">{selected.duration[language]}</p>}
               <p>{selected.description[language]}</p>
@@ -45,9 +57,9 @@ export function EditorialPage({ section, language, slug }: { section: EditorialS
             {collection.items.map(item => (
               <li key={item.slug}>
                 <article className="editorial-feature">
-                  <Link href={`${path}/${item.slug}`} aria-label={item.name[language]}>
+                  {cruiseCarousel || <Link href={`${path}/${item.slug}`} aria-label={item.name[language]}>
                     <Photo src={item.image} sizes="(max-width: 860px) 94vw, 58vw" />
-                  </Link>
+                  </Link>}
                   <div className="editorial-feature__body">
                     {item.duration && <p className="kicker">{item.duration[language]}</p>}
                     <h2>{item.name[language]}</h2>
@@ -62,6 +74,7 @@ export function EditorialPage({ section, language, slug }: { section: EditorialS
             ))}
           </ul>
         )}
+        {section === "catering" && !selected && <CateringPartners language={language} />}
       </div>
     </>
   );

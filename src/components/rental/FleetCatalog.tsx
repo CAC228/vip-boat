@@ -1,115 +1,152 @@
 import Link from "next/link";
-import { fleet, fleetSectionCopy, fleetSections, type FleetSection } from "@/data/rental";
+import { fleetSectionCopy, fleetSections, type FleetSection, type RentalVessel } from "@/data/rental";
+import { meetsVesselFilter, vesselFilters } from "@/data/fleet-filters";
 import { interfaceText, localized, type Language } from "@/data/locale";
+import { EnquireButton } from "../EnquireButton";
+import { Photo } from "../Photo";
 import { BoatCard } from "./BoatCard";
 import { InteriorHeading } from "./InteriorHeading";
 
 export type CatalogQuery = Record<string, string | string[] | undefined>;
 const text = {
-  ru: {
-    guests: "Сколько гостей?", example: "Например, 50", deck: "Палубы", sort: "Сортировка", any: "Все",
+  ru: { guests: "Сколько гостей?", example: "Например, 50", deck: "Палубы", sort: "Сортировка", any: "Все",
     oneDeck: "Однопалубные", twoDecks: "Двухпалубные", premium: "Премиум", recommended: "Рекомендуемые",
-    lower: "Сначала дешевле", higher: "Сначала дороже", apply: "Показать", reset: "Сбросить", more: "Ещё фильтры",
-    results: "Найдено судов", empty: "Подходящих судов нет", retry: "Измените число гостей или сбросьте фильтры.",
-    layout: "Планировка и рассадка показаны для примера.",
-  },
-  en: {
-    guests: "Guests in your group", example: "For example, 50", deck: "Decks", sort: "Sort by", any: "Any",
+    lower: "Сначала дешевле", higher: "Сначала дороже", apply: "Показать суда", reset: "Сбросить", more: "Ещё фильтры",
+    results: "Найдено судов", empty: "Подходящих судов нет", retry: "Измените параметры или сбросьте фильтры.",
+    layout: "Планировка и рассадка показаны для примера.", size: "Судов на странице", columns: "Карточек в ряду",
+    type: "Тип судна", pager: "Страницы каталога", pick: "Подобрать парусную яхту" },
+  en: { guests: "Guests in your group", example: "For example, 50", deck: "Decks", sort: "Sort by", any: "Any",
     oneDeck: "Single deck", twoDecks: "Two decks", premium: "Premium", recommended: "Recommended",
-    lower: "Lowest price first", higher: "Highest price first", apply: "Show results", reset: "Reset", more: "More filters",
-    results: "Matching vessels", empty: "No vessels match", retry: "Change the number of guests or clear the filters.",
-    layout: "Decks and seating are shown for illustration.",
-  },
-  zh: {
-    guests: "同行宾客人数", example: "例如，50", deck: "甲板", sort: "排序", any: "不限",
+    lower: "Lowest price first", higher: "Highest price first", apply: "Show vessels", reset: "Reset", more: "More filters",
+    results: "Matching vessels", empty: "No vessels match", retry: "Change the filters or clear your selection.",
+    layout: "Decks and seating are shown for illustration.", size: "Vessels per page", columns: "Cards per row",
+    type: "Vessel type", pager: "Catalog pages", pick: "Find a sailing yacht" },
+  zh: { guests: "同行宾客人数", example: "例如，50", deck: "甲板", sort: "排序", any: "不限",
     oneDeck: "单层甲板", twoDecks: "双层甲板", premium: "高端", recommended: "推荐",
-    lower: "价格从低到高", higher: "价格从高到低", apply: "查看结果", reset: "重置", more: "更多筛选",
-    results: "匹配的船只", empty: "暂无符合条件的船只", retry: "请调整宾客人数或清除筛选条件。",
-    layout: "甲板与座位布局为演示示例。",
-  },
+    lower: "价格从低到高", higher: "价格从高到低", apply: "查看船只", reset: "重置", more: "更多筛选",
+    results: "匹配的船只", empty: "暂无符合条件的船只", retry: "请调整或清除筛选条件。",
+    layout: "甲板与座位布局为演示示例。", size: "每页船只", columns: "每行卡片",
+    type: "船只类型", pager: "目录页码", pick: "咨询帆船" },
 } as const;
 
-export function FleetCatalog({ section, query, language }: { section: FleetSection; query: CatalogQuery; language: Language }) {
-  const nav = interfaceText[language];
+export function FleetCatalog({ section, vessels, query, language }: {
+  section: FleetSection; vessels: RentalVessel[]; query: CatalogQuery; language: Language;
+}) {
   const labels = text[language];
+  const nav = interfaceText[language];
   const sections = Object.keys(fleetSections) as FleetSection[];
   const copy = fleetSectionCopy(section, language);
   const ships = section === "arenda-teplohoda";
+  const choices = vesselFilters[section];
   const guestParam = query.guests ?? query.capacity;
   const partySize = typeof guestParam === "string" ? Number(guestParam) : 0;
   const guests = Number.isSafeInteger(partySize) && partySize > 0 ? partySize : undefined;
-  const deck = ships && (query.deck === "1" || query.deck === "2") ? Number(query.deck) : undefined;
+  const deck = ships && (query.deck === "1" || query.deck === "2") ? query.deck : "";
   const premium = ships && query.premium === "1";
   const sort = query.sort === "price-asc" || query.sort === "price-desc" ? query.sort : "";
-  const items = fleet[section].filter(vessel =>
-    (guests === undefined || vessel.capacity >= guests) &&
-    (!deck || vessel.configuration?.decks === deck) &&
-    (!premium || vessel.configuration?.premium),
-  );
+  const type = choices.find(choice => choice.id === query.type)?.id ?? "";
+  const size = query.size === "12" || query.size === "all" ? query.size : "6";
+  const columns = query.columns === "2" || query.columns === "4" ? query.columns : "3";
+  const items = vessels.filter(vessel => (guests === undefined || vessel.capacity >= guests) &&
+    (!deck || vessel.configuration?.decks === Number(deck)) && (!premium || vessel.configuration?.premium) &&
+    meetsVesselFilter(vessel, type));
   if (sort) items.sort((a, b) => sort === "price-asc" ? a.price - b.price : b.price - a.price);
-  const path = localized(language, `/${section}`);
-  const advanced = Boolean(deck || premium || sort);
+
+  const path = localized(language, "/" + section);
+  const matching = items.length;
+  const perPage = size === "all" ? Math.max(1, matching) : Number(size);
+  const pages = Math.max(1, Math.ceil(matching / perPage));
+  const parsedPage = typeof query.page === "string" ? Number(query.page) : 1;
+  const page = Number.isInteger(parsedPage) ? Math.min(pages, Math.max(1, parsedPage)) : 1;
+  const visible = items.slice((page - 1) * perPage, page * perPage);
+  const parameters = new URLSearchParams();
+  if (guests) parameters.set("guests", String(guests));
+  if (deck) parameters.set("deck", deck);
+  if (premium) parameters.set("premium", "1");
+  if (sort) parameters.set("sort", sort);
+  if (type) parameters.set("type", type);
+  if (size !== "6") parameters.set("size", size);
+  if (columns !== "3") parameters.set("columns", columns);
+  const active = parameters.size > 0;
+  const pagination = Array.from({ length: pages }, (_, index) => index + 1);
+
   return (
     <>
-      <InteriorHeading
-        compact
-        title={copy.title}
-        subtitle={copy.description}
-        home={{ href: localized(language), label: nav.home }}
-      />
+      <InteriorHeading compact title={copy.title} subtitle={copy.description} home={{ href: localized(language), label: nav.home }} />
       <section className="interior-content fleet-content" aria-label={nav.fleet}>
         <nav className="fleet-nav" aria-label={nav.fleet}>
-          {sections.map((item) => (
-            <Link key={item} href={localized(language, `/${item}`)} aria-current={item === section ? "page" : undefined} prefetch={false}>
+          {sections.map(item => (
+            <Link key={item} href={localized(language, "/" + item)} aria-current={item === section ? "page" : undefined} prefetch={false}>
               {fleetSectionCopy(item, language).name}
             </Link>
           ))}
         </nav>
-        <form className="fleet-filters" action={path} method="get">
-          <div className="fleet-filters__quick">
-            <label>{labels.guests}
-              <input name="guests" type="number" inputMode="numeric" min="1" defaultValue={guests}
-                placeholder={labels.example} />
-            </label>
-            <button className="btn btn--solid btn--sm" type="submit">{labels.apply}</button>
-          </div>
-          <details className="fleet-filters__more" open={advanced}>
-            <summary>{labels.more}</summary>
-            <div className="fleet-filters__advanced">
-              {ships && <>
-                <label>{labels.deck}
-                  <select name="deck" defaultValue={deck || ""}>
-                    <option value="">{labels.any}</option>
-                    <option value="1">{labels.oneDeck}</option>
-                    <option value="2">{labels.twoDecks}</option>
-                  </select>
-                </label>
-                <label className="fleet-premium"><input name="premium" type="checkbox" value="1" defaultChecked={premium} />{labels.premium}</label>
-              </>}
-              <label>{labels.sort}
-                <select name="sort" defaultValue={sort}>
-                  <option value="">{labels.recommended}</option>
-                  <option value="price-asc">{labels.lower}</option>
-                  <option value="price-desc">{labels.higher}</option>
-                </select>
-              </label>
+        <div className="catalog-layout">
+          <aside>
+            <form className="catalog-filters" action={path} method="get">
+              <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" defaultValue={guests} placeholder={labels.example} /></label>
+              <label>{labels.sort}<select name="sort" defaultValue={sort}>
+                <option value="">{labels.recommended}</option><option value="price-asc">{labels.lower}</option><option value="price-desc">{labels.higher}</option>
+              </select></label>
+              <details open={Boolean(deck || premium || type || size !== "6" || columns !== "3")}>
+                <summary>{labels.more}</summary>
+                {choices.length > 0 && (
+                  <fieldset className="catalog-types">
+                    <legend>{labels.type}</legend>
+                    <label className="catalog-type"><input name="type" type="radio" value="" defaultChecked={!type} />{labels.any}</label>
+                    {choices.map(choice => (
+                      <label key={choice.id} className="catalog-type">
+                        <input name="type" type="radio" value={choice.id} defaultChecked={type === choice.id} />
+                        <Photo src={choice.asset} sizes="40px" />
+                        {choice.text[language]}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                {ships && <>
+                  <label>{labels.deck}<select name="deck" defaultValue={deck}>
+                    <option value="">{labels.any}</option><option value="1">{labels.oneDeck}</option><option value="2">{labels.twoDecks}</option>
+                  </select></label>
+                  <label className="catalog-checkbox"><input name="premium" type="checkbox" value="1" defaultChecked={premium} />{labels.premium}</label>
+                </>}
+                <label>{labels.size}<select name="size" defaultValue={size}>
+                  <option value="6">6</option><option value="12">12</option><option value="all">{labels.any}</option>
+                </select></label>
+                <label>{labels.columns}<select name="columns" defaultValue={columns}>
+                  <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                </select></label>
+              </details>
+              <button className="btn btn--solid btn--sm" type="submit">{labels.apply}</button>
+              {active && <Link href={path} className="plain-link" prefetch={false}>{labels.reset}</Link>}
+            </form>
+          </aside>
+          <div className="catalog-results">
+            <div className="fleet-summary">
+              <p>{labels.results} · <strong>{matching}</strong></p>
+              {ships && matching > 0 && <small>{labels.layout}</small>}
             </div>
-          </details>
-        </form>
-        <div className="fleet-summary">
-          <p>{labels.results} · <strong>{items.length}</strong></p>
-          {(guests || advanced) && items.length > 0 && <Link href={path} className="plain-link" prefetch={false}>{labels.reset}</Link>}
-          {ships && items.length > 0 && <small>{labels.layout}</small>}
+            {visible.length > 0 ? (
+              <ul className="cards cards--3 fleet-grid" data-columns={columns}>
+                {visible.map((vessel, index) => <li key={vessel.slug}><BoatCard vessel={vessel} language={language} heading="h2" priority={index === 0} /></li>)}
+              </ul>
+            ) : (
+              <div className="fleet-empty">
+                <h2>{labels.empty}</h2>
+                {section === "arenda-parusnyh-yacht" && vessels.length === 0
+                  ? <EnquireButton note={labels.pick}>{labels.pick}</EnquireButton>
+                  : <p>{labels.retry}</p>}
+              </div>
+            )}
+            {pages > 1 && <nav className="catalog-pagination" aria-label={labels.pager}>
+              {pagination.map(number => {
+                const next = new URLSearchParams(parameters);
+                if (number > 1) next.set("page", String(number));
+                return <Link key={number} href={next.size ? path + "?" + next : path} aria-current={page === number ? "page" : undefined}
+                  prefetch={false}>{number}</Link>;
+              })}
+            </nav>}
+          </div>
         </div>
-        {items.length ? (
-          <ul className="cards cards--3 fleet-grid">
-            {items.map((vessel, index) => (
-              <li key={vessel.slug}><BoatCard vessel={vessel} language={language} heading="h2" priority={index === 0} /></li>
-            ))}
-          </ul>
-        ) : (
-          <div className="fleet-empty"><h2>{labels.empty}</h2><p>{labels.retry}</p><Link href={path} className="link-arrow" prefetch={false}>{labels.reset} →</Link></div>
-        )}
       </section>
     </>
   );

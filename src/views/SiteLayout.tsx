@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@/app/globals.css";
 import "@/app/prototype.css";
+import "@/app/experience.css";
 import { EnquireProvider } from "@/components/EnquireProvider";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";

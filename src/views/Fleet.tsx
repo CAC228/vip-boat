@@ -2,6 +2,7 @@ import { FleetCatalog, type CatalogQuery } from "@/components/rental/FleetCatalo
 import type { Language } from "@/data/locale";
 import { fleetSectionCopy, type FleetSection } from "@/data/rental";
 import { pageMetadata } from "@/lib/metadata";
+import { fleetContent } from "@/lib/content";
 
 // Keep query-driven catalogs on named routes so unknown sections reach the global 404.
 export function fleetPage(language: Language, section: FleetSection) {
@@ -9,7 +10,8 @@ export function fleetPage(language: Language, section: FleetSection) {
   const metadata = pageMetadata(language, `/${section}`, `${title} | Vip Boat`, description);
 
   async function Page({ searchParams }: { searchParams: Promise<CatalogQuery> }) {
-    return <FleetCatalog section={section} query={await searchParams} language={language} />;
+    const [query, vessels] = await Promise.all([searchParams, fleetContent(section)]);
+    return <FleetCatalog section={section} vessels={vessels} query={query} language={language} />;
   }
 
   return { metadata, Page };

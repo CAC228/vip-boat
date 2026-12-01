@@ -111,11 +111,6 @@ button {
 }
 /* поверх фото (hero) и прозрачной шапки — белая кнопка при наведении */
 .hero .btn--ghost:hover,
-.header:not(.header--solid) .btn--ghost:hover {
-  background: #fff;
-  border-color: #fff;
-  color: var(--ink);
-}
 .hero .btn--solid:hover {
   background: #fff;
   border-color: #fff;
@@ -160,14 +155,6 @@ button {
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 50;
-  color: #fff;
-  transition: background 0.3s, color 0.3s, box-shadow 0.3s;
-}
-.header--solid {
-  background: rgba(255, 255, 255, 0.96);
-  color: var(--ink);
-  box-shadow: 0 1px 0 var(--line);
-  backdrop-filter: blur(10px);
 }
 .header__inner {
   height: var(--header-h);
@@ -187,11 +174,6 @@ button {
 .header__nav a:hover,
 .header__top:hover {
   color: var(--accent);
-}
-.header:not(.header--solid) .header__nav a:hover,
-.header:not(.header--solid) .header__top:hover {
-  color: #fff;
-  opacity: 0.75;
 }
 .logo {
   font-family: var(--serif);

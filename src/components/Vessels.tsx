@@ -14,12 +14,9 @@ export function Vessels() {
         {vessels.map((v, i) => (
           <li key={v.title}>
             <Reveal delay={i * 100} className="vessel">
-              <span className="vessel__n">0{i + 1}</span>
               <h3>{v.title}</h3>
               <p>{v.text}</p>
-              <Link className="link-arrow" href={v.href}>
-                Смотреть каталог →
-              </Link>
+              <Link className="btn btn--ghost btn--sm" href={v.href} prefetch={false}>Смотреть каталог →</Link>
             </Reveal>
           </li>
         ))}

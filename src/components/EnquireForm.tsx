@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { consentDocuments, enquiryText } from "@/data/enquiries";
 import { interfaceText, type Language } from "@/data/locale";
 import { rub } from "@/lib/img";
 
@@ -20,32 +21,42 @@ const quoteText = {
   zh: { title: "租船估算", trip: "航程", guests: "人数", options: "服务", total: "预估总价", optional: "选填", locale: "zh-CN" },
 } as const;
 
-export function EnquireForm({ language = "ru", note, quote }: { language?: Language; note?: string; quote?: EnquireQuote }) {
-  const [complete, setComplete] = useState(false);
-  const confirmation = useRef<HTMLDivElement>(null);
+export function EnquireForm({ language = "ru", note, quote, owner = false }: {
+  language?: Language; note?: string; quote?: EnquireQuote; owner?: boolean;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const consentId = useId();
   const copy = interfaceText[language];
   const labels = quoteText[language];
+  const submission = enquiryText[language];
 
-  useEffect(() => {
-    if (complete) confirmation.current?.focus();
-  }, [complete]);
-
-  if (complete) {
-    return (
-      <div className="form__ok" role="status" ref={confirmation} tabIndex={-1}>
-        <strong>{copy.done}</strong>
-        <p>{copy.doneNote}</p>
-        <button className="link-arrow form__repeat" type="button" onClick={() => setComplete(false)}>
-          {language === "ru" ? "Заполнить ещё раз" : language === "en" ? "Start again" : "重新填写"}
-        </button>
-      </div>
-    );
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError("");
+    const form = event.currentTarget;
+    const body = new URLSearchParams();
+    for (const [key, value] of new FormData(form)) if (typeof value === "string") body.append(key, value);
+    try {
+      const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error();
+      const { location } = await response.json() as { location: string };
+      window.location.assign(location);
+    } catch {
+      setError(submission.failure);
+      setPending(false);
+    }
   }
   return (
-    <form className="form" method="dialog" onSubmit={(event) => {
-      event.preventDefault();
-      setComplete(true);
-    }}>
+    <form className="form" action="/api/enquiries" method="post" onSubmit={submit} aria-busy={pending}>
+      <input type="hidden" name="language" value={language} />
+      {quote && <input type="hidden" name="estimate" value={JSON.stringify(quote)} />}
+      {owner && <input type="hidden" name="kind" value="owner" />}
+      <div className="form__trap" aria-hidden="true">
+        <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+      </div>
       {quote && (
         <section className="enquire-quote" aria-label={labels.title}>
           <div className="enquire-quote__heading">
@@ -63,11 +74,31 @@ export function EnquireForm({ language = "ru", note, quote }: { language?: Langu
           </dl>
         </section>
       )}
-      <p className="form__note">{copy.demo}</p>
       <label><span>{copy.name}</span><input name="name" type="text" required pattern={".*\\S.*"} maxLength={80} autoComplete="off" /></label>
       <label><span>{copy.phone}</span><input name="contact" type="text" required pattern={".*\\S.*"} maxLength={120} autoComplete="off" spellCheck={false} /></label>
+      {owner && <div className="owner-fields">
+        <label><span>Название судна</span><input name="boat" required maxLength={100} /></label>
+        <label><span>Тип судна</span><select name="type" required defaultValue="">
+          <option value="" disabled>Выберите тип</option>
+          <option>Моторная яхта</option><option>Парусная яхта</option><option>Катер</option><option>Теплоход</option><option>Другое</option>
+        </select></label>
+        <label><span>Вместимость</span><input name="capacity" type="number" min="1" max="9999999" step="1" required /></label>
+        <label><span>Базовый причал</span><input name="pier" required maxLength={150} /></label>
+        <label><span>Тариф аренды</span><input name="rate" maxLength={80} /></label>
+        <label><span>Ссылка на фото и описание</span><input name="photos" type="url" maxLength={800} /></label>
+      </div>}
       <label><span>{copy.message} <small>{labels.optional}</small></span><textarea name="message" rows={note ? 4 : 2} defaultValue={note} maxLength={800} /></label>
-      <button className="btn btn--solid" type="submit">{copy.send}</button>
+      <div className="form__consents">
+        {consentDocuments.map(([key, href], index) => (
+          <div className="form__consent" key={key}>
+            <input id={consentId + key} name={key} type="checkbox" value="1" required />
+            <label htmlFor={consentId + key}>{submission.consent[index]}</label>
+            <a href={href} target="_blank" rel="noopener noreferrer" aria-label={submission.consent[index]}>↗</a>
+          </div>
+        ))}
+      </div>
+      {error && <p className="form__err" role="alert">{error}</p>}
+      <button className="btn btn--solid" type="submit" disabled={pending}>{pending ? submission.sending : submission.send}</button>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import Section, { sectionMetadata, sectionParams, type SectionProps } from "@/views/Section";
 
-export const dynamicParams = false;
+export const revalidate = 120;
 
 export function generateStaticParams() {
   return sectionParams("zh");

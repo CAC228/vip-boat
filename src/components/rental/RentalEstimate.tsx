@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { Language } from "@/data/locale";
 import { cateringCapacity, cateringOptions, estimateRental, rentalExtras, type RentalPricing, type RentalSelection } from "@/lib/estimate";
 import { rub } from "@/lib/img";
-import { useEnquire } from "../EnquireProvider";
+import type { EnquireQuote } from "../EnquireForm";
 
 const text = {
   ru: {
@@ -33,9 +33,10 @@ const text = {
   },
 } as const;
 
-export function RentalEstimate({ vessel, language }: { vessel: RentalPricing & { name: string }; language: Language }) {
+export function RentalEstimate({ vessel, language, onEnquire }: {
+  vessel: RentalPricing & { name: string }; language: Language; onEnquire: (quote: EnquireQuote) => void;
+}) {
   const copy = text[language];
-  const { open } = useEnquire();
   const guestField = useRef<HTMLSelectElement>(null);
   const [selection, setSelection] = useState<RentalSelection>({
     date: "2027-06-17",
@@ -58,20 +59,18 @@ export function RentalEstimate({ vessel, language }: { vessel: RentalPricing & {
     guestField.current?.focus({ preventScroll: true });
   }
 
-  function continueToEnquiry(trigger: HTMLButtonElement) {
+  function continueToEnquiry() {
     if (!estimate) return;
     const services = rentalExtras.flatMap((item, index) => selection.extras.includes(item.id) ? [copy.services[index]] : []);
-    open({
-      quote: {
-        vessel: vessel.name,
-        date: selection.date,
-        start: `${String(selection.hour).padStart(2, "0")}:00`,
-        duration: `${selection.hours} ${copy.hour}`,
-        guests: selection.guests,
-        options: [copy.choices[cateringIndex], ...services],
-        total: estimate.total,
-      },
-    }, trigger);
+    onEnquire({
+      vessel: vessel.name,
+      date: selection.date,
+      start: `${String(selection.hour).padStart(2, "0")}:00`,
+      duration: `${selection.hours} ${copy.hour}`,
+      guests: selection.guests,
+      options: [copy.choices[cateringIndex], ...services],
+      total: estimate.total,
+    });
   }
   return (
     <section className="estimate" id="estimate" aria-labelledby="estimate-title">
@@ -155,7 +154,7 @@ export function RentalEstimate({ vessel, language }: { vessel: RentalPricing & {
             <span>{copy.price}</span>
             <strong>{money}</strong>
           </div>
-          <button className="btn btn--solid" type="button" disabled={!estimate} onClick={event => continueToEnquiry(event.currentTarget)}>{copy.ready}</button>
+          <button className="btn btn--solid" type="button" disabled={!estimate} onClick={continueToEnquiry}>{copy.ready}</button>
         </aside>
       </div>
     </section>

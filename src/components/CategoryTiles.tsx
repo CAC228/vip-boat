@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Category } from "@/data/site";
 import { Photo } from "./Photo";
 
-/** Плитки категорий: те же шесть, что на vip-boat.ru */
 export function CategoryTiles({ categories }: { categories: Category[] }) {
   return (
     <section className="tiles" id="catalog">
@@ -14,7 +13,7 @@ export function CategoryTiles({ categories }: { categories: Category[] }) {
         {categories.map((c) => (
           <li key={c.href}>
             <Link href={c.href} className="tile" prefetch={false}>
-              <Photo src={c.image} className="tile__photo" />
+              {c.image && <Photo src={c.image} className="tile__photo" />}
               <span className="tile__shade" />
               <span className="tile__label">
                 {c.label}

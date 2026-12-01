@@ -7,3 +7,4 @@ docker-compose.yml
 npm-debug.log
 .env*
 !.env.example
+/data
