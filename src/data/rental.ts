@@ -30,6 +30,15 @@ export const fleetSections = {
       zh: "适合婚礼、私人庆典及企业活动的宴会船，配有开放式甲板和宴会厅。",
     },
   },
+  "arenda-parusnyh-yacht": {
+    title: "Парусные яхты",
+    nav: "sailing",
+    description: {
+      ru: "Подбор парусной яхты с капитаном для прогулки по Финскому заливу.",
+      en: "Sailing yachts with a skipper for trips in the Gulf of Finland.",
+      zh: "选择配备船长的帆船，在芬兰湾航行。",
+    },
+  },
 } as const;
 
 export type FleetSection = keyof typeof fleetSections;
@@ -38,6 +47,9 @@ export type RentalVessel = Boat & {
   description?: string;
   seo?: { title?: string; description?: string };
   tourUrl?: string;
+  video?: string;
+  tags?: string[];
+  pier?: { name: string; lat: number; lon: number };
   configuration?: { decks?: 1 | 2; premium?: boolean; banquet?: number; buffet?: number; tables?: number; chairs?: number };
 };
 
@@ -118,6 +130,7 @@ export const fleet: Record<FleetSection, RentalVessel[]> = {
   "arenda-yachty": yachts,
   "arenda-catera": motorboats,
   "arenda-teplohoda": ships,
+  "arenda-parusnyh-yacht": [],
 };
 
 export const allVessels = Object.values(fleet).flat();

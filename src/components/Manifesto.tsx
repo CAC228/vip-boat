@@ -1,5 +1,13 @@
-import { manifesto, stats } from "@/data/site";
+import Link from "next/link";
+import { manifesto } from "@/data/site";
+import { fleet } from "@/data/rental";
 import { Reveal } from "./Reveal";
+
+const stats = [
+  { section: "arenda-yachty", label: "Яхты" },
+  { section: "arenda-catera", label: "Катера" },
+  { section: "arenda-teplohoda", label: "Теплоходы" },
+] as const;
 
 export function Manifesto() {
   return (
@@ -19,8 +27,9 @@ export function Manifesto() {
           {stats.map((s, i) => (
             <li key={s.label}>
               <Reveal delay={150 + i * 100}>
-                <b>{s.value}</b>
-                <span>{s.label}</span>
+                <Link href={"/" + s.section} prefetch={false}>
+                  <b>{fleet[s.section].length}</b><span>{s.label} →</span>
+                </Link>
               </Reveal>
             </li>
           ))}

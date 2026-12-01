@@ -11,6 +11,7 @@ export function Footer({ language }: { language: Language }) {
     { label: copy.yachts, href: localized(language, "/arenda-yachty") },
     { label: copy.boats, href: localized(language, "/arenda-catera") },
     { label: copy.ships, href: localized(language, "/arenda-teplohoda") },
+    { label: copy.sailing, href: localized(language, "/arenda-parusnyh-yacht") },
   ];
   const pages = language === "ru" ? [...topNav, ...extraNav] : [
     { label: copy.routes, href: localized(language, "/routes") },
@@ -51,6 +52,7 @@ export function Footer({ language }: { language: Language }) {
               {c.label}
             </Link>
           ))}
+          <Link href={localized(language, "/izbrannoe")} prefetch={false}>{copy.favorites}</Link>
         </div>
         <div>
           <h3>{copy.menu}</h3>

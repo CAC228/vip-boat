@@ -48,6 +48,7 @@ export const categories: Category[] = [
   { label: "Аренда яхты в СПб", href: "/arenda-yachty", image: "калиса.webp" },
   { label: "Аренда катера в СПб", href: "/arenda-catera", image: "_Maxum.webp" },
   { label: "Аренда теплохода в СПб", href: "/arenda-teplohoda", image: "Аренда теплохода альта 45.webp" },
+  { label: "Парусные яхты", href: "/arenda-parusnyh-yacht", image: "hero" },
   // Новый раздел, которого не было на старом сайте.
   { label: "Продажа яхт", href: "/prodazha-yacht", image: "Яхта Princess 68.webp" },
   { label: "Маршруты", href: "/routes", image: "Маршруты по каналам .webp" },
@@ -90,12 +91,7 @@ export const extraNav: Link[] = [
   { label: "Фотосессия на яхте", href: "/fotosessiya-na-yachte" },
   { label: "Новости", href: "/news" },
   { label: "Контакты", href: "/contacts" },
-];
-
-export const stats = [
-  { value: "28", label: "яхт" },
-  { value: "28", label: "катеров" },
-  { value: "21", label: "теплоход" },
+  { label: "Судовладельцам", href: "/sudovladeltsam" },
 ];
 
 export const manifesto = {

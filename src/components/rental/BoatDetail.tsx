@@ -1,73 +1,80 @@
-import { fleet, fleetSectionCopy, vesselDescription, type RentalVessel } from "@/data/rental";
+import Link from "next/link";
+import { fleetSectionCopy, vesselDescription, type RentalVessel } from "@/data/rental";
 import { interfaceText, localized, type Language } from "@/data/locale";
+import { fleetContent } from "@/lib/content";
 import { rub } from "@/lib/img";
+import { responsivePhoto } from "@/lib/media";
+import { publicMediaUrl } from "@/lib/media-urls";
+import { ExternalMedia } from "../ExternalMedia";
+import { MediaCarousel } from "../MediaCarousel";
 import { Photo } from "../Photo";
 import { BoatCard } from "./BoatCard";
-import { InteriorHeading } from "./InteriorHeading";
-import { RentalEstimate } from "./RentalEstimate";
+import { EstimateDrawer } from "./EstimateDrawer";
+import { FavoriteButton } from "./Favorites";
+import { PierMap } from "./PierMap";
 import { VirtualTour } from "./VirtualTour";
 
-export function BoatDetail({ vessel, language }: { vessel: RentalVessel; language: Language }) {
-  const { name, section, images, length, capacity, price, amenities, configuration } = vessel;
-  const nav = interfaceText[language];
-  const sectionName = fleetSectionCopy(section, language).name;
-  const labels = {
-    ru: { gallery: "Фото судна", exterior: "Общий вид", interior: "На борту", length: "Длина", cost: "Аренда от", unit: "час", capacity: (count: number) => `До ${count} гостей`, banquet: (count: number) => `Банкет до ${count}`, about: "На борту", estimate: "Рассчитать аренду", similar: "Другие суда", specs: ["Фуршет", "Столы", "Стулья"] },
-    en: { gallery: "Vessel photos", exterior: "Exterior", interior: "On board", length: "Length", cost: "Charter from", unit: "hour", capacity: (count: number) => `Up to ${count} guests`, banquet: (count: number) => `Banquet for up to ${count}`, about: "On board", estimate: "Calculate a quote", similar: "Other vessels", specs: ["Reception", "Tables", "Chairs"] },
-    zh: { gallery: "船只照片", exterior: "船体外观", interior: "船上空间", length: "长度", cost: "租价起", unit: "小时", capacity: (count: number) => `最多 ${count} 位客人`, banquet: (count: number) => `宴会最多 ${count} 位`, about: "船上设施", estimate: "计算租船费用", similar: "其他船只", specs: ["酒会", "桌", "椅"] },
-  }[language];
-  const descriptions = {
-    ru: vesselDescription(vessel),
-    en: "A private charter with a skipper in St Petersburg.",
-    zh: "配备船长的圣彼得堡私人包船。",
-  };
-  const specs = [configuration?.buffet, configuration?.tables, configuration?.chairs];
+const copy = {
+  ru: { gallery: "Фото судна", rate: "от", hour: "час", metre: "м", guests: "гостей", about: "На борту", similar: "Другие суда", pdf: "Скачать PDF", specs: ["Фуршет", "Банкет", "Столы", "Стулья"] },
+  en: { gallery: "Vessel photos", rate: "from", hour: "hour", metre: "m", guests: "guests", about: "On board", similar: "Other vessels", pdf: "Download PDF", specs: ["Reception", "Banquet", "Tables", "Chairs"] },
+  zh: { gallery: "船只照片", rate: "起价", hour: "小时", metre: "米", guests: "位客人", about: "船上设施", similar: "其他船只", pdf: "下载 PDF", specs: ["酒会", "宴会", "桌", "椅"] },
+};
+
+export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; language: Language }) {
+  const { name, section, images, length, capacity, price, priceOld, amenities, configuration } = vessel;
+  const labels = copy[language];
+  const frames = images.filter(asset => responsivePhoto(asset, "") || publicMediaUrl(asset)).map((asset, index) => (
+    <Photo key={asset} src={asset} label={name + " · " + (index + 1)}
+      sizes="(max-width: 860px) 94vw, 90vw" priority={index === 0} />
+  ));
+  if (vessel.video) frames.push(<ExternalMedia key="video" src={vessel.video} title={name} language={language} />);
+  const related = (await fleetContent(section)).filter(item => item.slug !== vessel.slug).slice(0, 3);
+  const description = language === "ru" ? vesselDescription(vessel) : language === "en" ?
+    "A private charter with a skipper in St Petersburg." : "配备船长的圣彼得堡私人包船。";
+  const specs = [configuration?.buffet, configuration?.banquet, configuration?.tables, configuration?.chairs];
+
   return (
-    <>
-      <InteriorHeading compact title={name} parent={{ href: localized(language, `/${section}`), label: sectionName }}
-        home={{ href: localized(language), label: nav.home }} />
-      <div className="interior-content">
-        <div className="vessel-overview">
-          <fieldset className="vessel-gallery">
-            <legend className="visually-hidden">{labels.gallery}</legend>
-            <input className="visually-hidden" type="radio" name="vessel-photo" id="view-exterior" defaultChecked />
-            <input className="visually-hidden" type="radio" name="vessel-photo" id="view-interior" />
-            <div className="vessel-gallery__image">
-              <Photo src={images[0]} label={`${name} · ${labels.exterior}`} sizes="(max-width: 860px) 94vw, 62vw" className="vessel-gallery__exterior" priority />
-              <Photo src={images[1]} label={`${name} · ${labels.interior}`} sizes="(max-width: 860px) 94vw, 62vw" className="vessel-gallery__interior" />
-            </div>
-            <div className="vessel-gallery__switch">
-              <label htmlFor="view-exterior">{labels.exterior}</label>
-              <label htmlFor="view-interior">{labels.interior}</label>
-            </div>
-          </fieldset>
-          <div className="vessel-facts">
-            <div className="vessel-offer">
-              <p className="vessel-offer__rate">{labels.cost} <strong>{rub(price)}</strong> / {labels.unit}</p>
-              <p className="vessel-offer__capacity">{labels.capacity(capacity)}{configuration?.banquet ? ` · ${labels.banquet(configuration.banquet)}` : ""}</p>
-              <a className="btn btn--solid" href="#estimate">{labels.estimate} ↓</a>
-            </div>
-            <p>{descriptions[language]}</p>
-            {(length || specs.some(Boolean)) && (
-              <dl>
-                {length && <div><dt>{labels.length}</dt><dd>{length} {language === "ru" ? "м" : language === "zh" ? "米" : "m"}</dd></div>}
-                {specs.map((value, index) =>
-                  value ? <div key={labels.specs[index]}><dt>{labels.specs[index]}</dt><dd>{value}</dd></div> : null,
-                )}
-              </dl>
-            )}
-            {language === "ru" && amenities.length > 0 && <ul className="tags" aria-label={labels.about}>{amenities.map(item => <li key={item}>{item}</li>)}</ul>}
+    <div className="interior-content vessel-detail">
+      <nav className="vessel-detail__trail" aria-label={interfaceText[language].fleet}>
+        <Link href={localized(language)}>{interfaceText[language].home}</Link>
+        <span aria-hidden="true">/</span>
+        <Link href={localized(language, "/" + section)}>{fleetSectionCopy(section, language).name}</Link>
+      </nav>
+      <section className="vessel-panorama">
+        <MediaCarousel frames={frames} label={labels.gallery} language={language} className="vessel-panorama__media" />
+        {vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={name} language={language} />}
+        <div className="vessel-panorama__info">
+          <h1>{name}</h1>
+          <div className="vessel-panorama__facts">
+            <p>{length && <>{length} {labels.metre} · </>}{capacity} {labels.guests}</p>
+            <p>{priceOld && <s>{rub(priceOld)}</s>} {labels.rate} <strong>{rub(price)}</strong> / {labels.hour}</p>
           </div>
         </div>
-        <RentalEstimate vessel={{ name, price, capacity, configuration }} language={language} />
-        {vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={name} language={language} />}
-        <section className="related-vessels">
-          <h2 className="h2">{labels.similar}</h2>
-          <ul className="cards cards--3">
-            {fleet[section].filter(item => item.slug !== vessel.slug).slice(0, 3).map(item => <li key={item.slug}><BoatCard vessel={item} language={language} /></li>)}
-          </ul>
-        </section>
+      </section>
+      <div className="vessel-actions">
+        <EstimateDrawer vessel={{ name, price, capacity, configuration }} language={language} />
+        <FavoriteButton href={vessel.href} language={language} />
+        <a className="btn btn--ghost btn--sm" href={`/api/vessels/${section}/${vessel.slug}/pdf`}>{labels.pdf} ↓</a>
       </div>
-    </>
+      <div className="vessel-detail__body">
+        <section>
+          <h2 className="h2">{labels.about}</h2>
+          <p>{description}</p>
+          {specs.some(Boolean) && <dl className="fleet-card__specs">
+            {specs.map((value, index) => value ? <div key={labels.specs[index]}><dt>{labels.specs[index]}</dt><dd>{value}</dd></div> : null)}
+          </dl>}
+          {language === "ru" && amenities.length > 0 && <ul className="tags" aria-label={labels.about}>
+            {amenities.map(item => <li key={item}>{item}</li>)}
+          </ul>}
+        </section>
+        <PierMap pier={vessel.pier} language={language} />
+      </div>
+      {related.length > 0 && <section className="related-vessels">
+        <h2 className="h2">{labels.similar}</h2>
+        <ul className="cards cards--3">
+          {related.map(item => <li key={item.slug}><BoatCard vessel={item} language={language} /></li>)}
+        </ul>
+      </section>}
+    </div>
   );
 }

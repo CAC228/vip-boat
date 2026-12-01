@@ -9,6 +9,7 @@ import { CategoryTiles } from "@/components/CategoryTiles";
 import { BoatsCatalog } from "@/components/BoatsCatalog";
 import { Occasions } from "@/components/Occasions";
 import { Reviews } from "@/components/Reviews";
+import { SocialVideos } from "@/components/SocialVideos";
 import { Photo } from "@/components/Photo";
 import { BoatCard } from "@/components/rental/BoatCard";
 import { editorial, isEditorialSection } from "@/data/editorial";
@@ -16,6 +17,7 @@ import { fleet, isFleetSection } from "@/data/rental";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { categories, site } from "@/data/site";
 import { pageMetadata } from "@/lib/metadata";
+import { readSailing } from "@/lib/content";
 
 const content = {
   ru: { title: site.fullName, description: site.description },
@@ -34,7 +36,7 @@ export function homeMetadata(language: Language) {
   return pageMetadata(language, "/", content[language].title, content[language].description);
 }
 
-export default function Home({ language }: { language: Language }) {
+export default async function Home({ language }: { language: Language }) {
   if (language === "en" || language === "zh") {
     const copy = interfaceText[language];
     const fleets = [
@@ -64,17 +66,21 @@ export default function Home({ language }: { language: Language }) {
       </>
     );
   }
+  const sailing = await readSailing();
+  const homeCategories = catalogCategories.map(category => category.href === "/arenda-parusnyh-yacht" ?
+    { ...category, count: sailing.length || undefined, image: sailing[0]?.images[0] ?? "" } : category);
   return (
     <>
       <Hero />
-      <CategoryStrip categories={catalogCategories} />
+      <CategoryStrip categories={homeCategories} />
       <Manifesto />
       <Reasons />
       <FeaturedBoats />
       <Vessels />
-      <CategoryTiles categories={catalogCategories} />
+      <CategoryTiles categories={homeCategories} />
       <BoatsCatalog />
       <Occasions />
+      <SocialVideos />
       <Reviews />
     </>
   );

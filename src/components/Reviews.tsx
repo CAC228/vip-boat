@@ -1,7 +1,10 @@
-import { reviews } from "@/data/site";
+import { reviews, site } from "@/data/site";
+import { readMediaSettings } from "@/lib/content";
 import { Reveal } from "./Reveal";
 
-export function Reviews() {
+export async function Reviews() {
+  const settings = await readMediaSettings();
+  const reviewsUrl = settings.reviews || "https://yandex.ru/maps/?text=" + encodeURIComponent("Vip Boat vip-boat.ru " + site.phone);
   return (
     <section className="reviews">
       <Reveal>
@@ -21,6 +24,7 @@ export function Reviews() {
           </li>
         ))}
       </ul>
+      <a className="btn btn--ghost reviews__link" href={reviewsUrl} target="_blank" rel="noreferrer">Отзывы на Яндекс Картах ↗</a>
     </section>
   );
 }

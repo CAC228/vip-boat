@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { BoatDetail } from "@/components/rental/BoatDetail";
 import { EditorialPage } from "@/components/rental/EditorialPage";
 import { editorial, isEditorialSection } from "@/data/editorial";
-import { allVessels, fleet, isFleetSection, vesselDescription } from "@/data/rental";
+import { allVessels, isFleetSection, vesselDescription } from "@/data/rental";
+import { findVessel } from "@/lib/content";
 import type { Language } from "@/data/locale";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -19,7 +20,7 @@ export async function detailMetadata(language: Language, params: DetailProps["pa
   const { section, slug } = await params;
   const path = `/${section}/${slug}`;
   if (isFleetSection(section)) {
-    const boat = fleet[section].find(item => item.slug === slug);
+    const boat = await findVessel(section, slug);
     if (boat) {
       const description = language === "ru" ? boat.seo?.description || vesselDescription(boat) :
         language === "en" ? `${boat.name}. Private charter in St Petersburg for up to ${boat.capacity} guests.` :
@@ -43,7 +44,7 @@ export async function detailMetadata(language: Language, params: DetailProps["pa
 export default async function Detail({ language, params }: DetailProps & { language: Language }) {
   const { section, slug } = await params;
   if (isFleetSection(section)) {
-    const vessel = fleet[section].find(item => item.slug === slug);
+    const vessel = await findVessel(section, slug);
     if (vessel) return <BoatDetail vessel={vessel} language={language} />;
   }
   if (isEditorialSection(section) && editorial[section].items.some(item => item.slug === slug)) {
