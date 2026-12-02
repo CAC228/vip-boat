@@ -52,7 +52,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const previewVideo = vessel.previewVideo && videoSource(vessel.previewVideo);
   const plans = (vessel.deckPlans ?? []).map(plan => ({
     title: showcaseText(plan.title, language),
-    photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 860px) 90vw, 55vw" />,
+    photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 1066px) 90vw, 960px" />,
     href: plan.photo,
   }));
   const related = (await fleetContent(section)).filter(item => item.slug !== vessel.slug).slice(0, 3);
