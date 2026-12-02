@@ -1,0 +1,141 @@
+import { expect, test } from "@playwright/test";
+import { setTimeout as delay } from "node:timers/promises";
+
+const catalog = "/arenda-yachty";
+const meridian = '[data-vessel="meridian-381"]';
+
+async function swipe(page, track, vertical = false) {
+  const { x, y, width, height } = await track.boundingBox();
+  const session = await page.context().newCDPSession(page);
+  const point = step => ({
+    x: Math.round(x + width * (vertical ? 0.5 : 0.82 - 0.07 * step)),
+    y: Math.round(y + height * (vertical ? 0.84 - 0.065 * step : 0.5)),
+  });
+  try {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(0)] });
+    for (let step = 1; step <= 9; step++) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(step)] });
+      await delay(35);
+    }
+    // Release a stationary finger so this exercises one deliberate swipe, without a fling.
+    await delay(140);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
+test("the server renders the linked cover once, with separate photo and video actions", async ({ request }) => {
+  const response = await request.get(catalog);
+  expect(response.status()).toBe(200);
+  const card = (await response.text()).match(/<article\b[^>]*data-vessel="meridian-381"[\s\S]*?<\/article>/)?.[0];
+  expect(card).toBeTruthy();
+  expect(card.match(/<img\b/g)).toHaveLength(1);
+  expect(card).toContain('href="/arenda-yachty/meridian-381"');
+  expect(card).toContain("Открыть все фотографии · Яхта Meridian 381 · 1/15");
+  expect(card).toContain("Смотреть видео · Яхта Meridian 381");
+  expect(card).not.toMatch(/<(?:video|iframe)\b/);
+});
+
+test("the card keeps the chosen photo and catalog position through gallery and video playback", async ({ page, isMobile, browserName }) => {
+  const videoRequests = [];
+  page.on("request", req => { if (req.url().includes("meridian-preview.mp4")) videoRequests.push(req.url()); });
+  await page.goto(catalog);
+  const card = page.locator(meridian);
+  if (!isMobile) {
+    await expect(card.getByRole("button", { name: "Следующий кадр" })).toBeVisible();
+    await expect(card.getByRole("button", { name: /^Открыть все фотографии/ })).toHaveCount(0);
+    await expect(card.locator(".carousel-position")).toHaveText("1 / 16");
+    return;
+  }
+
+  const track = card.locator(".card-photo-track");
+  const photos = card.getByRole("button", { name: /^Открыть все фотографии/ });
+  const videoButton = card.getByRole("button", { name: /^Смотреть видео ·/ });
+  const dialog = card.getByRole("dialog");
+  await expect(track.locator("img")).toHaveCount(1);
+  await track.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(photos).toHaveText("Фото 1/15");
+  await expect(card.locator(".carousel-arrow")).toHaveCount(0);
+  for (const action of [photos, videoButton]) {
+    const box = await action.boundingBox();
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  if (browserName === "chromium") await swipe(page, track);
+  else await track.evaluate(el => el.scrollBy({ left: el.clientWidth, behavior: "instant" }));
+  await expect(photos).toHaveText("Фото 2/15");
+  await expect.poll(() => track.evaluate(el => Math.abs(el.scrollLeft - el.clientWidth))).toBeLessThan(1);
+  await expect(page).toHaveURL(new RegExp(catalog + "$"));
+
+  await photos.tap();
+  await expect(dialog.getByRole("button", { name: "Фото 2/15", exact: true })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Фото 3/15", exact: true }).tap();
+  await expect(dialog).toHaveCount(0);
+  await expect(photos).toHaveText("Фото 3/15");
+  await expect(photos).toBeFocused();
+  await expect(track.locator(".card-photo-slide").nth(2).getByRole("link")).toBeInViewport({ ratio: 0.98 });
+  expect(videoRequests).toHaveLength(0);
+
+  const top = await page.evaluate(() => scrollY);
+  await videoButton.tap();
+  const video = dialog.locator("video");
+  await expect.poll(() => video.evaluate(el => !el.paused && el.currentTime > 0.08)).toBe(true);
+  await video.evaluate(el => { el.currentTime = 3; });
+  await expect.poll(() => video.evaluate(el => el.currentTime)).toBeGreaterThan(3);
+  await dialog.getByRole("button", { name: "Закрыть" }).tap();
+  await expect(dialog).toHaveCount(0);
+  await expect(card.locator("video")).toHaveCount(0);
+  await expect(videoButton).toBeFocused();
+  expect(Math.abs(await page.evaluate(() => scrollY) - top)).toBeLessThanOrEqual(1);
+  await expect(photos).toHaveText("Фото 3/15");
+
+  await videoButton.tap();
+  await page.setViewportSize({ width: 844, height: 390 });
+  const close = dialog.getByRole("button", { name: "Закрыть" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(video).toBeInViewport({ ratio: 0.99 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(photos).toHaveText("Фото 3/15");
+  await track.locator(".card-photo-slide").nth(2).getByRole("link").tap();
+  await expect(page).toHaveURL(/\/arenda-yachty\/meridian-381$/);
+});
+
+test("a vertical touch across a vessel photo scrolls the catalog", async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== "chromium", "CDP native touch input");
+  await page.goto(catalog);
+  const card = page.locator(meridian);
+  const track = card.locator(".card-photo-track");
+  await track.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const before = await page.evaluate(() => scrollY);
+  await swipe(page, track, true);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 12);
+  await expect(card.getByRole("button", { name: /^Открыть все фотографии/ })).toHaveText("Фото 1/15");
+});
+
+test("card actions reflect the admin photo list, video fallback and catalog language", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Touch card actions");
+  const embed = "https://vkvideo.ru/video_ext.php?oid=-100000000&id=1000";
+  let requests = 0;
+  await page.route(url => url.href === embed, route => {
+    requests++;
+    return route.fulfill({ contentType: "text/html", body: "<title>VK</title>" });
+  });
+  await page.goto("/arenda-catera");
+  const moulin = page.locator('[data-vessel="moulin-rouge"]');
+  await expect(moulin.getByRole("button", { name: /^Открыть все фотографии/ })).toHaveText("Фото 1/1");
+  expect(requests).toBe(0);
+  await moulin.getByRole("button", { name: /^Смотреть видео/ }).tap();
+  await expect(moulin.getByRole("dialog").locator("iframe")).toHaveAttribute("src", embed);
+  await expect.poll(() => requests).toBe(1);
+  await moulin.getByRole("button", { name: "Закрыть" }).tap();
+  await expect(moulin.locator("iframe")).toHaveCount(0);
+  for (const [prefix, photos, play] of [["en", "Open all photos", "Play video"], ["zh", "查看全部照片", "播放视频"]]) {
+    await page.goto("/" + prefix + catalog);
+    const card = page.locator(meridian);
+    const trigger = card.getByRole("button", { name: new RegExp("^" + photos) });
+    await expect(trigger).toHaveText(/1\/15/);
+    await expect(card.getByRole("button", { name: new RegExp("^" + play) })).toBeVisible();
+    await expect(page.locator('[data-vessel="yahta-monaco"] .card-media-action--video')).toHaveCount(0);
+  }
+});

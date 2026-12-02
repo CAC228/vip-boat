@@ -22,6 +22,8 @@ setup("save replacement media through the local admin", async ({ page }) => {
   await save("?partner=eva-catering", "#partners", { video: rutube });
   await save("", "#media", { social: square, cruiseVideo: "/media/showcase/meridian-preview.mp4" });
   await save("?boat=moulin-rouge", "#boats", {
+    photos: "/media/moulin-rouge-480.webp",
+    interiorPhotos: "",
     video: "https://vkvideo.ru/video-100000000_1000",
     pierVideo: rutube,
   });

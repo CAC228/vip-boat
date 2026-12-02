@@ -3,10 +3,9 @@ import { localized, type Language } from "@/data/locale";
 import type { RentalVessel } from "@/data/rental";
 import { rub } from "@/lib/img";
 import { responsivePhoto } from "@/lib/media";
-import { publicMediaUrl } from "@/lib/media-urls";
-import { ExternalMedia } from "../ExternalMedia";
-import { MediaCarousel } from "../MediaCarousel";
+import { publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { Photo } from "../Photo";
+import { BoatCardMedia } from "./BoatCardMedia";
 
 export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", priority = false }: {
   vessel: RentalVessel;
@@ -15,7 +14,7 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
   priority?: boolean;
 }) {
   const { capacity, configuration, href, images, length, name, price, priceOld } = vessel;
-  const video = vessel.previewVideo ?? vessel.video;
+  const video = videoSource(vessel.previewVideo || "") ?? videoSource(vessel.video || "");
   const path = localized(language, href);
   const copy = {
     ru: { from: "от", hour: "час", metre: "м", guests: "гостей", buffet: "Фуршет", banquet: "Банкет", tables: "Столов", chairs: "Стульев", media: "Галерея" },
@@ -24,17 +23,12 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
   }[language];
   const photos = images.filter(asset => responsivePhoto(asset, "") || publicMediaUrl(asset));
   const interiorIndex = photos.findIndex(asset => vessel.interiorImages?.includes(asset));
-  const frames = photos.map((asset, index) => (
-    <Link className="card__image-link" key={asset} href={path} aria-label={name} prefetch={false} tabIndex={-1}>
-      <Photo src={asset} priority={priority && index === 0} />
-    </Link>
-  ));
-  if (video) frames.push(<ExternalMedia key="video" src={video} title={name} language={language} />);
   return (
     <article className="card fleet-card" data-vessel={vessel.slug}>
       <div className="card__media">
-        <MediaCarousel frames={frames} label={copy.media + " · " + name} hoverIndex={interiorIndex > 0 ? interiorIndex : undefined}
-          language={language} className="card__carousel" />
+        <BoatCardMedia name={name} href={path} label={copy.media + " · " + name} language={language} video={video?.src}
+          hoverIndex={interiorIndex > 0 ? interiorIndex : undefined}
+          photos={photos.map((asset, index) => <Photo key={asset} src={asset} priority={priority && index === 0} />)} />
       </div>
       <Link href={path} className="card__body" prefetch={false}>
         <Heading>{name}</Heading>

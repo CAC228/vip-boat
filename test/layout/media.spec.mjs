@@ -14,8 +14,8 @@ const placements = [
   { name: "vessel overview", url: meridian, frame: overview, source: portrait },
   { name: "pier review", url: meridian, frame: pier, source: square },
   { name: "home page", url: "/", frame: ".social-videos .external-media", source: square },
-  { name: "fleet catalog", url: "/arenda-yachty", frame: boatCard, source: wide, carousel: true },
-  { name: "related vessels", url: "/arenda-yachty/kalifornia-62", frame: boatCard, source: wide, carousel: true },
+  { name: "fleet catalog", url: "/arenda-yachty", frame: boatCard, source: wide, carousel: true, boatCard: true },
+  { name: "related vessels", url: "/arenda-yachty/kalifornia-62", frame: boatCard, source: wide, carousel: true, boatCard: true },
   { name: "cruise list", url: "/cruises", frame: ".editorial-carousel", source: wide, carousel: true },
   { name: "cruise detail", url: "/cruises/ladoga", frame: ".editorial-carousel", source: wide, carousel: true },
   { name: "catering partner", url: "/catering/partners/vi-group", frame: ".editorial-carousel", source: portrait, carousel: true },
@@ -73,20 +73,26 @@ async function expectSameSize(frame, before) {
 }
 
 for (const placement of placements) {
-  test(placement.name + " keeps its bounds during playback", async ({ page }) => {
+  test(placement.name + " keeps its bounds during playback", async ({ page, isMobile }) => {
     await open(page, placement.url);
     const frame = page.locator(placement.frame).first();
     const before = await frame.boundingBox();
-    if (placement.carousel) {
-      // The video follows the photos. Keyboard navigation also works on hover-preview cards.
-      await frame.getByRole("button", { name: "Предыдущий кадр" }).press("Enter");
+    const opensDialog = placement.boatCard && isMobile;
+    let playerFrame = frame;
+    if (opensDialog) {
+      await frame.getByRole("button", { name: /^Смотреть видео ·/ }).tap();
+      playerFrame = frame.getByRole("dialog").locator(".card-media-dialog__player");
+    } else {
+      if (placement.carousel) {
+        await frame.getByRole("button", { name: "Предыдущий кадр" }).press("Enter");
+      }
+      const play = placement.cover ? "Включить видео" : "Смотреть видео";
+      await frame.getByRole("button", { name: play, exact: true }).click();
     }
-    const play = placement.cover ? "Включить видео" : "Смотреть видео";
-    await frame.getByRole("button", { name: play, exact: true }).click();
-    const video = frame.locator("video");
+    const video = playerFrame.locator("video");
     await expect(video).toHaveAttribute("src", placement.source);
     await expectPlaying(video);
-    await expectPlayerFits(frame, placement.cover ? "cover" : "contain");
+    await expectPlayerFits(playerFrame, placement.cover ? "cover" : "contain");
     await expectSameSize(frame, before);
     await expectPageFits(page);
 
@@ -95,7 +101,8 @@ for (const placement of placements) {
       await expect(video).toHaveJSProperty("paused", true);
     }
     if (placement.carousel) {
-      await frame.getByRole("button", { name: "Следующий кадр" }).click();
+      if (opensDialog) await frame.getByRole("button", { name: "Закрыть" }).tap();
+      else await frame.getByRole("button", { name: "Следующий кадр" }).click();
       await expect(video).toHaveCount(0);
       await expectSameSize(frame, before);
     }
