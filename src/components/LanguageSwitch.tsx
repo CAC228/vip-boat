@@ -13,7 +13,7 @@ export function LanguageSwitch({ language }: { language: Language }) {
         const tag = item === "zh" ? "zh-Hans" : item;
         return (
           <a key={item} href={languageDestination(path, language, item)} hrefLang={tag} lang={tag}
-            aria-label={names[item]} aria-current={item === language ? "true" : undefined}>
+            aria-label={`${item.toUpperCase()} · ${names[item]}`} aria-current={item === language ? "true" : undefined}>
             {item.toUpperCase()}
           </a>
         );

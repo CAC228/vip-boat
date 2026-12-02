@@ -4,30 +4,54 @@ import { interfaceText, localized, type Language } from "@/data/locale";
 import { fleetContent } from "@/lib/content";
 import { rub } from "@/lib/img";
 import { responsivePhoto } from "@/lib/media";
-import { publicMediaUrl } from "@/lib/media-urls";
+import { publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { ExternalMedia } from "../ExternalMedia";
-import { MediaCarousel } from "../MediaCarousel";
 import { Photo } from "../Photo";
 import { BoatCard } from "./BoatCard";
 import { EstimateDrawer } from "./EstimateDrawer";
 import { FavoriteButton } from "./Favorites";
 import { PierMap } from "./PierMap";
 import { VirtualTour } from "./VirtualTour";
+import { VesselGallery, type VesselGalleryPhoto } from "./VesselGallery";
+import { VesselPlans } from "./VesselPlans";
+import { VesselPreview } from "./VesselPreview";
+import { VesselStory } from "./VesselStory";
 
 const copy = {
-  ru: { gallery: "Фото судна", rate: "от", hour: "час", metre: "м", guests: "гостей", about: "На борту", similar: "Другие суда", pdf: "Скачать PDF", specs: ["Фуршет", "Банкет", "Столы", "Стулья"] },
-  en: { gallery: "Vessel photos", rate: "from", hour: "hour", metre: "m", guests: "guests", about: "On board", similar: "Other vessels", pdf: "Download PDF", specs: ["Reception", "Banquet", "Tables", "Chairs"] },
-  zh: { gallery: "船只照片", rate: "起价", hour: "小时", metre: "米", guests: "位客人", about: "船上设施", similar: "其他船只", pdf: "下载 PDF", specs: ["酒会", "宴会", "桌", "椅"] },
+  ru: { exterior: "Внешний вид", interior: "Интерьер", video: "Видеообзор", rate: "от", hour: "час", metre: "м", guests: "гостей", about: "На борту", similar: "Другие суда", pdf: "Скачать PDF", specs: ["Фуршет", "Банкет", "Столы", "Стулья"] },
+  en: { exterior: "Exterior", interior: "Interior", video: "Video tour", rate: "from", hour: "hour", metre: "m", guests: "guests", about: "On board", similar: "Other vessels", pdf: "Download PDF", specs: ["Reception", "Banquet", "Tables", "Chairs"] },
+  zh: { exterior: "外观", interior: "内部", video: "视频导览", rate: "起价", hour: "小时", metre: "米", guests: "位客人", about: "船上设施", similar: "其他船只", pdf: "下载 PDF", specs: ["酒会", "宴会", "桌", "椅"] },
 };
 
 export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; language: Language }) {
   const { name, section, images, length, capacity, price, priceOld, amenities, configuration } = vessel;
   const labels = copy[language];
-  const frames = images.filter(asset => responsivePhoto(asset, "") || publicMediaUrl(asset)).map((asset, index) => (
-    <Photo key={asset} src={asset} label={name + " · " + (index + 1)}
-      sizes="(max-width: 860px) 94vw, 90vw" priority={index === 0} />
-  ));
-  if (vessel.video) frames.push(<ExternalMedia key="video" src={vessel.video} title={name} language={language} />);
+  const assets = images.filter(asset => responsivePhoto(asset, "") || publicMediaUrl(asset));
+  const inside = new Set(vessel.interiorImages);
+  const exterior = assets.filter(asset => !inside.has(asset));
+  const interior = assets.filter(asset => inside.has(asset));
+  const cover = exterior[0] ?? assets[0];
+  const tileSizes = "(max-width: 680px) 44vw, 18vw";
+  const options = [...exterior.slice(1, 2), ...interior.slice(0, 1), ...assets.filter(asset => asset !== cover), cover];
+  const thumbnails = new Set(assets.length > 1 ? [...new Set(options.filter(Boolean))].slice(0, vessel.tourUrl ? 2 : 3) : []);
+  const photos: VesselGalleryPhoto[] = assets.map(asset => {
+    const area = inside.has(asset) ? "interior" : "exterior";
+    return {
+      asset, area,
+      frame: <Photo key={asset} src={asset} label={labels[area] + " · " + name}
+        sizes="(max-width: 680px) 100vw, (max-width: 1152px) calc(100vw - 32px), 1120px" />,
+      thumbnail: thumbnails.has(asset) ? <Photo src={asset} sizes={tileSizes} /> : undefined,
+    };
+  });
+  const galleryPreview = [...interior, ...exterior].find(asset => asset !== cover && !thumbnails.has(asset))
+    ?? interior.at(-1) ?? assets.at(-1);
+  const tourPreview = interior.find(asset => asset !== galleryPreview) ?? cover;
+  const previewVideo = vessel.previewVideo && videoSource(vessel.previewVideo);
+  const plans = (vessel.deckPlans ?? []).map(plan => ({
+    title: plan.title,
+    photo: <Photo src={plan.photo} label={plan.title} sizes="(max-width: 860px) 90vw, 55vw" />,
+    href: plan.photo,
+  }));
   const related = (await fleetContent(section)).filter(item => item.slug !== vessel.slug).slice(0, 3);
   const description = language === "ru" ? vesselDescription(vessel) : language === "en" ?
     "A private charter with a skipper in St Petersburg." : "配备船长的圣彼得堡私人包船。";
@@ -40,9 +64,12 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         <span aria-hidden="true">/</span>
         <Link href={localized(language, "/" + section)}>{fleetSectionCopy(section, language).name}</Link>
       </nav>
-      <section className="vessel-panorama">
-        <MediaCarousel frames={frames} label={labels.gallery} language={language} className="vessel-panorama__media" />
-        {vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={name} language={language} />}
+      <VesselGallery name={name} language={language} photos={photos}
+        cover={cover && <Photo src={cover} sizes="(max-width: 680px) calc(100vw - max(40px, 10vw)), 57vw" priority />}
+        galleryPreview={galleryPreview && <Photo src={galleryPreview} sizes={tileSizes} />}
+        previewVideo={previewVideo && previewVideo.direct ? <VesselPreview url={previewVideo.src} language={language} /> : undefined}
+        tour={vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={name} language={language}
+          preview={tourPreview && <Photo src={tourPreview} sizes={tileSizes} />} />}>
         <div className="vessel-panorama__info">
           <h1>{name}</h1>
           <div className="vessel-panorama__facts">
@@ -50,7 +77,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
             <p>{priceOld && <s>{rub(priceOld)}</s>} {labels.rate} <strong>{rub(price)}</strong> / {labels.hour}</p>
           </div>
         </div>
-      </section>
+      </VesselGallery>
       <div className="vessel-actions">
         <EstimateDrawer vessel={{ name, price, capacity, configuration }} language={language} />
         <FavoriteButton href={vessel.href} language={language} />
@@ -58,7 +85,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
       </div>
       <div className="vessel-detail__body">
         <section>
-          <h2 className="h2">{labels.about}</h2>
+          <h2 className="vessel-section-title">{labels.about}</h2>
           <p>{description}</p>
           {specs.some(Boolean) && <dl className="fleet-card__specs">
             {specs.map((value, index) => value ? <div key={labels.specs[index]}><dt>{labels.specs[index]}</dt><dd>{value}</dd></div> : null)}
@@ -69,8 +96,19 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         </section>
         <PierMap pier={vessel.pier} language={language} />
       </div>
+      {vessel.descriptionBlocks?.length ? <VesselStory blocks={vessel.descriptionBlocks} /> : null}
+      {plans.length > 0 && <VesselPlans plans={plans} language={language} />}
+      {vessel.video && (
+        <section className="vessel-video">
+          <h2 className="vessel-section-title">{labels.video}</h2>
+          <div className="vessel-video__player">
+            <ExternalMedia src={vessel.video} title={labels.video + " · " + name} language={language}
+              poster={cover && <Photo src={cover} sizes="(max-width: 860px) 90vw, 55vw" />} />
+          </div>
+        </section>
+      )}
       {related.length > 0 && <section className="related-vessels">
-        <h2 className="h2">{labels.similar}</h2>
+        <h2 className="vessel-section-title">{labels.similar}</h2>
         <ul className="cards cards--3">
           {related.map(item => <li key={item.slug}><BoatCard vessel={item} language={language} /></li>)}
         </ul>
