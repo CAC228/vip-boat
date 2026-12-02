@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { site } from "@/data/site";
-import { editorial, documents, isEditorialSection } from "@/data/editorial";
+import { editorial, documents, documentPreviews, isEditorialSection } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { pageMetadata } from "@/lib/metadata";
 import { EditorialPage } from "@/components/rental/EditorialPage";
@@ -108,7 +108,8 @@ export default async function Section({ language, params }: SectionProps & { lan
     <>
       <InteriorHeading title={documents[section]} />
       <div className="interior-content document-page">
-        <p>Документ готовится к публикации.</p>
+        <p>{documentPreviews[section]}</p>
+        <p className="media-credit">Предварительная информация для прототипа. Утверждённая редакция появится здесь после согласования.</p>
       </div>
     </>
     );

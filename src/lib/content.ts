@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { allVessels, fleet, type FleetSection, type RentalVessel } from "@/data/rental";
+import { mediaExamples, partnerExamples, sailingExamples, vesselExamples } from "@/data/showcase";
 import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { photoKey } from "./media";
 import { listJson, readJson } from "./store";
@@ -9,13 +10,16 @@ export type VesselMedia = {
   slug: string;
   tags: string[];
   photos: string[];
+  replacePhotos?: boolean;
   interiorPhotos?: string[];
   previewVideo?: string;
   video?: string;
   tourUrl?: string;
+  pierVideo?: string;
+  seo?: RentalVessel["seo"];
   descriptionBlocks?: VesselDescriptionBlock[];
   deckPlans?: VesselDeckPlan[];
-  pier?: Pier;
+  pier?: Pier | null;
 };
 export type SailingListing = {
   slug: string;
@@ -42,10 +46,18 @@ export type MediaSettings = {
   documents?: Record<string, string>;
 };
 
-export const readVesselMedia = cache(() => listJson<VesselMedia>("vessels", 300));
-export const readSailing = cache(() => listJson<SailingListing>("sailing", 300));
-export const readPartners = cache(() => listJson<Partner>("partners", 100));
-export const readMediaSettings = cache(() => readJson<MediaSettings>("media", {}));
+async function editableCollection<T extends { slug: string }>(key: string, examples: T[], limit: number) {
+  const entries = new Map(examples.map(item => [item.slug, item]));
+  for (const saved of await listJson<T>(key, limit)) {
+    entries.set(saved.slug, { ...entries.get(saved.slug), ...saved });
+  }
+  return Array.from(entries.values());
+}
+
+export const readVesselMedia = cache(() => editableCollection("vessels", vesselExamples, 300));
+export const readSailing = cache(() => editableCollection("sailing", sailingExamples, 300));
+export const readPartners = cache(() => editableCollection("partners", partnerExamples, 100));
+export const readMediaSettings = cache(async () => ({ ...mediaExamples, ...await readJson<MediaSettings>("media", {}) }));
 
 export const fleetContent = cache(async (section: FleetSection) => {
   const [updates, listed] = await Promise.all([readVesselMedia(), section === "arenda-parusnyh-yacht" ? readSailing() : []]);
@@ -56,9 +68,11 @@ export const fleetContent = cache(async (section: FleetSection) => {
   return vessels.map((vessel) => {
     const update = bySlug.get(vessel.slug);
     if (!update) return vessel;
-    const interior = new Set([...(vessel.interiorImages ?? []), ...(update.interiorPhotos ?? [])].map(photoKey));
+    const inheritedInterior = update.replacePhotos ? [] : vessel.interiorImages ?? [];
+    const interior = new Set([...inheritedInterior, ...(update.interiorPhotos ?? [])].map(photoKey));
     const photos = new Map<string, string>();
-    for (const asset of [...vessel.images, ...update.photos, ...(update.interiorPhotos ?? [])]) {
+    const inheritedPhotos = update.replacePhotos ? [] : vessel.images;
+    for (const asset of [...inheritedPhotos, ...update.photos, ...(update.interiorPhotos ?? [])]) {
       const key = photoKey(asset);
       if (!photos.has(key)) photos.set(key, asset);
     }
@@ -70,7 +84,9 @@ export const fleetContent = cache(async (section: FleetSection) => {
       previewVideo: update.previewVideo,
       video: update.video,
       tourUrl: update.tourUrl ?? vessel.tourUrl,
-      pier: update.pier,
+      pier: update.pier ?? undefined,
+      pierVideo: update.pierVideo,
+      seo: update.seo ?? vessel.seo,
       descriptionBlocks: update.descriptionBlocks,
       deckPlans: update.deckPlans,
     };

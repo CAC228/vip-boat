@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { interfaceText, type Language } from "@/data/locale";
 import { EnquireForm, type EnquireQuote } from "./EnquireForm";
+import { visitCampaign } from "@/lib/campaign";
 
 type EnquireRequest = { note?: string; quote?: EnquireQuote };
 const EnquireContext = createContext<{ open: (request?: EnquireRequest, trigger?: HTMLElement | null) => void }>({ open() {} });
@@ -17,6 +18,7 @@ export function EnquireProvider({ children, language }: { children: React.ReactN
     setRequest(details);
   }, []);
   const copy = interfaceText[language];
+  useEffect(() => { visitCampaign(); }, []);
 
   useEffect(() => {
     if (request && dialog.current && !dialog.current.open) dialog.current.showModal();

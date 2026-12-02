@@ -3,6 +3,7 @@ import { consentDocuments, enquiryText } from "@/data/enquiries";
 import { isLanguage, localized } from "@/data/locale";
 import { writeJson } from "@/lib/store";
 import { readUrlEncoded } from "@/lib/urlencoded";
+import { campaignParams } from "@/lib/campaign";
 
 const maxBody = 24 * 1024;
 const ownerFields = [["boat", 100], ["type", 70], ["capacity", 7], ["pier", 150], ["rate", 80], ["photos", 800]] as const;
@@ -35,9 +36,11 @@ export async function POST(request: Request) {
 
   const createdAt = new Date();
   const id = String(createdAt.getTime()) + "-" + randomUUID();
+  const campaign = campaignParams(form);
   try {
     await writeJson("leads/" + id, { id, createdAt: createdAt.toISOString(), language, name, contact, message, estimate,
-      consent: consentDocuments.map(([key]) => key), ...(owner ? { boat } : {}) });
+      consent: consentDocuments.map(([key]) => key), ...(owner ? { boat } : {}),
+      ...(campaign.size ? { campaign: Object.fromEntries(campaign) } : {}) });
   } catch (error) {
     console.error("Could not save an enquiry", (error as NodeJS.ErrnoException).code);
     return wantsJson ? Response.json({ error: enquiryText[language].failure }, { status: 503 }) :

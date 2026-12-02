@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { consentDocuments, enquiryText } from "@/data/enquiries";
 import { interfaceText, type Language } from "@/data/locale";
 import { rub } from "@/lib/img";
+import { visitCampaign } from "@/lib/campaign";
 
 export type EnquireQuote = {
   vessel: string;
@@ -39,6 +40,7 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
     const form = event.currentTarget;
     const body = new URLSearchParams();
     for (const [key, value] of new FormData(form)) if (typeof value === "string") body.append(key, value);
+    for (const [key, value] of visitCampaign()) body.set(key, value);
     try {
       const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error();

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { fleetSectionCopy, vesselDescription, type RentalVessel } from "@/data/rental";
+import { azimutTour } from "@/data/showcase";
+import { showcaseText } from "@/data/showcase-copy";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { fleetContent } from "@/lib/content";
 import { rub } from "@/lib/img";
@@ -46,10 +48,11 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const galleryPreview = [...interior, ...exterior].find(asset => asset !== cover && !thumbnails.has(asset))
     ?? interior.at(-1) ?? assets.at(-1);
   const tourPreview = interior.find(asset => asset !== galleryPreview) ?? cover;
+  const exampleTour = vessel.tourUrl === azimutTour && vessel.slug !== "azimut-62";
   const previewVideo = vessel.previewVideo && videoSource(vessel.previewVideo);
   const plans = (vessel.deckPlans ?? []).map(plan => ({
-    title: plan.title,
-    photo: <Photo src={plan.photo} label={plan.title} sizes="(max-width: 860px) 90vw, 55vw" />,
+    title: showcaseText(plan.title, language),
+    photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 860px) 90vw, 55vw" />,
     href: plan.photo,
   }));
   const related = (await fleetContent(section)).filter(item => item.slug !== vessel.slug).slice(0, 3);
@@ -68,8 +71,8 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         cover={cover && <Photo src={cover} sizes="(max-width: 680px) calc(100vw - max(40px, 10vw)), 57vw" priority />}
         galleryPreview={galleryPreview && <Photo src={galleryPreview} sizes={tileSizes} />}
         previewVideo={previewVideo && previewVideo.direct ? <VesselPreview url={previewVideo.src} language={language} /> : undefined}
-        tour={vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={name} language={language}
-          preview={tourPreview && <Photo src={tourPreview} sizes={tileSizes} />} />}>
+        tour={vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={exampleTour ? "AZIMUT 62" : name} example={exampleTour} language={language}
+          preview={tourPreview && <Photo src={exampleTour ? "azimut-62-salon" : tourPreview} sizes={tileSizes} />} />}>
         <div className="vessel-panorama__info">
           <h1>{name}</h1>
           <div className="vessel-panorama__facts">
@@ -94,9 +97,9 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
             {amenities.map(item => <li key={item}>{item}</li>)}
           </ul>}
         </section>
-        <PierMap pier={vessel.pier} language={language} />
+        <PierMap pier={vessel.pier && { ...vessel.pier, name: showcaseText(vessel.pier.name, language) }} video={vessel.pierVideo} language={language} />
+        {vessel.descriptionBlocks?.length ? <VesselStory blocks={vessel.descriptionBlocks} language={language} /> : null}
       </div>
-      {vessel.descriptionBlocks?.length ? <VesselStory blocks={vessel.descriptionBlocks} /> : null}
       {plans.length > 0 && <VesselPlans plans={plans} language={language} />}
       {vessel.video && (
         <section className="vessel-video">

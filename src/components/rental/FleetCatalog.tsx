@@ -84,7 +84,8 @@ export function FleetCatalog({ section, vessels, query, language }: {
         <div className="catalog-layout">
           <aside>
             <form className="catalog-filters" action={path} method="get">
-              <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" defaultValue={guests} placeholder={labels.example} /></label>
+              <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" list={ships ? "fleet-party-sizes" : undefined} defaultValue={guests} placeholder={labels.example} /></label>
+              {ships && <datalist id="fleet-party-sizes">{[10, 30, 50, 100, 150].map(size => <option key={size} value={size} />)}</datalist>}
               <label>{labels.sort}<select name="sort" defaultValue={sort}>
                 <option value="">{labels.recommended}</option><option value="price-asc">{labels.lower}</option><option value="price-desc">{labels.higher}</option>
               </select></label>
