@@ -27,7 +27,16 @@ const editorScript = `document.addEventListener("click", event => {
     control.closest("[data-editor-row]").remove();
     editor.querySelector("button[data-editor-action='add']").focus();
   }
-});`;
+});
+const invalidTable = document.querySelector("textarea[data-error-line]");
+if (invalidTable) {
+  const index = Number(invalidTable.dataset.errorLine) - 1;
+  const lines = invalidTable.value.split("\\n");
+  const start = lines.slice(0, index).reduce((sum, line) => sum + line.length + 1, 0);
+  invalidTable.focus();
+  invalidTable.setSelectionRange(start, start + lines[index].length);
+  invalidTable.scrollTop = index * parseFloat(getComputedStyle(invalidTable).lineHeight);
+}`;
 const scriptHash = createHash("sha256").update(editorScript).digest("base64");
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
@@ -50,6 +59,14 @@ type Lead = {
   estimate?: string;
   boat?: Record<string, string>;
 };
+
+type BlockInput = Omit<VesselDescriptionBlock, "table"> & { table?: string };
+
+class InvalidInput extends Error {
+  constructor(message: string, readonly table?: { blockIndex: number; line?: number }) {
+    super(message);
+  }
+}
 
 const escape = (value: string | number | undefined) => String(value ?? "").replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
@@ -89,6 +106,9 @@ function page(title: string, content: string, status = 200) {
     form{display:grid;gap:10px}fieldset{margin:0;border:1px solid #9cadab;padding:8px;min-width:0}.options label{display:flex;align-items:center;gap:6px}
     input[type=checkbox]{width:17px;min-height:17px;accent-color:#245861}.columns{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
     .saved{padding:10px 12px;margin:15px 0;background:#dceee7}details+details{margin-top:7px}article{padding:9px 0;border-bottom:1px solid #c7d4d1;overflow-wrap:anywhere}
+    .form-error{padding:9px 12px;margin:0;background:#fff0eb;color:#822c20}.field-error{font-size:14px;color:#822c20;margin:0}
+    textarea[name="blockTable"]{min-height:106px;white-space:pre;overflow-wrap:normal}
+    textarea[aria-invalid="true"]{border:2px solid #a93c2d;scroll-margin-block:20px}
     [data-editor-rows]{display:grid;gap:12px}[data-editor-row]{display:grid;gap:9px;padding:12px;background:#f2f6f5;border:1px solid #c7d4d1}
     button[data-editor-action="remove"]{background:white;color:#1e555e;margin:0}fieldset>p{font-size:14px;color:#3c5156}
     pre{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -97,19 +117,24 @@ function page(title: string, content: string, status = 200) {
 
 const input = (name: string, label: string, value?: string | number, attributes = "") =>
   `<label>${escape(label)}<input name="${name}" value="${escape(value)}" ${attributes}></label>`;
-const textArea = (name: string, label: string, value?: string, maxLength = 4000) =>
-  `<label>${escape(label)}<textarea name="${name}" maxlength="${maxLength}">${escape(value)}</textarea></label>`;
-const formStart = (action: string, extra = "") => `<form action="/admin" method="post"><input type="hidden" name="action" value="${action}">${extra}`;
+const textArea = (name: string, label: string, value?: string, maxLength = 4000, attributes = "") =>
+  `<label>${escape(label)}<textarea name="${name}" maxlength="${maxLength}" ${attributes}>\n${escape(value)}</textarea></label>`;
+const formStart = (action: string, extra = "", destination = "/admin") =>
+  `<form action="${escape(destination)}" method="post"><input type="hidden" name="action" value="${action}">${extra}`;
 const save = "<button type=\"submit\">Сохранить</button></form>";
 const option = (value: string, label: string, current?: string) =>
   `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(label)}</option>`;
 
-function blockRow(block: VesselDescriptionBlock = {}) {
+function blockRow(block: BlockInput = {}, error?: InvalidInput) {
+  const line = error?.table?.line;
+  const invalid = error ? 'aria-invalid="true" aria-describedby="table-error" autofocus' +
+    (line ? ` data-error-line="${line}"` : "") : "";
   return `<div data-editor-row>
     ${input("blockTitle", "Заголовок блока", block.title, 'maxlength="160"')}
     ${textArea("blockText", "Текст", block.text, 5000)}
     ${input("blockPhoto", "Ссылка на фото блока", block.photo, 'maxlength="800"')}
-    ${textArea("blockTable", "Таблица", block.table?.map(row => row.join("\t")).join("\n"), 6000)}
+    ${textArea("blockTable", "Таблица", block.table, 6000, invalid)}
+    ${error ? `<p class="field-error" id="table-error">${escape(error.message)}</p>` : ""}
     <button type="button" data-editor-action="remove">Удалить блок</button>
   </div>`;
 }
@@ -124,47 +149,65 @@ function planRow(plan?: VesselDeckPlan) {
   </div>`;
 }
 
-function vesselEditors(record?: VesselMedia) {
-  const blocks = record?.descriptionBlocks?.length ? record.descriptionBlocks.map(blockRow).join("") : blockRow();
-  const plans = record?.deckPlans?.length ? record.deckPlans.map(planRow).join("") : planRow();
+function vesselEditors(record?: VesselMedia, draft?: URLSearchParams, error?: InvalidInput) {
+  let descriptionBlocks: BlockInput[] = record?.descriptionBlocks?.map(({ table, ...block }) => ({
+    ...block, table: table?.map(row => row.join("\t")).join("\n"),
+  })) ?? [];
+  let deckPlans = record?.deckPlans ?? [];
+  const submitted = draft?.get("layoutEditor") === "1";
+  if (submitted) {
+    const texts = draft.getAll("blockText");
+    const photos = draft.getAll("blockPhoto");
+    const tables = draft.getAll("blockTable");
+    descriptionBlocks = draft.getAll("blockTitle").map((title, index) => ({
+      title, text: texts[index], photo: photos[index], table: tables[index],
+    }));
+    const planPhotos = draft.getAll("planPhoto");
+    deckPlans = draft.getAll("planTitle").map((title, index) => ({ title, photo: planPhotos[index] ?? "" }));
+  }
+  const blocks = descriptionBlocks.map((block, index) => blockRow(block, index === error?.table?.blockIndex ? error : undefined)).join("");
+  const plans = deckPlans.map(planRow).join("");
   return `<input type="hidden" name="layoutEditor" value="1">
     <fieldset data-editor><legend>Блоки описания</legend>
       <p>Разделяйте абзацы пустой строкой. Для таблицы укажите заголовки в первой строке и разделите столбцы знаком |. Можно вставить ячейки из электронной таблицы.</p>
-      <div data-editor-rows>${blocks}</div><template>${blockRow()}</template>
+      <div data-editor-rows>${submitted ? blocks : blocks || blockRow()}</div><template>${blockRow()}</template>
       <button type="button" data-editor-action="add">Добавить блок</button>
     </fieldset>
     <fieldset data-editor><legend>Планировка судна</legend>
-      <div data-editor-rows>${plans}</div><template>${planRow()}</template>
+      <div data-editor-rows>${submitted ? plans : plans || planRow()}</div><template>${planRow()}</template>
       <button type="button" data-editor-action="add">Добавить схему</button>
     </fieldset>`;
 }
 
-export async function GET(request: Request) {
-  const rejected = authorize(request);
-  if (rejected) return rejected;
-  const params = new URL(request.url).searchParams;
+async function renderAdmin(params: URLSearchParams, submission?: { values: URLSearchParams; error: InvalidInput }) {
   const [vessels, mediaEntries, partners, sailing, media, leads] = await Promise.all([
     fleetPaths(), readVesselMedia(), readPartners(), readSailing(), readMediaSettings(), listJson<Lead>("leads", 100),
   ]);
-  const boat = vessels.find(item => item.slug === params.get("boat")) || vessels[0];
+  const requested = submission?.values.get("slug") ?? params.get("boat");
+  const boat = vessels.find(item => item.slug === requested) || vessels[0];
+  const draft = requested === boat.slug ? submission?.values : undefined;
+  const formError = submission?.error;
   const savedMedia = mediaEntries.find(item => item.slug === boat.slug);
   const knownTour = (await findVessel(boat.section, boat.slug))?.tourUrl;
   const tagOptions = isFleetSection(boat.section) ? vesselFilters[boat.section] : [];
+  const selectedTags = draft?.getAll("tags") ?? savedMedia?.tags ?? [];
+  const value = (name: string, saved?: string | number) => draft?.get(name) ?? String(saved ?? "");
   const partner = partners.find(item => item.slug === params.get("partner"));
   const sailingBoat = sailing.find(item => item.slug === params.get("sail"));
 
   const sections = [
     `<section id="boats"><h2>Суда</h2><form action="/admin#boats"><label>Судно<select name="boat">${vessels.map(item => option(item.slug, item.name, boat.slug)).join("")}</select></label><button>Открыть</button></form>
-      ${formStart("boat", `<input type="hidden" name="slug" value="${escape(boat.slug)}"><h3>${escape(boat.name)}</h3>`)}
-      ${input("tour", "Ссылка на 3D-тур", savedMedia?.tourUrl || knownTour, 'type="url" maxlength="800"')}
-      ${textArea("photos", "Фото экстерьера, по одной ссылке на строку", savedMedia?.photos.join("\n"))}
-      ${textArea("interiorPhotos", "Фото интерьера, по одной ссылке на строку", savedMedia?.interiorPhotos?.join("\n"))}
-      ${input("previewVideo", "Короткий ролик на обложке (MP4/WebM, обычно 7–10 секунд)", savedMedia?.previewVideo, 'maxlength="800"')}
-      ${input("video", "Полный видеообзор (VK, RuTube или MP4/WebM)", savedMedia?.video, 'maxlength="800"')}
-      ${vesselEditors(savedMedia)}
-      ${tagOptions.length ? `<fieldset><legend>Фильтры каталога</legend><div class="options">${tagOptions.map(tag => `<label><input type="checkbox" name="tags" value="${tag.id}"${savedMedia?.tags.includes(tag.id) ? " checked" : ""}>${escape(tag.text.ru)}</label>`).join("")}</div></fieldset>` : ""}
-      <fieldset><legend>Базовый причал</legend>${input("pier", "Название", savedMedia?.pier?.name, 'maxlength="160"')}
-      <div class="columns">${input("lat", "Широта", savedMedia?.pier?.lat, 'type="number" step="any" min="-90" max="90"')}${input("lon", "Долгота", savedMedia?.pier?.lon, 'type="number" step="any" min="-180" max="180"')}</div></fieldset>${save}</section>`,
+      ${formStart("boat", `<input type="hidden" name="slug" value="${escape(boat.slug)}"><h3>${escape(boat.name)}</h3>`, "/admin?boat=" + boat.slug + "#boats")}
+      ${formError ? `<p class="form-error" role="alert">${escape(formError.table ? "Проверьте выделенную таблицу." : formError.message)}</p>` : ""}
+      ${input("tour", "Ссылка на 3D-тур", value("tour", savedMedia?.tourUrl || knownTour), 'type="url" maxlength="800"')}
+      ${textArea("photos", "Фото экстерьера, по одной ссылке на строку", value("photos", savedMedia?.photos.join("\n")))}
+      ${textArea("interiorPhotos", "Фото интерьера, по одной ссылке на строку", value("interiorPhotos", savedMedia?.interiorPhotos?.join("\n")))}
+      ${input("previewVideo", "Короткий ролик на обложке (MP4/WebM, обычно 7–10 секунд)", value("previewVideo", savedMedia?.previewVideo), 'maxlength="800"')}
+      ${input("video", "Полный видеообзор (VK, RuTube или MP4/WebM)", value("video", savedMedia?.video), 'maxlength="800"')}
+      ${vesselEditors(savedMedia, draft, formError)}
+      ${tagOptions.length ? `<fieldset><legend>Фильтры каталога</legend><div class="options">${tagOptions.map(tag => `<label><input type="checkbox" name="tags" value="${tag.id}"${selectedTags.includes(tag.id) ? " checked" : ""}>${escape(tag.text.ru)}</label>`).join("")}</div></fieldset>` : ""}
+      <fieldset><legend>Базовый причал</legend>${input("pier", "Название", value("pier", savedMedia?.pier?.name), 'maxlength="160"')}
+      <div class="columns">${input("lat", "Широта", value("lat", savedMedia?.pier?.lat), 'type="number" step="any" min="-90" max="90"')}${input("lon", "Долгота", value("lon", savedMedia?.pier?.lon), 'type="number" step="any" min="-180" max="180"')}</div></fieldset>${save}</section>`,
     `<section id="partners"><h2>Партнёры по кейтерингу</h2>
       <form action="/admin#partners"><label>Партнёр<select name="partner">${option("", "Добавить партнёра")}${partners.map(item => option(item.slug, item.name, partner?.slug)).join("")}</select></label><button>Открыть</button></form>
       ${formStart("partner")}${input("slug", "Адрес карточки латиницей", partner?.slug, 'required maxlength="63" pattern="[a-z0-9][a-z0-9\\-]{0,62}"' + (partner ? " readonly" : ""))}
@@ -199,12 +242,37 @@ export async function GET(request: Request) {
       ${lead.estimate ? "<details><summary>Смета</summary><pre>" + escape(lead.estimate) + "</pre></details>" : ""}</article>`).join("") : "<p>Заявок пока нет.</p>"}</section>`,
   ];
   return page("Управление Vip Boat", `<nav><a href="#boats">Суда</a><a href="#partners">Кейтеринг</a><a href="#sailing">Парусные яхты</a><a href="#media">Медиа и документы</a><a href="#leads">Заявки</a></nav>
-    ${params.has("saved") ? '<p class="saved" role="status">Изменения сохранены.</p>' : ""}${sections.join("")}<script>${editorScript}</script>`);
+    ${!formError && params.has("saved") ? '<p class="saved" role="status">Изменения сохранены.</p>' : ""}${sections.join("")}<script>${editorScript}</script>`,
+  formError ? 400 : 200);
 }
 
-class InvalidInput extends Error {}
+export async function GET(request: Request) {
+  const rejected = authorize(request);
+  if (rejected) return rejected;
+  return renderAdmin(new URL(request.url).searchParams);
+}
+
 function validate(condition: unknown, message: string): asserts condition {
   if (!condition) throw new InvalidInput(message);
+}
+
+function blockTable(source: string, blockIndex: number) {
+  const label = "Блок " + (blockIndex + 1);
+  if (source.length > 6000) throw new InvalidInput(`${label}. Сократите таблицу до 6000 символов.`, { blockIndex });
+  if (!source.trim()) return undefined;
+  const rows = source.split(/\r?\n/).flatMap((text, index) => text.trim() ? [{
+    line: index + 1, cells: text.split(text.includes("\t") ? "\t" : "|").map(cell => cell.trim()),
+  }] : []);
+  const [header, ...body] = rows;
+  if (!header.cells.every(Boolean)) {
+    throw new InvalidInput(`${label}, строка ${header.line}. Укажите заголовок каждого столбца.`, { blockIndex, line: header.line });
+  }
+  if (!body.length) throw new InvalidInput(`${label}. Добавьте строку под заголовками.`, { blockIndex, line: header.line });
+  const mismatch = body.find(row => row.cells.length !== header.cells.length);
+  if (mismatch) {
+    throw new InvalidInput(`${label}, строка ${mismatch.line}. Количество столбцов должно совпадать с заголовками.`, { blockIndex, line: mismatch.line });
+  }
+  return rows.map(row => row.cells);
 }
 
 export async function POST(request: Request) {
@@ -258,15 +326,7 @@ export async function POST(request: Request) {
     const blockPhotos = repeated("blockPhoto", 800);
     const tables = values.getAll("blockTable");
     const descriptionBlocks: VesselDescriptionBlock[] = titles.map((title, index) => {
-      const text = texts[index], photo = url(blockPhotos[index] ?? ""), source = tables[index] ?? "";
-      validate(source.length <= 6000, "Слишком длинная таблица в блоке " + (index + 1) + ".");
-      const table = source.trim() ? source.split(/\r?\n/).filter(line => line.trim())
-        .map(row => row.split(row.includes("\t") ? "\t" : "|").map(cell => cell.trim())) : undefined;
-      if (table) {
-        validate(table.length > 1 && table[0].every(Boolean) && table.every(row => row.length === table[0].length),
-          "У таблицы должны быть заголовки и хотя бы одна строка. Проверьте столбцы в блоке " + (index + 1) + ".");
-      }
-      return { title, text, photo, table };
+      return { title, text: texts[index], photo: url(blockPhotos[index] ?? ""), table: blockTable(tables[index] ?? "", index) };
     }).filter(block => block.title || block.text || block.photo || block.table);
     const planPhotos = repeated("planPhoto", 800);
     const deckPlans: VesselDeckPlan[] = repeated("planTitle", 80).flatMap((title, index) => {
@@ -357,6 +417,7 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     if (error instanceof InvalidInput) {
+      if (action === "boat") return renderAdmin(new URL(request.url).searchParams, { values, error });
       return page("Не удалось сохранить", "<p>" + escape(error.message) + '</p><a href="/admin">Вернуться в панель</a>', 400);
     }
     console.error("Could not save Vip Boat content", (error as NodeJS.ErrnoException).code);

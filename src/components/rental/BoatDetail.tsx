@@ -31,18 +31,20 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const exterior = assets.filter(asset => !inside.has(asset));
   const interior = assets.filter(asset => inside.has(asset));
   const cover = exterior[0] ?? assets[0];
-  const tileSizes = "(max-width: 640px) 44vw, 18vw";
+  const tileSizes = "(max-width: 680px) 44vw, 18vw";
   const options = [...exterior.slice(1, 2), ...interior.slice(0, 1), ...assets.filter(asset => asset !== cover), cover];
   const thumbnails = new Set(assets.length > 1 ? [...new Set(options.filter(Boolean))].slice(0, vessel.tourUrl ? 2 : 3) : []);
   const photos: VesselGalleryPhoto[] = assets.map(asset => {
     const area = inside.has(asset) ? "interior" : "exterior";
     return {
       asset, area,
-      frame: <Photo key={asset} src={asset} label={labels[area] + " · " + name} sizes="(max-width: 680px) 100vw, 82vw" />,
+      frame: <Photo key={asset} src={asset} label={labels[area] + " · " + name}
+        sizes="(max-width: 680px) 100vw, (max-width: 1152px) calc(100vw - 32px), 1120px" />,
       thumbnail: thumbnails.has(asset) ? <Photo src={asset} sizes={tileSizes} /> : undefined,
     };
   });
-  const galleryPreview = interior.at(-1) ?? assets.at(-1);
+  const galleryPreview = [...interior, ...exterior].find(asset => asset !== cover && !thumbnails.has(asset))
+    ?? interior.at(-1) ?? assets.at(-1);
   const tourPreview = interior.find(asset => asset !== galleryPreview) ?? cover;
   const previewVideo = vessel.previewVideo && videoSource(vessel.previewVideo);
   const plans = (vessel.deckPlans ?? []).map(plan => ({
@@ -63,7 +65,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         <Link href={localized(language, "/" + section)}>{fleetSectionCopy(section, language).name}</Link>
       </nav>
       <VesselGallery name={name} language={language} photos={photos}
-        cover={cover && <Photo src={cover} sizes="(max-width: 680px) 94vw, 57vw" priority />}
+        cover={cover && <Photo src={cover} sizes="(max-width: 680px) calc(100vw - max(40px, 10vw)), 57vw" priority />}
         galleryPreview={galleryPreview && <Photo src={galleryPreview} sizes={tileSizes} />}
         previewVideo={previewVideo && previewVideo.direct ? <VesselPreview url={previewVideo.src} language={language} /> : undefined}
         tour={vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={name} language={language}

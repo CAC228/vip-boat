@@ -121,11 +121,18 @@ const ships = examples("arenda-teplohoda", [
   },
 ]);
 
+const meridianInterior = ["meridian-381-salon", "meridian-381-salon-1", "meridian-381-salon-3", "meridian-381-salon-4", "meridian-381-salon-5"];
+const meridianPhotos = [
+  "meridian-381", "meridian-381-river-1", meridianInterior[0], "meridian-381-deck-14",
+  "meridian-381-deck-2", "meridian-381-deck-6", "meridian-381-deck-8", "meridian-381-deck-10",
+  "meridian-381-deck-1", "meridian-381-deck-11", "meridian-381-river-123", ...meridianInterior.slice(1),
+];
+
 const yachts: RentalVessel[] = boats.map((boat) => ({
   ...boat,
   section: "arenda-yachty",
-  images: [boat.slug, `${boat.slug}-salon`],
-  interiorImages: [`${boat.slug}-salon`],
+  images: boat.slug === "meridian-381" ? meridianPhotos : [boat.slug, `${boat.slug}-salon`],
+  interiorImages: boat.slug === "meridian-381" ? meridianInterior : [`${boat.slug}-salon`],
   ...(boat.slug === "azimut-62" ? {
     description: "Моторная яхта длиной 19 метров для компании до 10 гостей. На борту панорамный салон, открытая палуба и каюты. Подойдёт для прогулки по Неве, выхода в залив или камерного праздника.",
     tourUrl: "https://3dmytour.ru/3d/azimut62s/",

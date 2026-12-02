@@ -15,12 +15,12 @@ export function VirtualTour({ url, name, language, preview }: { url: string; nam
   const text = labels[language];
   return (
     <>
-      <button type="button" className="vessel-gallery__tile vessel-gallery__tour" aria-label={text.open} aria-haspopup="dialog" aria-controls="vessel-tour" onClick={() => {
+      <button type="button" className="vessel-gallery__tile vessel-gallery__tour" aria-haspopup="dialog" aria-controls="vessel-tour" onClick={() => {
         dialog.current?.showModal();
         setOpen(true);
       }}>
         {preview}
-        <span><strong>3D</strong>{text.caption}</span>
+        <span><strong>3D</strong>{" "}{text.caption}</span>
       </button>
       <dialog ref={dialog} className="vessel-tour" id="vessel-tour" aria-label={text.open + " · " + name}
         onClose={() => setOpen(false)}>

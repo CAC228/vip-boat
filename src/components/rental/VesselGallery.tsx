@@ -73,7 +73,7 @@ export function VesselGallery({ name, photos, cover, galleryPreview, tour, previ
           {tour}
           {photos.length > 0 && (
             <button type="button" className="vessel-gallery__tile vessel-gallery__all" aria-haspopup="dialog"
-              aria-label={text.all + " · " + photos.length} onClick={() => open("all")}>
+              aria-label={`${photos.length} ${text.photo} · ${text.action}`} onClick={() => open("all")}>
               {galleryPreview}
               <span><strong>{photos.length}</strong> {text.photo}</span>
             </button>

@@ -1,6 +1,6 @@
 {
   "aliases": {
-    "Яхта Meridian 381 в Санкт-Петербурге — вид с воды на Неве 123.webp": "meridian-381",
+    "Яхта Meridian 381 в Санкт-Петербурге — вид с воды на Неве 123.webp": "meridian-381-river-123",
     "Яхта Монако в Санкт-Петербурге — современная моторная яхта у причала-1.webp": "reason-marina",
     "яхта Калифорния 62-4.webp": "kalifornia-62",
     "Моторная яхта Majesty 44 на фоне достопримечательностей Санкт-Петербурга.webp": "majesty-44",
@@ -16,7 +16,21 @@
     "arenda_katera.webp": "events",
     "Салон яхты Sunseeker 70 «Pallada» — роскошный интерьер с кожей и деревом-13.webp": "reason-salon",
     "Аренда яхты Fairline 65 для VIP-прогулок по Финскому заливу 3.webp": "reason-fairline",
-    "Яхта Sunseeker 70 «Pallada» в Санкт-Петербурге — вид с борта-25.webp": "reason-pallada"
+    "Яхта Sunseeker 70 «Pallada» в Санкт-Петербурге — вид с борта-25.webp": "reason-pallada",
+    "Яхта Meridian 381 в Санкт-Петербурге — вид с воды на Неве -4.webp": "meridian-381",
+    "Яхта Meridian 381 в Санкт-Петербурге — вид с воды на Неве -1.webp": "meridian-381-river-1",
+    "Палуба яхты Meridian 381 — зона отдыха для праздников и фотосессий -11.webp": "meridian-381-deck-11",
+    "Палуба яхты Meridian 381 — зона отдыха для праздников и фотосессий -1.webp": "meridian-381-deck-1",
+    "Палуба яхты Meridian 381 — зона отдыха для праздников и фотосессий -14.webp": "meridian-381-deck-14",
+    "Палуба яхты Meridian 381 — зона отдыха для праздников и фотосессий -2.webp": "meridian-381-deck-2",
+    "Палуба яхты Meridian 381 — зона отдыха для праздников и фотосессий -8.webp": "meridian-381-deck-8",
+    "Палуба яхты Meridian 381 — зона отдыха для праздников и фотосессий -6.webp": "meridian-381-deck-6",
+    "Палуба яхты Meridian 381 — зона отдыха для праздников и фотосессий -10.webp": "meridian-381-deck-10",
+    "Салон яхты Meridian 381 — люкс-интерьер с панорамными окнами -2.webp": "meridian-381-salon",
+    "Салон яхты Meridian 381 — люкс-интерьер с панорамными окнами -1.webp": "meridian-381-salon-1",
+    "Салон яхты Meridian 381 — люкс-интерьер с панорамными окнами -3.webp": "meridian-381-salon-3",
+    "Салон яхты Meridian 381 — люкс-интерьер с панорамными окнами -5.webp": "meridian-381-salon-5",
+    "Салон яхты Meridian 381 — люкс-интерьер с панорамными окнами -4.webp": "meridian-381-salon-4"
   },
   "media": {
     "nord": {
@@ -346,15 +360,185 @@
     "meridian-381": {
       "variants": {
         "480": [
-          "/media/meridian-381-480.webp",
-          345
+          "/media/meridian-381-cover-480.webp",
+          320
         ],
-        "576": [
-          "/media/meridian-381-576.webp",
-          414
+        "800": [
+          "/media/meridian-381-cover-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-cover-1280.webp",
+          853
+        ],
+        "1600": [
+          "/media/meridian-381-cover-1600.webp",
+          1067
+        ],
+        "2200": [
+          "/media/meridian-381-cover-2200.webp",
+          1467
         ]
       },
-      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%AF%D1%85%D1%82%D0%B0%20Meridian%20381%20%D0%B2%20%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3%D0%B5%20%E2%80%94%20%D0%B2%D0%B8%D0%B4%20%D1%81%20%D0%B2%D0%BE%D0%B4%D1%8B%20%D0%BD%D0%B0%20%D0%9D%D0%B5%D0%B2%D0%B5%20123.webp"
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%AF%D1%85%D1%82%D0%B0%20Meridian%20381%20%D0%B2%20%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3%D0%B5%20%E2%80%94%20%D0%B2%D0%B8%D0%B4%20%D1%81%20%D0%B2%D0%BE%D0%B4%D1%8B%20%D0%BD%D0%B0%20%D0%9D%D0%B5%D0%B2%D0%B5%20-4.webp",
+      "avifVariants": {
+        "480": [
+          "/media/meridian-381-cover-480.avif",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-cover-800.avif",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-cover-1280.avif",
+          853
+        ],
+        "1600": [
+          "/media/meridian-381-cover-1600.avif",
+          1067
+        ],
+        "2200": [
+          "/media/meridian-381-cover-2200.avif",
+          1467
+        ]
+      }
+    },
+    "meridian-381-river-1": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-river-1-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-river-1-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-river-1-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%AF%D1%85%D1%82%D0%B0%20Meridian%20381%20%D0%B2%20%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3%D0%B5%20%E2%80%94%20%D0%B2%D0%B8%D0%B4%20%D1%81%20%D0%B2%D0%BE%D0%B4%D1%8B%20%D0%BD%D0%B0%20%D0%9D%D0%B5%D0%B2%D0%B5%20-1.webp"
+    },
+    "meridian-381-deck-11": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-deck-11-480.webp",
+          720
+        ],
+        "800": [
+          "/media/meridian-381-deck-11-800.webp",
+          1200
+        ],
+        "1280": [
+          "/media/meridian-381-deck-11-1280.webp",
+          1920
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%9F%D0%B0%D0%BB%D1%83%D0%B1%D0%B0%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%B7%D0%BE%D0%BD%D0%B0%20%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B8%20%D1%84%D0%BE%D1%82%D0%BE%D1%81%D0%B5%D1%81%D1%81%D0%B8%D0%B8%CC%86%20-11.webp"
+    },
+    "meridian-381-deck-1": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-deck-1-480.webp",
+          720
+        ],
+        "800": [
+          "/media/meridian-381-deck-1-800.webp",
+          1200
+        ],
+        "1280": [
+          "/media/meridian-381-deck-1-1280.webp",
+          1920
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%9F%D0%B0%D0%BB%D1%83%D0%B1%D0%B0%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%B7%D0%BE%D0%BD%D0%B0%20%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B8%20%D1%84%D0%BE%D1%82%D0%BE%D1%81%D0%B5%D1%81%D1%81%D0%B8%D0%B8%CC%86%20-1.webp"
+    },
+    "meridian-381-deck-14": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-deck-14-480.webp",
+          268
+        ],
+        "800": [
+          "/media/meridian-381-deck-14-800.webp",
+          447
+        ],
+        "1280": [
+          "/media/meridian-381-deck-14-1280.webp",
+          714
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%9F%D0%B0%D0%BB%D1%83%D0%B1%D0%B0%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%B7%D0%BE%D0%BD%D0%B0%20%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B8%20%D1%84%D0%BE%D1%82%D0%BE%D1%81%D0%B5%D1%81%D1%81%D0%B8%D0%B8%CC%86%20-14.webp"
+    },
+    "meridian-381-deck-2": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-deck-2-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-deck-2-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-deck-2-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%9F%D0%B0%D0%BB%D1%83%D0%B1%D0%B0%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%B7%D0%BE%D0%BD%D0%B0%20%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B8%20%D1%84%D0%BE%D1%82%D0%BE%D1%81%D0%B5%D1%81%D1%81%D0%B8%D0%B8%CC%86%20-2.webp"
+    },
+    "meridian-381-deck-8": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-deck-8-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-deck-8-800.webp",
+          534
+        ],
+        "1280": [
+          "/media/meridian-381-deck-8-1280.webp",
+          854
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%9F%D0%B0%D0%BB%D1%83%D0%B1%D0%B0%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%B7%D0%BE%D0%BD%D0%B0%20%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B8%20%D1%84%D0%BE%D1%82%D0%BE%D1%81%D0%B5%D1%81%D1%81%D0%B8%D0%B8%CC%86%20-8.webp"
+    },
+    "meridian-381-deck-6": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-deck-6-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-deck-6-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-deck-6-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%9F%D0%B0%D0%BB%D1%83%D0%B1%D0%B0%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%B7%D0%BE%D0%BD%D0%B0%20%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B8%20%D1%84%D0%BE%D1%82%D0%BE%D1%81%D0%B5%D1%81%D1%81%D0%B8%D0%B8%CC%86%20-6.webp"
+    },
+    "meridian-381-deck-10": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-deck-10-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-deck-10-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-deck-10-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%9F%D0%B0%D0%BB%D1%83%D0%B1%D0%B0%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%B7%D0%BE%D0%BD%D0%B0%20%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2%20%D0%B8%20%D1%84%D0%BE%D1%82%D0%BE%D1%81%D0%B5%D1%81%D1%81%D0%B8%D0%B8%CC%86%20-10.webp"
     },
     "meridian-381-salon": {
       "variants": {
@@ -365,9 +549,94 @@
         "800": [
           "/media/meridian-381-salon-800.webp",
           533
+        ],
+        "1280": [
+          "/media/meridian-381-salon-1280.webp",
+          853
         ]
       },
       "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%A1%D0%B0%D0%BB%D0%BE%D0%BD%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%BB%D1%8E%D0%BA%D1%81-%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%8C%D0%B5%D1%80%20%D1%81%20%D0%BF%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%BD%D1%8B%D0%BC%D0%B8%20%D0%BE%D0%BA%D0%BD%D0%B0%D0%BC%D0%B8%20-2.webp"
+    },
+    "meridian-381-salon-1": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-salon-1-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-salon-1-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-salon-1-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%A1%D0%B0%D0%BB%D0%BE%D0%BD%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%BB%D1%8E%D0%BA%D1%81-%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%8C%D0%B5%D1%80%20%D1%81%20%D0%BF%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%BD%D1%8B%D0%BC%D0%B8%20%D0%BE%D0%BA%D0%BD%D0%B0%D0%BC%D0%B8%20-1.webp"
+    },
+    "meridian-381-salon-3": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-salon-3-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-salon-3-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-salon-3-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%A1%D0%B0%D0%BB%D0%BE%D0%BD%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%BB%D1%8E%D0%BA%D1%81-%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%8C%D0%B5%D1%80%20%D1%81%20%D0%BF%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%BD%D1%8B%D0%BC%D0%B8%20%D0%BE%D0%BA%D0%BD%D0%B0%D0%BC%D0%B8%20-3.webp"
+    },
+    "meridian-381-salon-5": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-salon-5-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-salon-5-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-salon-5-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%A1%D0%B0%D0%BB%D0%BE%D0%BD%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%BB%D1%8E%D0%BA%D1%81-%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%8C%D0%B5%D1%80%20%D1%81%20%D0%BF%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%BD%D1%8B%D0%BC%D0%B8%20%D0%BE%D0%BA%D0%BD%D0%B0%D0%BC%D0%B8%20-5.webp"
+    },
+    "meridian-381-salon-4": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-salon-4-480.webp",
+          320
+        ],
+        "800": [
+          "/media/meridian-381-salon-4-800.webp",
+          533
+        ],
+        "1280": [
+          "/media/meridian-381-salon-4-1280.webp",
+          853
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%A1%D0%B0%D0%BB%D0%BE%D0%BD%20%D1%8F%D1%85%D1%82%D1%8B%20Meridian%20381%20%E2%80%94%20%D0%BB%D1%8E%D0%BA%D1%81-%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D1%8C%D0%B5%D1%80%20%D1%81%20%D0%BF%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%BD%D1%8B%D0%BC%D0%B8%20%D0%BE%D0%BA%D0%BD%D0%B0%D0%BC%D0%B8%20-4.webp"
+    },
+    "meridian-381-river-123": {
+      "variants": {
+        "480": [
+          "/media/meridian-381-480.webp",
+          345
+        ],
+        "576": [
+          "/media/meridian-381-576.webp",
+          414
+        ]
+      },
+      "source": "https://storage.yandexcloud.net/vip-boat-images/%D0%AF%D1%85%D1%82%D0%B0%20Meridian%20381%20%D0%B2%20%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3%D0%B5%20%E2%80%94%20%D0%B2%D0%B8%D0%B4%20%D1%81%20%D0%B2%D0%BE%D0%B4%D1%8B%20%D0%BD%D0%B0%20%D0%9D%D0%B5%D0%B2%D0%B5%20123.webp"
     },
     "yahta-monaco": {
       "variants": {

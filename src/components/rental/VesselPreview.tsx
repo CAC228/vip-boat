@@ -19,20 +19,39 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
   const copy = labels[language];
 
   useEffect(() => {
-    const network = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (!element.current || matchMedia("(prefers-reduced-motion: reduce)").matches || network?.saveData) return;
+    const network = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const slowNetwork = ["slow-2g", "2g", "3g"].includes(network?.effectiveType ?? "");
+    if (!element.current || matchMedia("(prefers-reduced-motion: reduce)").matches || network?.saveData || slowNetwork) return;
     const cover = element.current.parentElement?.querySelector("img");
     let active = true;
+    let visible = false;
+    let cancelStart: (() => void) | undefined;
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
+      visible = entry.intersectionRatio >= 0.4;
+      cancelStart?.();
+      if (!visible) return;
       const painted = cover?.decode().catch(() => undefined) ?? Promise.resolve();
-      void painted.then(() => { if (active) setStarted(true); });
+      void painted.then(() => {
+        if (!active || !visible) return;
+        cancelStart?.();
+        const start = () => {
+          observer.disconnect();
+          setStarted(true);
+        };
+        if (typeof window.requestIdleCallback === "function") {
+          const handle = window.requestIdleCallback(start, { timeout: 1500 });
+          cancelStart = () => window.cancelIdleCallback(handle);
+        } else {
+          const handle = window.setTimeout(start, 150);
+          cancelStart = () => window.clearTimeout(handle);
+        }
+      });
     }, { threshold: 0.4 });
     observer.observe(element.current);
     return () => {
       active = false;
       observer.disconnect();
+      cancelStart?.();
     };
   }, []);
 

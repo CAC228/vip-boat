@@ -10,16 +10,23 @@ export function Photo({ src, className = "", label = "", sizes = cardSizes, prio
 }) {
   const image = responsivePhoto(src, sizes);
   const provided = image ? undefined : publicMediaUrl(src);
+  const loading = priority ? "eager" : "lazy";
+  const fetchPriority = priority ? "high" : undefined;
+  const img = image && (
+    // Local variants already encode the right widths.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={image.src} srcSet={image.srcSet} sizes={image.sizes} width={image.width} height={image.height}
+      alt={label} loading={loading} fetchPriority={fetchPriority} decoding="async" />
+  );
   return (
     <div className={`photo ${className}`}>
-      {image && (
-        // Local WebP variants already encode the right widths.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img {...image} alt={label} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" />
-      )}
+      {image?.avifSrcSet ? <picture>
+        <source type="image/avif" srcSet={image.avifSrcSet} sizes={image.sizes} />
+        {img}
+      </picture> : img}
       {!image && provided && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={provided} alt={label} loading={priority ? "eager" : "lazy"} decoding="async" />
+        <img src={provided} alt={label} loading={loading} fetchPriority={fetchPriority} decoding="async" />
       )}
     </div>
   );

@@ -27,13 +27,13 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
           <li key={slug}>
             <button
               type="button"
-              aria-label={`${name} · ${length} м`}
+              aria-label={`${length} м · ${name}`}
               aria-pressed={index === active}
               aria-controls="featured-boat"
               className={index === active ? "is-active" : ""}
               onClick={() => setActive(index)}
             >
-              <b>{length}</b>
+              <b>{length}</b>{" "}
               <span>м</span>
             </button>
           </li>
