@@ -93,7 +93,8 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       <div className="media-carousel__frame" key={displayed} ref={frame} onLoadCapture={() => setWaiting(false)} onErrorCapture={() => setWaiting(false)}
         onTouchStart={event => {
           const touch = event.touches[0];
-          finger.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+          const onPlayer = event.target instanceof Element && event.target.closest("video[controls], iframe");
+          finger.current = event.touches.length === 1 && !onPlayer ? { x: touch.clientX, y: touch.clientY } : null;
         }} onTouchCancel={() => { finger.current = null; }} onTouchEnd={event => {
           if (!finger.current || count < 2) return;
           const touch = event.changedTouches[0];

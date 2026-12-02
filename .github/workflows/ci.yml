@@ -39,6 +39,21 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install layout audit browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Audit layout in Chromium and WebKit
+        run: npm run audit:layout
+
+      - name: Upload layout failure screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-audit-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: GitLeaks Secret Scan
         uses: gitleaks/gitleaks-action@v3
         env:
@@ -48,4 +63,3 @@ jobs:
 
       - name: Dependency Audit
         run: npm audit --omit=dev --audit-level=high
-      

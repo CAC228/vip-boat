@@ -125,6 +125,16 @@
   border: 0;
 }
 .external-media > video { object-fit: contain; }
+.media-carousel:has(.external-media > :is(video, iframe)) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #172e35;
+}
+.media-carousel:has(.external-media > :is(video, iframe)) > .media-carousel__controls {
+  position: static;
+  justify-self: center;
+  margin-block: 4px;
+}
 .hero--carousel { min-height: min(780px, 85svh); }
 .hero--carousel .hero__media .media-carousel { height: 100%; }
 .hero--carousel .hero__media .media-carousel__frame .photo { height: 100%; }
