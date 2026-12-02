@@ -116,8 +116,15 @@
 .carousel-timer i[data-playing="true"] { animation: carousel-tick 5.5s linear both; }
 @keyframes carousel-tick { to { transform: scaleX(1); } }
 
-.external-media { position: relative; display: grid; place-items: center; min-height: 100%; }
-.external-media iframe { width: 100%; height: 100%; min-height: 180px; border: 0; }
+.external-media { position: relative; display: grid; place-items: center; height: 100%; min-height: 100%; background: #172e35; }
+.external-media > :is(video, iframe) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.external-media > video { object-fit: contain; }
 .hero--carousel { min-height: min(780px, 85svh); }
 .hero--carousel .hero__media .media-carousel { height: 100%; }
 .hero--carousel .hero__media .media-carousel__frame .photo { height: 100%; }
@@ -213,7 +220,6 @@
 .card__carousel .media-carousel__controls { bottom: 7px; right: 7px; gap: 4px; }
 .card__carousel .carousel-arrow { width: 38px; height: 38px; flex-basis: 38px; }
 .card__carousel .carousel-position { min-width: auto; padding: 2px 5px; }
-.card__carousel .external-media iframe { min-height: 0; }
 .catalog-pagination { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 26px; }
 .catalog-pagination a { min-width: 44px; min-height: 44px; display: grid; place-items: center; border: 1px solid var(--line); }
 .catalog-pagination a[aria-current] { color: #fff; background: var(--accent-hover); border-color: var(--accent-hover); }
@@ -393,8 +399,6 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open]) { o
 .contact-dialog__messengers .btn:hover { color: white; }
 .editorial-carousel { aspect-ratio: 16 / 10; overflow: hidden; background: #172e35; }
 .editorial-carousel .media-carousel__frame > .photo { aspect-ratio: auto; }
-.external-media { height: 100%; background: #172e35; }
-.external-media video { width: 100%; max-height: 100%; }
 .external-media__action, .external-media .btn { max-width: 100%; }
 .catering-partners { margin-top: clamp(32px, 6vw, 75px); }
 .catering-partners .cards { margin-top: 20px; }
