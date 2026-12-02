@@ -10,14 +10,15 @@ const labels = {
 };
 const interval = 5500;
 
-export function MediaCarousel({ frames, label, language = "ru", autoplay = false, className = "" }: {
+export function MediaCarousel({ frames, label, language = "ru", autoplay = false, initialIndex = 0, className = "" }: {
   frames: ReactNode[];
   label: string;
   language?: Language;
   autoplay?: boolean;
+  initialIndex?: number;
   className?: string;
 }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialIndex);
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
   const [focused, setFocused] = useState(false);

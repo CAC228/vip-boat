@@ -9,3 +9,12 @@ export type Boat = {
   amenities: string[];
   images: string[]; // имена файлов из /public/vip-images
 };
+
+export type VesselDescriptionBlock = {
+  title?: string;
+  text?: string;
+  photo?: string;
+  table?: string[][];
+};
+
+export type VesselDeckPlan = { title: string; photo: string };

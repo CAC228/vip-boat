@@ -14,7 +14,8 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
   heading?: "h2" | "h3";
   priority?: boolean;
 }) {
-  const { capacity, configuration, href, images, length, name, price, priceOld, video } = vessel;
+  const { capacity, configuration, href, images, length, name, price, priceOld } = vessel;
+  const video = vessel.previewVideo ?? vessel.video;
   const path = localized(language, href);
   const copy = {
     ru: { from: "от", hour: "час", metre: "м", guests: "гостей", buffet: "Фуршет", banquet: "Банкет", media: "Галерея" },

@@ -1,24 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { interfaceText, type Language } from "@/data/locale";
 
 const labels = {
-  ru: { open: "3D-тур", external: "Открыть в новой вкладке" },
-  en: { open: "3D tour", external: "Open in a new tab" },
-  zh: { open: "3D 导览", external: "在新标签页打开" },
+  ru: { open: "3D-тур", caption: "Виртуальный тур", external: "Открыть в новой вкладке" },
+  en: { open: "3D tour", caption: "Virtual tour", external: "Open in a new tab" },
+  zh: { open: "3D 导览", caption: "虚拟导览", external: "在新标签页打开" },
 };
 
-export function VirtualTour({ url, name, language }: { url: string; name: string; language: Language }) {
+export function VirtualTour({ url, name, language, preview }: { url: string; name: string; language: Language; preview?: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const text = labels[language];
   return (
     <>
-      <button type="button" className="btn btn--ghost btn--sm vessel-panorama__tour" aria-haspopup="dialog" aria-controls="vessel-tour" onClick={() => {
+      <button type="button" className="vessel-gallery__tile vessel-gallery__tour" aria-label={text.open} aria-haspopup="dialog" aria-controls="vessel-tour" onClick={() => {
         dialog.current?.showModal();
         setOpen(true);
-      }}>{text.open}</button>
+      }}>
+        {preview}
+        <span><strong>3D</strong>{text.caption}</span>
+      </button>
       <dialog ref={dialog} className="vessel-tour" id="vessel-tour" aria-label={text.open + " · " + name}
         onClose={() => setOpen(false)}>
         <div className="estimate-drawer__top">

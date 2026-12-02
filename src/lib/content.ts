@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { allVessels, fleet, type FleetSection, type RentalVessel } from "@/data/rental";
+import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { listJson, readJson } from "./store";
 
 export type Pier = { name: string; lat: number; lon: number };
@@ -7,8 +8,12 @@ export type VesselMedia = {
   slug: string;
   tags: string[];
   photos: string[];
+  interiorPhotos?: string[];
+  previewVideo?: string;
   video?: string;
   tourUrl?: string;
+  descriptionBlocks?: VesselDescriptionBlock[];
+  deckPlans?: VesselDeckPlan[];
   pier?: Pier;
 };
 export type SailingListing = {
@@ -53,10 +58,14 @@ export const fleetContent = cache(async (section: FleetSection) => {
     return {
       ...vessel,
       tags: update.tags,
-      images: Array.from(new Set([...vessel.images, ...update.photos])),
+      images: Array.from(new Set([...vessel.images, ...update.photos, ...(update.interiorPhotos ?? [])])),
+      interiorImages: [...(vessel.interiorImages ?? []), ...(update.interiorPhotos ?? [])],
+      previewVideo: update.previewVideo,
       video: update.video,
       tourUrl: update.tourUrl ?? vessel.tourUrl,
       pier: update.pier,
+      descriptionBlocks: update.descriptionBlocks,
+      deckPlans: update.deckPlans,
     };
   });
 });

@@ -1,0 +1,36 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import type { Language } from "@/data/locale";
+
+const copy = {
+  ru: { title: "Планировка судна", open: "Открыть схему в полном размере" },
+  en: { title: "Deck plans", open: "Open full-size plan" },
+  zh: { title: "甲板平面图", open: "查看完整图纸" },
+};
+
+export function VesselPlans({ plans, language }: {
+  plans: { title: string; photo: ReactNode; href: string }[];
+  language: Language;
+}) {
+  const [active, setActive] = useState(0);
+  const selected = plans[active];
+  if (!selected) return null;
+  const labels = copy[language];
+  return (
+    <section className="vessel-plans">
+      <h2 className="vessel-section-title">{labels.title}</h2>
+      <div className="vessel-plans__choices" role="group" aria-label={labels.title}>
+        {plans.map((plan, index) => (
+          <button type="button" key={plan.title + index} aria-pressed={index === active}
+            onClick={() => setActive(index)}>{plan.title}</button>
+        ))}
+      </div>
+      <a className="vessel-plans__image" aria-label={labels.open + " · " + selected.title}
+        href={selected.href} target="_blank" rel="noreferrer">
+        {selected.photo}
+        <i className="gallery-expand" aria-hidden="true" />
+      </a>
+    </section>
+  );
+}

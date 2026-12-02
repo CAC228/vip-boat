@@ -25,19 +25,24 @@
 .header__logo-space { visibility: hidden; }
 .header-logo {
   position: fixed;
-  inset: 0 auto auto 50%;
+  inset: calc((var(--header-h) - 44px) / 2) auto auto 50%;
   z-index: 51;
   display: grid;
   place-items: center;
-  height: var(--header-h);
-  padding-inline: 5px;
+  min-height: 44px;
+  padding-inline: clamp(12px, 1.6vw, 23px);
   transform: translateX(-50%);
+  background: #fffffff5;
+  border: 1px solid var(--line);
   color: var(--ink);
+  line-height: 1;
   white-space: nowrap;
 }
-@supports (mix-blend-mode: difference) {
-  .header-logo { color: #fff; mix-blend-mode: difference; }
-  .header-logo:focus-visible { outline-color: #fff; }
+.header-logo[data-tone="photo"] {
+  color: #fff;
+  background: #15292ff5;
+  border-color: #ffffff4d;
+  outline-color: #fff;
 }
 .header__contact {
   position: fixed;
@@ -197,7 +202,7 @@
 .catalog-results .fleet-grid { grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); gap: 25px clamp(16px, 2vw, 26px); }
 .fleet-grid[data-columns="2"] { --catalog-columns: 2; }
 .fleet-grid[data-columns="4"] { --catalog-columns: 4; }
-.catalog-results .fleet-card .card__media { padding-top: 44%; }
+:is(.catalog-results, .related-vessels) .fleet-card .card__media { padding-top: 44%; }
 .fleet-card .card__carousel { position: absolute; inset: 0; }
 .card__image-link { display: block; height: 100%; }
 .fleet-card .card__body { display: block; padding-top: 11px; }
@@ -215,24 +220,90 @@
 .vessel-detail { padding-top: calc(var(--header-h) + 10px); }
 .vessel-detail__trail { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: var(--ink-soft); font-size: 13px; }
 .vessel-detail__trail a:hover { color: var(--accent-hover); text-decoration: underline; }
-.vessel-panorama { position: relative; isolation: isolate; overflow: hidden; background: #172e35; color: white; }
-.vessel-panorama__media { height: clamp(360px, 38vw, 520px); }
-.vessel-panorama__media .media-carousel__controls { inset: 12px 12px auto auto; }
-.vessel-panorama__media .media-carousel__loading { top: 62px; }
-.vessel-panorama__tour { position: absolute; z-index: 5; top: 12px; left: 12px; min-height: 44px; padding-inline: 12px; background: #172e35e8; color: white; }
-.vessel-panorama:has(.external-media :is(iframe, video)) .vessel-panorama__info { clip-path: inset(50%); }
-.vessel-panorama__info { position: absolute; inset: auto 0 0; padding: clamp(38px, 7vw, 95px) clamp(17px, 3.8vw, 56px) clamp(16px, 2.7vw, 38px); pointer-events: none; background: linear-gradient(0deg, #10232bf5 4%, #10232bd9 45%, transparent); }
-.vessel-panorama h1 { font: 400 clamp(29px, 5vw, 76px)/1.04 var(--serif); overflow-wrap: anywhere; }
+.vessel-gallery { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: clamp(7px, 0.9vw, 13px); }
+.vessel-gallery__cover { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(304px, min(32vw, 58svh), 510px); background: #172e35; color: white; border-radius: 3px; }
+.vessel-gallery__cover > .photo, .vessel-gallery__tile > .photo, .vessel-preview, .vessel-preview video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vessel-gallery__cover-action { position: absolute; inset: 0; z-index: 3; border: 0; padding: 0; background: transparent; }
+.vessel-gallery__cover-action:focus-visible, .vessel-gallery__tile:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
+.gallery-expand { position: relative; display: grid; place-items: center; width: 32px; height: 32px; color: inherit; }
+.gallery-expand::before, .gallery-expand::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 14px; height: 1.5px; background: currentColor; translate: -50% -50%; }
+.gallery-expand::after { rotate: 90deg; }
+.vessel-gallery__cover-action .gallery-expand { position: absolute; top: 11px; right: 11px; width: 44px; height: 44px; border: 1px solid #ffffff85; color: #fff; background: #10232bdb; border-radius: 50%; }
+.vessel-gallery__cover-action:hover .gallery-expand { background: var(--accent-hover); }
+.vessel-gallery__rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: inherit; }
+.vessel-gallery__tile { display: grid; place-items: center; position: relative; isolation: isolate; overflow: hidden; min-width: 0; color: #fff; padding: 0; border: 0; border-radius: 3px; background: #183541; }
+.vessel-gallery__tile::after { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(0deg, #10232bdc, transparent 66%); }
+.vessel-gallery__tile > span { position: relative; z-index: 1; }
+.vessel-gallery__thumbnail > span { align-self: end; justify-self: start; padding: 0 12px 10px; font-size: 13px; font-weight: 600; }
+.vessel-gallery__thumbnail > .photo img { transition: transform .24s ease; }
+@media (hover: hover) { .vessel-gallery__thumbnail:hover > .photo img { transform: scale(1.035); } }
+.vessel-gallery__all::after, .vessel-gallery__tour::after { background: #10232ba3; transition: background-color .18s ease; }
+.vessel-gallery__all:hover::after, .vessel-gallery__tour:hover::after { background-color: #10232bbf; }
+.vessel-gallery__tile:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
+.vessel-gallery__all > span, .vessel-gallery__tour > span { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 10px; font-size: 12px; line-height: 1.15; }
+.vessel-gallery__tile strong { font: 400 clamp(30px, 3.5vw, 50px)/1 var(--serif); }
+.vessel-gallery__tour strong { letter-spacing: -.025em; text-shadow: 0 3px 12px #11222ad9; }
+.vessel-preview { z-index: 1; pointer-events: none; }
+.vessel-preview video { opacity: 0; object-fit: cover; }
+.vessel-preview[data-ready="true"] video { opacity: 1; }
+.vessel-preview__toggle { pointer-events: auto; position: absolute; z-index: 4; width: 44px; height: 44px; top: 11px; left: 11px; display: grid; place-items: center; padding: 0; border: 1px solid #ffffff85; border-radius: 50%; color: #fff; background: #10232bdb; }
+.vessel-preview__toggle span { width: 0; height: 0; border: 7px solid transparent; border-right: 0; border-left: 10px solid currentColor; }
+.vessel-preview__toggle[data-playing="true"] span { width: 10px; height: 13px; border: solid currentColor; border-width: 0 3px; }
+.vessel-panorama__info { position: absolute; inset: auto 0 0; z-index: 2; padding: clamp(38px, 5vw, 76px) clamp(17px, 2.6vw, 40px) clamp(16px, 2.2vw, 32px); pointer-events: none; background: linear-gradient(0deg, #10232bf7 4%, #10232bdd 46%, transparent); }
+.vessel-gallery h1 { font: 400 clamp(28px, 4.65vw, 67px)/1.04 var(--serif); overflow-wrap: anywhere; }
 .vessel-panorama__facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 10px; }
 .vessel-panorama__facts s { margin-inline-end: 4px; color: #d3dddb; }
 .vessel-panorama__facts strong { font-weight: 700; }
-.vessel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.vessel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 0 16px; border-bottom: 1px solid var(--line); }
 .vessel-actions .btn { min-height: 44px; padding-inline: 13px; }
 .vessel-actions button[aria-pressed="true"], .saved-vessels button[aria-pressed="true"] { background: var(--bg); color: var(--accent-hover); }
 .tile:not(:has(.tile__photo)) { background: #245861; }
 .vessel-detail__body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: clamp(22px, 5vw, 65px); margin-top: clamp(32px, 4vw, 60px); }
 .vessel-detail__body > section > p { margin: 12px 0 16px; max-width: 660px; }
 .vessel-detail__body .fleet-card__specs { max-width: 500px; }
+.vessel-section-title { font: 400 clamp(26px, 3.7vw, 47px)/1.08 var(--serif); text-wrap: balance; text-transform: uppercase; }
+.related-vessels { margin-top: clamp(34px, 5vw, 72px); }
+.related-vessels > h2 { margin-bottom: clamp(16px, 2vw, 24px); }
+.related-vessels .cards { row-gap: 25px; }
+.vessel-story, .vessel-plans, .vessel-video { margin-top: clamp(34px, 5.6vw, 78px); }
+.vessel-story { display: grid; gap: clamp(22px, 4vw, 52px); }
+.vessel-story__block { display: grid; gap: clamp(17px, 3vw, 39px); align-items: start; }
+.vessel-story__block:has(> .photo):has(.vessel-story__body > *) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.vessel-story__block > .photo { aspect-ratio: 16 / 10; }
+.vessel-story__body > * + * { margin-top: 12px; }
+.vessel-story__body p { max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; }
+.vessel-story__table { max-width: 100%; overflow: auto; }
+.vessel-story__table table { border-collapse: collapse; width: 100%; text-align: start; }
+.vessel-story__table :is(th, td) { min-width: 100px; border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: start; overflow-wrap: anywhere; }
+.vessel-story__table th { background: var(--bg); font-weight: 700; }
+.vessel-plans__choices, .vessel-lightbox__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
+.vessel-plans__choices { border-bottom: 1px solid var(--line); margin: 11px 0 14px; }
+.vessel-plans__choices button, .vessel-lightbox__filters button { min-height: 44px; padding: 8px 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; }
+.vessel-plans__choices button[aria-pressed="true"], .vessel-lightbox__filters button[aria-pressed="true"] { border-color: var(--accent-hover); color: var(--accent-hover); font-weight: 700; }
+.vessel-plans__image { position: relative; display: block; max-width: 850px; border: 1px solid var(--line); }
+.vessel-plans__image .photo { height: clamp(180px, 31vw, 365px); background: var(--paper); }
+.vessel-plans__image .photo img { object-fit: contain; }
+.vessel-plans__image .gallery-expand { position: absolute; bottom: 8px; right: 8px; background: var(--paper); border: 1px solid var(--line); }
+.vessel-video__player { max-width: 850px; margin-top: 16px; aspect-ratio: 16 / 9; background: #172e35; }
+.external-media__poster { position: absolute; inset: 0; pointer-events: none; }
+.external-media__poster > .photo { height: 100%; }
+.external-media__poster::after { content: ""; position: absolute; inset: 0; background: #10232b74; }
+.external-media__poster + .btn { position: relative; }
+.vessel-lightbox { padding: 0; width: min(1120px, calc(100vw - 32px)); max-height: calc(100dvh - 18px); border: 0; color: var(--ink); background: var(--paper); }
+.vessel-lightbox[open] { display: flex; flex-direction: column; }
+.vessel-lightbox::backdrop { background: #11222ae3; }
+.vessel-lightbox__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px clamp(13px, 3vw, 27px); border-bottom: 1px solid var(--line); }
+.vessel-lightbox__header h2 { font: 400 clamp(23px, 3vw, 36px)/1.12 var(--serif); }
+.vessel-lightbox__close { position: relative; width: 44px; height: 44px; flex: none; border: 1px solid var(--line); background: transparent; }
+.vessel-lightbox__close::before, .vessel-lightbox__close::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 16px; height: 1.5px; translate: -50% -50%; rotate: 45deg; background: currentColor; }
+.vessel-lightbox__close::after { rotate: -45deg; }
+.vessel-lightbox__filters { padding: 0 clamp(10px, 2.5vw, 23px); }
+.vessel-lightbox__filters span { margin-inline-start: 2px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.vessel-lightbox__media { height: min(69svh, 650px); min-height: 0; background: #101f25; }
+.vessel-lightbox__media .photo { background: inherit; }
+.vessel-lightbox__media img { object-fit: contain; }
+.vessel-lightbox__media .media-carousel__controls { right: 50%; transform: translateX(50%); }
+.vessel-lightbox__stack { display: none; }
 .vessel-pier { background: var(--bg); padding: clamp(14px, 3vw, 24px); align-self: start; }
 .vessel-pier h2 { font: 400 clamp(24px, 3vw, 33px)/1.1 var(--serif); }
 .vessel-pier iframe { display: block; width: 100%; height: 205px; border: 0; }
@@ -257,7 +328,7 @@
 .vessel-tour { width: min(90vw, 910px); max-height: 92dvh; padding: 0; background: var(--paper); }
 .vessel-tour iframe { display: block; width: 100%; height: min(62dvh, 550px); border: 0; }
 .vessel-tour > a { display: inline-flex; min-height: 44px; align-items: center; margin-inline: 16px; }
-body:has(.estimate-drawer[open], .vessel-tour[open]) { overflow: hidden; }
+body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open]) { overflow: hidden; }
 
 @media (max-width: 1050px) {
   .catalog-results .fleet-grid[data-columns="4"] { --catalog-columns: 3; }
@@ -267,16 +338,32 @@ body:has(.estimate-drawer[open], .vessel-tour[open]) { overflow: hidden; }
   .catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .catalog-filters details[open] { grid-column: 1 / -1; }
   .catalog-results .fleet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .catalog-results .fleet-card .card__media { padding-top: 56%; }
+  :is(.catalog-results, .related-vessels) .fleet-card .card__media { padding-top: 56%; }
   .vessel-detail__body { grid-template-columns: minmax(0, 1fr); }
   .vessel-pier { max-width: 460px; width: 100%; }
+  .vessel-story__block:has(> .photo):has(.vessel-story__body > *) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .vessel-gallery { grid-template-columns: minmax(0, 1fr); }
+  .vessel-gallery__cover { min-height: 0; aspect-ratio: 1.28; }
+  .vessel-gallery__rail { grid-auto-rows: clamp(92px, 25vw, 145px); }
+  .vessel-gallery__thumbnail[data-mobile="false"], .vessel-gallery[data-has-tour="true"] .vessel-gallery__thumbnail { display: none; }
+  .vessel-gallery__tile:last-of-type:nth-of-type(odd) { grid-column: auto; }
+  .vessel-gallery__all:only-of-type { grid-column: 1 / -1; }
+  .vessel-lightbox { height: 100dvh; width: 100%; max-height: none; max-width: none; margin: 0; }
+  .vessel-lightbox__media { display: none; }
+  .vessel-lightbox__stack { position: relative; display: grid; flex: 1 1 0; align-content: start; gap: 5px; overflow: auto; overscroll-behavior: contain; background: var(--bg); }
+  .vessel-lightbox__stack .photo { aspect-ratio: 16 / 10; }
+  .vessel-lightbox__filters { order: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--line); }
+  .vessel-lightbox__filters button { padding-inline: 5px; font-size: clamp(11px, 3.2vw, 14px); }
 }
 @media (max-width: 550px) {
   .catalog-results .fleet-grid { grid-template-columns: minmax(0, 1fr); }
   .fleet-card .card__body :is(h2,h3) { font-size: clamp(22px, 5.6vw, 28px); }
   .card__carousel .carousel-arrow { width: 44px; height: 44px; flex-basis: 44px; }
   .card__carousel .media-carousel__controls { right: auto; left: 7px; }
-  .vessel-panorama__media { height: clamp(270px, 79vw, 390px); }
+  .vessel-actions > .btn--solid { flex-basis: 100%; }
+  .vessel-actions > .btn--ghost { flex: 1 1 120px; }
   .vessel-panorama__facts { font-size: 14px; }
 }
 

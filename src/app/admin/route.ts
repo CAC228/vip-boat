@@ -5,6 +5,7 @@ import { consentDocuments } from "@/data/enquiries";
 import { vesselFilters } from "@/data/fleet-filters";
 import { languages, localized } from "@/data/locale";
 import { isFleetSection } from "@/data/rental";
+import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { findVessel, fleetPaths, readMediaSettings, readPartners, readSailing, readVesselMedia, type MediaSettings, type Partner, type SailingListing, type VesselMedia } from "@/lib/content";
 import { httpsUrl, publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { listJson, writeJson } from "@/lib/store";
@@ -13,17 +14,32 @@ import { readUrlEncoded } from "@/lib/urlencoded";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const editorScript = `document.addEventListener("click", event => {
+  const control = event.target instanceof Element ? event.target.closest("button[data-editor-action]") : null;
+  const editor = control?.closest("[data-editor]");
+  if (!editor) return;
+  if (control.dataset.editorAction === "add") {
+    const row = editor.querySelector("template").content.cloneNode(true);
+    const input = row.querySelector("input");
+    editor.querySelector("[data-editor-rows]").append(row);
+    input.focus();
+  } else {
+    control.closest("[data-editor-row]").remove();
+    editor.querySelector("button[data-editor-action='add']").focus();
+  }
+});`;
+const scriptHash = createHash("sha256").update(editorScript).digest("base64");
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
   "X-Content-Type-Options": "nosniff",
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+  "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`,
 };
 const documentKeys = consentDocuments.map(([, href]) => href.slice(1));
 const menuNames = { banquet: "Банкетное меню", reception: "Фуршетное меню", lunch: "Меню обедов" };
 const safeSlug = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const maxBody = 96 * 1024;
+const maxBody = 256 * 1024;
 
 type Lead = {
   id: string;
@@ -73,6 +89,8 @@ function page(title: string, content: string, status = 200) {
     form{display:grid;gap:10px}fieldset{margin:0;border:1px solid #9cadab;padding:8px;min-width:0}.options label{display:flex;align-items:center;gap:6px}
     input[type=checkbox]{width:17px;min-height:17px;accent-color:#245861}.columns{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
     .saved{padding:10px 12px;margin:15px 0;background:#dceee7}details+details{margin-top:7px}article{padding:9px 0;border-bottom:1px solid #c7d4d1;overflow-wrap:anywhere}
+    [data-editor-rows]{display:grid;gap:12px}[data-editor-row]{display:grid;gap:9px;padding:12px;background:#f2f6f5;border:1px solid #c7d4d1}
+    button[data-editor-action="remove"]{background:white;color:#1e555e;margin:0}fieldset>p{font-size:14px;color:#3c5156}
     pre{white-space:pre-wrap;overflow-wrap:anywhere}
   </style><main><h1>${escape(title)}</h1>${content}</main></html>`, { headers, status });
 }
@@ -85,6 +103,41 @@ const formStart = (action: string, extra = "") => `<form action="/admin" method=
 const save = "<button type=\"submit\">Сохранить</button></form>";
 const option = (value: string, label: string, current?: string) =>
   `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(label)}</option>`;
+
+function blockRow(block: VesselDescriptionBlock = {}) {
+  return `<div data-editor-row>
+    ${input("blockTitle", "Заголовок блока", block.title, 'maxlength="160"')}
+    ${textArea("blockText", "Текст", block.text, 5000)}
+    ${input("blockPhoto", "Ссылка на фото блока", block.photo, 'maxlength="800"')}
+    ${textArea("blockTable", "Таблица", block.table?.map(row => row.join("\t")).join("\n"), 6000)}
+    <button type="button" data-editor-action="remove">Удалить блок</button>
+  </div>`;
+}
+
+function planRow(plan?: VesselDeckPlan) {
+  return `<div data-editor-row>
+    <div class="columns">
+      ${input("planTitle", "Название палубы или вида", plan?.title, 'maxlength="80"')}
+      ${input("planPhoto", "Ссылка на схему", plan?.photo, 'maxlength="800"')}
+    </div>
+    <button type="button" data-editor-action="remove">Удалить схему</button>
+  </div>`;
+}
+
+function vesselEditors(record?: VesselMedia) {
+  const blocks = record?.descriptionBlocks?.length ? record.descriptionBlocks.map(blockRow).join("") : blockRow();
+  const plans = record?.deckPlans?.length ? record.deckPlans.map(planRow).join("") : planRow();
+  return `<input type="hidden" name="layoutEditor" value="1">
+    <fieldset data-editor><legend>Блоки описания</legend>
+      <p>Разделяйте абзацы пустой строкой. Для таблицы укажите заголовки в первой строке и разделите столбцы знаком |. Можно вставить ячейки из электронной таблицы.</p>
+      <div data-editor-rows>${blocks}</div><template>${blockRow()}</template>
+      <button type="button" data-editor-action="add">Добавить блок</button>
+    </fieldset>
+    <fieldset data-editor><legend>Планировка судна</legend>
+      <div data-editor-rows>${plans}</div><template>${planRow()}</template>
+      <button type="button" data-editor-action="add">Добавить схему</button>
+    </fieldset>`;
+}
 
 export async function GET(request: Request) {
   const rejected = authorize(request);
@@ -104,8 +157,11 @@ export async function GET(request: Request) {
     `<section id="boats"><h2>Суда</h2><form action="/admin#boats"><label>Судно<select name="boat">${vessels.map(item => option(item.slug, item.name, boat.slug)).join("")}</select></label><button>Открыть</button></form>
       ${formStart("boat", `<input type="hidden" name="slug" value="${escape(boat.slug)}"><h3>${escape(boat.name)}</h3>`)}
       ${input("tour", "Ссылка на 3D-тур", savedMedia?.tourUrl || knownTour, 'type="url" maxlength="800"')}
-      ${textArea("photos", "Дополнительные фотографии, по одной ссылке на строку", savedMedia?.photos.join("\n"))}
-      ${input("video", "Видео VK, RuTube или MP4/WebM", savedMedia?.video, 'maxlength="800"')}
+      ${textArea("photos", "Фото экстерьера, по одной ссылке на строку", savedMedia?.photos.join("\n"))}
+      ${textArea("interiorPhotos", "Фото интерьера, по одной ссылке на строку", savedMedia?.interiorPhotos?.join("\n"))}
+      ${input("previewVideo", "Короткий ролик на обложке (MP4/WebM, обычно 7–10 секунд)", savedMedia?.previewVideo, 'maxlength="800"')}
+      ${input("video", "Полный видеообзор (VK, RuTube или MP4/WebM)", savedMedia?.video, 'maxlength="800"')}
+      ${vesselEditors(savedMedia)}
       ${tagOptions.length ? `<fieldset><legend>Фильтры каталога</legend><div class="options">${tagOptions.map(tag => `<label><input type="checkbox" name="tags" value="${tag.id}"${savedMedia?.tags.includes(tag.id) ? " checked" : ""}>${escape(tag.text.ru)}</label>`).join("")}</div></fieldset>` : ""}
       <fieldset><legend>Базовый причал</legend>${input("pier", "Название", savedMedia?.pier?.name, 'maxlength="160"')}
       <div class="columns">${input("lat", "Широта", savedMedia?.pier?.lat, 'type="number" step="any" min="-90" max="90"')}${input("lon", "Долгота", savedMedia?.pier?.lon, 'type="number" step="any" min="-180" max="180"')}</div></fieldset>${save}</section>`,
@@ -143,7 +199,7 @@ export async function GET(request: Request) {
       ${lead.estimate ? "<details><summary>Смета</summary><pre>" + escape(lead.estimate) + "</pre></details>" : ""}</article>`).join("") : "<p>Заявок пока нет.</p>"}</section>`,
   ];
   return page("Управление Vip Boat", `<nav><a href="#boats">Суда</a><a href="#partners">Кейтеринг</a><a href="#sailing">Парусные яхты</a><a href="#media">Медиа и документы</a><a href="#leads">Заявки</a></nav>
-    ${params.has("saved") ? '<p class="saved" role="status">Изменения сохранены.</p>' : ""}${sections.join("")}`);
+    ${params.has("saved") ? '<p class="saved" role="status">Изменения сохранены.</p>' : ""}${sections.join("")}<script>${editorScript}</script>`);
 }
 
 class InvalidInput extends Error {}
@@ -163,6 +219,11 @@ export async function POST(request: Request) {
     validate(value.length <= max, "Слишком длинное значение поля «" + name + "».");
     return value;
   };
+  const repeated = (name: string, max: number) => values.getAll(name).map(raw => {
+    const value = raw.trim();
+    validate(value.length <= max, "Слишком длинное значение поля «" + name + "».");
+    return value;
+  });
   const url = (value: string, parser = publicMediaUrl) => {
     if (!value) return undefined;
     const parsed = parser(value);
@@ -189,6 +250,34 @@ export async function POST(request: Request) {
     for (const language of languages) revalidatePath(localized(language, path));
   };
 
+  const layout = () => {
+    const previewVideo = field("previewVideo");
+    validate(!previewVideo || videoSource(previewVideo)?.direct, "Для короткого ролика укажите ссылку на файл MP4 или WebM.");
+    const titles = repeated("blockTitle", 160);
+    const texts = repeated("blockText", 5000);
+    const blockPhotos = repeated("blockPhoto", 800);
+    const tables = values.getAll("blockTable");
+    const descriptionBlocks: VesselDescriptionBlock[] = titles.map((title, index) => {
+      const text = texts[index], photo = url(blockPhotos[index] ?? ""), source = tables[index] ?? "";
+      validate(source.length <= 6000, "Слишком длинная таблица в блоке " + (index + 1) + ".");
+      const table = source.trim() ? source.split(/\r?\n/).filter(line => line.trim())
+        .map(row => row.split(row.includes("\t") ? "\t" : "|").map(cell => cell.trim())) : undefined;
+      if (table) {
+        validate(table.length > 1 && table[0].every(Boolean) && table.every(row => row.length === table[0].length),
+          "У таблицы должны быть заголовки и хотя бы одна строка. Проверьте столбцы в блоке " + (index + 1) + ".");
+      }
+      return { title, text, photo, table };
+    }).filter(block => block.title || block.text || block.photo || block.table);
+    const planPhotos = repeated("planPhoto", 800);
+    const deckPlans: VesselDeckPlan[] = repeated("planTitle", 80).flatMap((title, index) => {
+      const photo = url(planPhotos[index] ?? "");
+      if (!title && !photo) return [];
+      validate(title && photo, "Укажите название и ссылку для каждой схемы.");
+      return [{ title, photo }];
+    });
+    return { previewVideo: previewVideo || undefined, interiorPhotos: photos("interiorPhotos"), descriptionBlocks, deckPlans };
+  };
+
   let destination: string;
   try {
     switch (action) {
@@ -201,7 +290,12 @@ export async function POST(request: Request) {
           "Укажите название, широту и долготу причала.");
         const tags = vesselFilters[vessel.section].filter(tag => values.getAll("tags").includes(tag.id)).map(tag => tag.id);
         validate(!(tags.includes("flybridge") && tags.includes("no-flybridge")), "Выберите один вариант флайбриджа.");
-        const record: VesselMedia = { slug: id, tags, photos: photos("photos"), tourUrl: url(field("tour"), httpsUrl), video: video("video"),
+        const previous = (await readVesselMedia()).find(entry => entry.slug === id);
+        const content = values.get("layoutEditor") === "1" ? layout() : {
+          previewVideo: previous?.previewVideo, interiorPhotos: previous?.interiorPhotos,
+          descriptionBlocks: previous?.descriptionBlocks, deckPlans: previous?.deckPlans,
+        };
+        const record: VesselMedia = { ...content, slug: id, tags, photos: photos("photos"), tourUrl: url(field("tour"), httpsUrl), video: video("video"),
           ...(pier ? { pier: { name: pier, lat: Number(lat), lon: Number(lon) } } : {}) };
         await writeJson("vessels/" + id, record);
         revalidate(vessel.href);

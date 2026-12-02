@@ -1,6 +1,6 @@
 import { boats } from "./boats";
 import { interfaceText, type Language } from "./locale";
-import type { Boat } from "./types";
+import type { Boat, VesselDeckPlan, VesselDescriptionBlock } from "./types";
 
 export const fleetSections = {
   "arenda-yachty": {
@@ -48,6 +48,10 @@ export type RentalVessel = Boat & {
   seo?: { title?: string; description?: string };
   tourUrl?: string;
   video?: string;
+  previewVideo?: string;
+  interiorImages?: string[];
+  descriptionBlocks?: VesselDescriptionBlock[];
+  deckPlans?: VesselDeckPlan[];
   tags?: string[];
   pier?: { name: string; lat: number; lon: number };
   configuration?: { decks?: 1 | 2; premium?: boolean; banquet?: number; buffet?: number; tables?: number; chairs?: number };
@@ -79,6 +83,7 @@ function examples(section: FleetSection, entries: ExtraVessel[]): RentalVessel[]
     href: `/${section}/${entry.slug}`,
     section,
     images: [entry.slug, `${entry.slug}-salon`],
+    interiorImages: [`${entry.slug}-salon`],
   }));
 }
 
@@ -120,6 +125,7 @@ const yachts: RentalVessel[] = boats.map((boat) => ({
   ...boat,
   section: "arenda-yachty",
   images: [boat.slug, `${boat.slug}-salon`],
+  interiorImages: [`${boat.slug}-salon`],
   ...(boat.slug === "azimut-62" ? {
     description: "Моторная яхта длиной 19 метров для компании до 10 гостей. На борту панорамный салон, открытая палуба и каюты. Подойдёт для прогулки по Неве, выхода в залив или камерного праздника.",
     tourUrl: "https://3dmytour.ru/3d/azimut62s/",

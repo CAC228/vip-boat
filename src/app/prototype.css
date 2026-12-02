@@ -131,8 +131,6 @@ section[id], footer[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 }
 .estimate__lines div { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 9px 0; }
 .estimate__lines dd { margin: 0; font-weight: 600; }
-.related-vessels { margin-top: clamp(46px, 6vw, 85px); }
-.related-vessels .h2 { margin-bottom: 24px; }
 
 .estimate { background: var(--bg); margin-top: clamp(46px, 6vw, 85px); padding: clamp(14px, 4vw, 48px); }
 .estimate__header { padding: 6px 0 24px; }
