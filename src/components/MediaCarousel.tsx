@@ -10,12 +10,13 @@ const labels = {
 };
 const interval = 5500;
 
-export function MediaCarousel({ frames, label, language = "ru", autoplay = false, initialIndex = 0, className = "" }: {
+export function MediaCarousel({ frames, label, language = "ru", autoplay = false, initialIndex = 0, hoverIndex, className = "" }: {
   frames: ReactNode[];
   label: string;
   language?: Language;
   autoplay?: boolean;
   initialIndex?: number;
+  hoverIndex?: number;
   className?: string;
 }) {
   const [index, setIndex] = useState(initialIndex);
@@ -23,6 +24,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const [paused, setPaused] = useState(false);
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [reduced, setReduced] = useState(true);
   const [waiting, setWaiting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -31,6 +33,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const swipedAt = useRef(0);
   const copy = labels[language];
   const count = frames.length;
+  const displayed = previewing && index === 0 && hoverIndex !== undefined ? hoverIndex : index;
   const playing = autoplay && count > 1 && visible && !reduced && !paused && !focused && !hovered && !waiting;
 
   useEffect(() => {
@@ -75,16 +78,19 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   }, [index, waiting]);
 
   function step(direction: number) {
+    setPreviewing(false);
     setWaiting(true);
-    setIndex(value => (value + direction + count) % count);
+    setIndex((displayed + direction + count) % count);
   }
 
   return (
     <div ref={root} className={"media-carousel " + className} data-carousel role="region" aria-label={label}
+      onPointerEnter={event => { if (hoverIndex !== undefined && event.pointerType === "mouse") setPreviewing(true); }}
+      onPointerLeave={() => { if (hoverIndex !== undefined) setPreviewing(false); }}
       onFocusCapture={() => setFocused(true)} onBlurCapture={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}>
-      <div className="media-carousel__frame" key={index} ref={frame} onLoadCapture={() => setWaiting(false)} onErrorCapture={() => setWaiting(false)}
+      <div className="media-carousel__frame" key={displayed} ref={frame} onLoadCapture={() => setWaiting(false)} onErrorCapture={() => setWaiting(false)}
         onTouchStart={event => {
           const touch = event.touches[0];
           finger.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
@@ -100,8 +106,9 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
           }
         }} onClickCapture={event => {
           if (Date.now() - swipedAt.current < 400) event.preventDefault();
+          else if (autoplay && event.target instanceof Element && event.target.closest(".external-media")) setPaused(true);
         }}>
-        {frames[index]}
+        {frames[displayed]}
       </div>
       {waiting && <span className="media-carousel__loading" role="status">{copy.loading}</span>}
       {count > 1 && (
@@ -110,7 +117,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
         }} onPointerLeave={() => setHovered(false)}>
           <button type="button" className="carousel-arrow" aria-label={copy.previous} onClick={() => step(-1)}>‹</button>
           <div className="carousel-position">
-            <span aria-live={playing ? "off" : "polite"}>{index + 1} / {count}</span>
+            <span aria-live={playing ? "off" : "polite"}>{displayed + 1} / {count}</span>
             {autoplay && <span className="carousel-timer" aria-hidden="true"><i key={index} data-playing={playing} /></span>}
           </div>
           <button type="button" className="carousel-arrow" aria-label={copy.next} onClick={() => step(1)}>›</button>

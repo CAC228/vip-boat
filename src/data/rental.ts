@@ -49,6 +49,7 @@ export type RentalVessel = Boat & {
   tourUrl?: string;
   video?: string;
   previewVideo?: string;
+  pierVideo?: string;
   interiorImages?: string[];
   descriptionBlocks?: VesselDescriptionBlock[];
   deckPlans?: VesselDeckPlan[];

@@ -1,13 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { documents } from "@/data/editorial";
-import { consentDocuments } from "@/data/enquiries";
 import { vesselFilters } from "@/data/fleet-filters";
 import { languages, localized } from "@/data/locale";
 import { isFleetSection } from "@/data/rental";
 import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { findVessel, fleetPaths, readMediaSettings, readPartners, readSailing, readVesselMedia, type MediaSettings, type Partner, type SailingListing, type VesselMedia } from "@/lib/content";
 import { httpsUrl, publicMediaUrl, videoSource } from "@/lib/media-urls";
+import { responsivePhoto } from "@/lib/media";
 import { listJson, writeJson } from "@/lib/store";
 import { readUrlEncoded } from "@/lib/urlencoded";
 
@@ -45,7 +45,7 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`,
 };
-const documentKeys = consentDocuments.map(([, href]) => href.slice(1));
+const documentKeys = Object.keys(documents);
 const menuNames = { banquet: "Банкетное меню", reception: "Фуршетное меню", lunch: "Меню обедов" };
 const safeSlug = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const maxBody = 256 * 1024;
@@ -57,6 +57,7 @@ type Lead = {
   contact: string;
   message: string;
   estimate?: string;
+  campaign?: Record<string, string>;
   boat?: Record<string, string>;
 };
 
@@ -188,7 +189,9 @@ async function renderAdmin(params: URLSearchParams, submission?: { values: URLSe
   const draft = requested === boat.slug ? submission?.values : undefined;
   const formError = submission?.error;
   const savedMedia = mediaEntries.find(item => item.slug === boat.slug);
-  const knownTour = (await findVessel(boat.section, boat.slug))?.tourUrl;
+  const published = await findVessel(boat.section, boat.slug);
+  const inside = new Set(published?.interiorImages);
+  const photoLines = (photos: string[] = []) => photos.map(asset => publicMediaUrl(asset) ?? responsivePhoto(asset, "")?.src ?? asset).join("\n");
   const tagOptions = isFleetSection(boat.section) ? vesselFilters[boat.section] : [];
   const selectedTags = draft?.getAll("tags") ?? savedMedia?.tags ?? [];
   const value = (name: string, saved?: string | number) => draft?.get(name) ?? String(saved ?? "");
@@ -197,17 +200,22 @@ async function renderAdmin(params: URLSearchParams, submission?: { values: URLSe
 
   const sections = [
     `<section id="boats"><h2>Суда</h2><form action="/admin#boats"><label>Судно<select name="boat">${vessels.map(item => option(item.slug, item.name, boat.slug)).join("")}</select></label><button>Открыть</button></form>
-      ${formStart("boat", `<input type="hidden" name="slug" value="${escape(boat.slug)}"><h3>${escape(boat.name)}</h3>`, "/admin?boat=" + boat.slug + "#boats")}
+      ${formStart("boat", `<input type="hidden" name="slug" value="${escape(boat.slug)}"><h3>${escape(boat.name)}</h3><a href="${escape(boat.href)}" target="_blank" rel="noreferrer">Открыть карточку ↗</a>`, "/admin?boat=" + boat.slug + "#boats")}
       ${formError ? `<p class="form-error" role="alert">${escape(formError.table ? "Проверьте выделенную таблицу." : formError.message)}</p>` : ""}
-      ${input("tour", "Ссылка на 3D-тур", value("tour", savedMedia?.tourUrl || knownTour), 'type="url" maxlength="800"')}
-      ${textArea("photos", "Фото экстерьера, по одной ссылке на строку", value("photos", savedMedia?.photos.join("\n")))}
-      ${textArea("interiorPhotos", "Фото интерьера, по одной ссылке на строку", value("interiorPhotos", savedMedia?.interiorPhotos?.join("\n")))}
+      ${input("tour", "Ссылка на 3D-тур", value("tour", published?.tourUrl), 'type="url" maxlength="800"')}
+      <input type="hidden" name="photoCollection" value="full">
+      ${textArea("photos", "Фото экстерьера, по одной ссылке на строку. Первое фото — обложка", value("photos", photoLines(published?.images.filter(asset => !inside.has(asset)))), 24000)}
+      ${textArea("interiorPhotos", "Фото интерьера, по одной ссылке на строку", value("interiorPhotos", photoLines(published?.interiorImages)), 24000)}
       ${input("previewVideo", "Короткий ролик на обложке (MP4/WebM, обычно 7–10 секунд)", value("previewVideo", savedMedia?.previewVideo), 'maxlength="800"')}
       ${input("video", "Полный видеообзор (VK, RuTube или MP4/WebM)", value("video", savedMedia?.video), 'maxlength="800"')}
       ${vesselEditors(savedMedia, draft, formError)}
       ${tagOptions.length ? `<fieldset><legend>Фильтры каталога</legend><div class="options">${tagOptions.map(tag => `<label><input type="checkbox" name="tags" value="${tag.id}"${selectedTags.includes(tag.id) ? " checked" : ""}>${escape(tag.text.ru)}</label>`).join("")}</div></fieldset>` : ""}
       <fieldset><legend>Базовый причал</legend>${input("pier", "Название", value("pier", savedMedia?.pier?.name), 'maxlength="160"')}
-      <div class="columns">${input("lat", "Широта", value("lat", savedMedia?.pier?.lat), 'type="number" step="any" min="-90" max="90"')}${input("lon", "Долгота", value("lon", savedMedia?.pier?.lon), 'type="number" step="any" min="-180" max="180"')}</div></fieldset>${save}</section>`,
+      <div class="columns">${input("lat", "Широта", value("lat", savedMedia?.pier?.lat), 'type="number" step="any" min="-90" max="90"')}${input("lon", "Долгота", value("lon", savedMedia?.pier?.lon), 'type="number" step="any" min="-180" max="180"')}</div>
+      ${input("pierVideo", "Видеообзор причала (VK, RuTube или MP4/WebM)", value("pierVideo", savedMedia?.pierVideo), 'maxlength="800"')}</fieldset>
+      <details><summary>Заголовок и описание для поиска (RU)</summary>
+      ${input("seoTitle", "SEO-заголовок", value("seoTitle", savedMedia?.seo?.title), 'maxlength="180"')}
+      ${textArea("seoDescription", "SEO-описание", value("seoDescription", savedMedia?.seo?.description), 400)}</details>${save}</section>`,
     `<section id="partners"><h2>Партнёры по кейтерингу</h2>
       <form action="/admin#partners"><label>Партнёр<select name="partner">${option("", "Добавить партнёра")}${partners.map(item => option(item.slug, item.name, partner?.slug)).join("")}</select></label><button>Открыть</button></form>
       ${formStart("partner")}${input("slug", "Адрес карточки латиницей", partner?.slug, 'required maxlength="63" pattern="[a-z0-9][a-z0-9\\-]{0,62}"' + (partner ? " readonly" : ""))}
@@ -238,6 +246,7 @@ async function renderAdmin(params: URLSearchParams, submission?: { values: URLSe
     `<section id="leads"><h2>Последние заявки</h2>${leads.length ? leads.map(lead => `<article>
       <h3>${escape(lead.name)}</h3><p>${escape(lead.createdAt)} · ${escape(lead.contact)}</p>
       ${lead.message ? "<p>" + escape(lead.message) + "</p>" : ""}
+      ${lead.campaign ? "<details><summary>UTM-метки</summary>" + Object.entries(lead.campaign).map(([key, value]) => "<p>" + escape(key) + " · " + escape(value) + "</p>").join("") + "</details>" : ""}
       ${lead.boat ? "<h4>Судовладелец</h4><p>" + Object.values(lead.boat).filter(Boolean).map(escape).join(" · ") + "</p>" : ""}
       ${lead.estimate ? "<details><summary>Смета</summary><pre>" + escape(lead.estimate) + "</pre></details>" : ""}</article>`).join("") : "<p>Заявок пока нет.</p>"}</section>`,
   ];
@@ -298,7 +307,7 @@ export async function POST(request: Request) {
     validate(parsed, "Ожидается HTTPS-ссылка или путь к опубликованному файлу.");
     return parsed;
   };
-  const photos = (name: string) => field(name, 4000).split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(item => {
+  const photos = (name: string) => field(name, action === "boat" ? 24000 : 4000).split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(item => {
     const path = url(item);
     validate(path, "Проверьте адрес фотографии.");
     return path;
@@ -335,7 +344,7 @@ export async function POST(request: Request) {
       validate(title && photo, "Укажите название и ссылку для каждой схемы.");
       return [{ title, photo }];
     });
-    return { previewVideo: previewVideo || undefined, interiorPhotos: photos("interiorPhotos"), descriptionBlocks, deckPlans };
+    return { previewVideo, interiorPhotos: photos("interiorPhotos"), descriptionBlocks, deckPlans };
   };
 
   let destination: string;
@@ -355,10 +364,16 @@ export async function POST(request: Request) {
           previewVideo: previous?.previewVideo, interiorPhotos: previous?.interiorPhotos,
           descriptionBlocks: previous?.descriptionBlocks, deckPlans: previous?.deckPlans,
         };
-        const record: VesselMedia = { ...content, slug: id, tags, photos: photos("photos"), tourUrl: url(field("tour"), httpsUrl), video: video("video"),
-          ...(pier ? { pier: { name: pier, lat: Number(lat), lon: Number(lon) } } : {}) };
+        const record: VesselMedia = { ...content, slug: id, tags, photos: photos("photos"),
+          replacePhotos: values.get("photoCollection") === "full" || previous?.replacePhotos,
+          tourUrl: url(field("tour"), httpsUrl) ?? "", video: video("video") ?? "",
+          pier: pier ? { name: pier, lat: Number(lat), lon: Number(lon) } : null,
+          pierVideo: values.has("pierVideo") ? video("pierVideo") ?? "" : previous?.pierVideo,
+          seo: values.has("seoTitle") ? { title: field("seoTitle", 180), description: field("seoDescription", 400) } : previous?.seo,
+        };
         await writeJson("vessels/" + id, record);
         revalidate(vessel.href);
+        revalidate("/" + vessel.section);
         destination = "boat=" + id + "#boats";
         break;
       }
@@ -366,9 +381,10 @@ export async function POST(request: Request) {
         const id = slug(), name = field("name", 120), description = field("description", 3000);
         validate(name && description, "Заполните название партнёра и описание.");
         const menus = Object.fromEntries(Object.keys(menuNames).map(key => [key, url(field(key))]));
-        const record: Partner = { slug: id, name, description, photos: photos("photos"), video: video("video"), menus };
+        const record: Partner = { slug: id, name, description, photos: photos("photos"), video: video("video") ?? "", menus };
         await writeJson("partners/" + id, record);
         revalidate("/catering");
+        revalidate("/catering/partners/" + id);
         revalidatePath("/sitemap.xml");
         destination = "partner=" + id + "#partners";
         break;
@@ -385,7 +401,9 @@ export async function POST(request: Request) {
         validate(!length || /^\d{1,3}([.,]\d{1,2})?$/.test(length), "Укажите длину в метрах числом.");
         const record: SailingListing = { slug: id, name, description, capacity, price, length, images };
         await writeJson("sailing/" + id, record);
-        revalidatePath("/");
+        revalidate("/");
+        revalidate("/arenda-parusnyh-yacht");
+        revalidate("/arenda-parusnyh-yacht/" + id);
         revalidate("/izbrannoe");
         revalidatePath("/sitemap.xml");
         destination = "sail=" + id + "#sailing";
@@ -403,8 +421,8 @@ export async function POST(request: Request) {
           validate(!value.startsWith("/") || value.toLowerCase().endsWith(".pdf"), "Для документа укажите HTTPS-ссылку или путь к PDF.");
           return [[key, value]];
         }));
-        const record: MediaSettings = { social: video("social"), reviews, cruisePhotos: photos("cruisePhotos"),
-          cruiseVideo: video("cruiseVideo"), documents: legal };
+        const record: MediaSettings = { social: video("social") ?? "", reviews: reviews ?? "", cruisePhotos: photos("cruisePhotos"),
+          cruiseVideo: video("cruiseVideo") ?? "", documents: legal };
         await writeJson("media", record);
         revalidatePath("/");
         revalidate("/cruises");

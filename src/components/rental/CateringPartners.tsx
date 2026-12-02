@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { editorial } from "@/data/editorial";
+import { showcaseText } from "@/data/showcase-copy";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { readPartners, type Partner } from "@/lib/content";
 import { EnquireButton } from "../EnquireButton";
@@ -29,7 +30,7 @@ export async function CateringPartners({ language }: { language: Language }) {
             </Link>}
             <div className="partner-preview__body">
               <h3>{partner.name}</h3>
-              <p>{partner.description}</p>
+              <p>{showcaseText(partner.description, language)}</p>
               <Link className="link-arrow" href={href}>{labels.details} →</Link>
             </div>
           </article></li>;
@@ -43,7 +44,8 @@ export async function CateringPartners({ language }: { language: Language }) {
 export function CateringPartnerDetail({ partner, language }: { partner: Partner; language: Language }) {
   const labels = copy[language];
   const frames = partner.photos.map((asset, index) => <Photo key={asset} src={asset} label={partner.name} sizes="(max-width: 860px) 94vw, 55vw" priority={index === 0} />);
-  if (partner.video) frames.push(<ExternalMedia key="video" src={partner.video} title={partner.name} language={language} />);
+  if (partner.video) frames.push(<ExternalMedia key="video" src={partner.video} title={partner.name} language={language}
+    poster={partner.photos[0] && <Photo src={partner.photos[0]} sizes="(max-width: 860px) 94vw, 55vw" />} />);
   const menus = Object.entries(partner.menus) as [keyof Partner["menus"], string | undefined][];
   return <>
     <InteriorHeading title={partner.name} home={{ href: localized(language), label: interfaceText[language].home }}
@@ -52,7 +54,7 @@ export function CateringPartnerDetail({ partner, language }: { partner: Partner;
       <article className={frames.length ? "editorial-feature" : "partner-note"}>
         {frames.length > 0 && <MediaCarousel frames={frames} label={labels.photos} language={language} className="editorial-carousel" />}
         <div className="editorial-feature__body">
-          <p>{partner.description}</p>
+          <p>{showcaseText(partner.description, language)}</p>
           <div className="editorial-actions">
             {menus.map(([kind, url]) => url && <a key={kind} href={url} className="link-arrow" target="_blank" rel="noreferrer"
               download={url.startsWith("/") || undefined}>{labels.menus[kind]} ↗</a>)}

@@ -21,12 +21,13 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
   const nav = interfaceText[language];
   const selected = collection.items.find(item => item.slug === slug);
   const cruise = section === "cruises" ? await readMediaSettings() : undefined;
-  const cruisePhotos = cruise?.cruisePhotos?.length ? cruise.cruisePhotos : ["politruk-bocharov", "politruk-bocharov-salon"];
+  const cruisePhotos = cruise?.cruisePhotos ?? [];
   const cruiseFrames = cruisePhotos.map((asset, index) => (
     <Photo key={asset} src={asset} sizes="(max-width: 860px) 94vw, 56vw" priority={index === 0} />
   ));
-  if (cruise?.cruiseVideo) cruiseFrames.push(<ExternalMedia key="video" src={cruise.cruiseVideo} title={collection.title[language]} language={language} />);
-  const cruiseCarousel = cruise && <MediaCarousel frames={cruiseFrames} label={collection.title[language]} language={language}
+  if (cruise?.cruiseVideo) cruiseFrames.push(<ExternalMedia key="video" src={cruise.cruiseVideo} title={collection.title[language]} language={language}
+    poster={cruisePhotos[0] && <Photo src={cruisePhotos[0]} sizes="(max-width: 860px) 94vw, 56vw" />} />);
+  const cruiseCarousel = cruise && cruiseFrames.length > 0 && <MediaCarousel frames={cruiseFrames} label={collection.title[language]} language={language}
     autoplay className="editorial-carousel" />;
   const path = localized(language, `/${section}`);
   const fleet = localized(language, section === "catering" || section === "events" ? "/arenda-teplohoda" : "/arenda-yachty");

@@ -268,6 +268,12 @@
 .related-vessels .cards { row-gap: 25px; }
 .vessel-story, .vessel-plans, .vessel-video { margin-top: clamp(34px, 5.6vw, 78px); }
 .vessel-story { display: grid; gap: clamp(22px, 4vw, 52px); }
+.vessel-detail__body > .vessel-story { margin-top: 0; }
+@media (min-width: 861px) {
+  .vessel-detail__body:has(> .vessel-story) { row-gap: 24px; align-content: start; }
+  .vessel-detail__body:has(> .vessel-story) > .vessel-pier { grid-column: 2; grid-row: 1 / span 2; }
+  .vessel-detail__body > .vessel-story { grid-column: 1; }
+}
 .vessel-story__block { display: grid; gap: clamp(17px, 3vw, 39px); align-items: start; }
 .vessel-story__block:has(> .photo):has(.vessel-story__body > *) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .vessel-story__block > .photo { aspect-ratio: 16 / 10; }
@@ -278,14 +284,16 @@
 .vessel-story__table :is(th, td) { min-width: 100px; border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: start; overflow-wrap: anywhere; }
 .vessel-story__table th { background: var(--bg); font-weight: 700; }
 .vessel-plans__choices, .vessel-lightbox__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
-.vessel-plans__choices { border-bottom: 1px solid var(--line); margin: 11px 0 14px; }
+.vessel-plans, .vessel-video { max-width: 960px; margin-inline: auto; }
+.vessel-plans > h2 { text-align: center; }
+.vessel-plans__choices { justify-content: center; border-bottom: 1px solid var(--line); margin: 11px 0 14px; }
 .vessel-plans__choices button, .vessel-lightbox__filters button { min-height: 44px; padding: 8px 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; }
 .vessel-plans__choices button[aria-pressed="true"], .vessel-lightbox__filters button[aria-pressed="true"] { border-color: var(--accent-hover); color: var(--accent-hover); font-weight: 700; }
-.vessel-plans__image { position: relative; display: block; max-width: 850px; border: 1px solid var(--line); }
+.vessel-plans__image { position: relative; display: block; border: 1px solid var(--line); }
 .vessel-plans__image .photo { height: clamp(180px, 31vw, 365px); background: var(--paper); }
 .vessel-plans__image .photo img { object-fit: contain; }
 .vessel-plans__image .gallery-expand { position: absolute; bottom: 8px; right: 8px; background: var(--paper); border: 1px solid var(--line); }
-.vessel-video__player { max-width: 850px; margin-top: 16px; aspect-ratio: 16 / 9; background: #172e35; }
+.vessel-video__player { margin-top: 16px; aspect-ratio: 16 / 9; background: #172e35; }
 .external-media__poster { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .external-media__poster > .photo { height: 100%; }
 .external-media__poster::after { content: ""; position: absolute; inset: 0; background: #10232b74; }
@@ -308,7 +316,12 @@
 .vessel-lightbox__stack { display: none; }
 .vessel-pier { background: var(--bg); padding: clamp(14px, 3vw, 24px); align-self: start; }
 .vessel-pier h2 { font: 400 clamp(24px, 3vw, 33px)/1.1 var(--serif); }
-.vessel-pier iframe { display: block; width: 100%; height: 205px; border: 0; }
+.vessel-pier > iframe { display: block; width: 100%; height: 205px; border: 0; }
+.pier-film { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+.pier-film h3 { margin-bottom: 10px; font: 400 clamp(19px, 2vw, 24px)/1.2 var(--serif); }
+.pier-film__player { aspect-ratio: 16 / 9; }
+.media-credit { margin-top: 9px; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+.media-credit a { color: var(--accent-hover); text-decoration: underline; text-underline-offset: .18em; }
 .saved-vessels { max-width: 750px; display: grid; gap: 8px; }
 .saved-vessels li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-block: 8px; }
 .saved-vessels li > a { color: var(--accent-hover); }
@@ -382,7 +395,7 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open]) { o
 .editorial-carousel .media-carousel__frame > .photo { aspect-ratio: auto; }
 .external-media { height: 100%; background: #172e35; }
 .external-media video { width: 100%; max-height: 100%; }
-.external-media .btn { max-width: calc(100% - 24px); }
+.external-media__action, .external-media .btn { max-width: 100%; }
 .catering-partners { margin-top: clamp(32px, 6vw, 75px); }
 .catering-partners .cards { margin-top: 20px; }
 .catering-partners > p { margin-top: 12px; }
