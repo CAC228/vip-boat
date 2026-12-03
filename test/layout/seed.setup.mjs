@@ -2,7 +2,7 @@ import { expect, test as setup } from "@playwright/test";
 
 setup.use({ httpCredentials: { username: "admin", password: process.env.VIP_BOAT_ADMIN_PASSWORD } });
 
-setup("save replacement media through the local admin", async ({ page }) => {
+setup("save replacement media through the local admin", async ({ page, request }) => {
   async function save(query, section, fields) {
     await page.goto("/admin" + query);
     const form = page.locator(section + " form[method=post]");
@@ -17,7 +17,9 @@ setup("save replacement media through the local admin", async ({ page }) => {
   const square = "/layout-fixtures/square.mp4";
   const rutube = "https://rutube.ru/video/00000000000000000000000000000000/";
   await save("?boat=meridian-381", "#boats", { pierVideo: square });
-  await save("?boat=kalifornia-62", "#boats", { video: "/layout-fixtures/square.webm" });
+  // Warm pages that also show California before the editor changes its video.
+  for (const path of ["/", "/arenda-yachty/meridian-381"]) expect((await request.get(path)).ok()).toBe(true);
+  await save("?boat=kalifornia-62", "#boats", { previewVideo: square, video: "/layout-fixtures/square.webm" });
   await save("?partner=vi-group", "#partners", { video: portrait });
   await save("?partner=eva-catering", "#partners", { video: rutube });
   await save("", "#media", { social: square, cruiseVideo: "/media/showcase/meridian-preview.mp4" });

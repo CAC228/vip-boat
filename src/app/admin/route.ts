@@ -352,7 +352,8 @@ export async function POST(request: Request) {
     switch (action) {
       case "boat": {
         const id = slug();
-        const vessel = (await fleetPaths()).find(item => item.slug === id);
+        const vessels = await fleetPaths();
+        const vessel = vessels.find(item => item.slug === id);
         validate(vessel && isFleetSection(vessel.section), "Выберите судно из каталога.");
         const pier = field("pier", 160), lat = field("lat"), lon = field("lon");
         validate(!(pier || lat || lon) || (pier && lat && lon && Math.abs(Number(lat)) <= 90 && Math.abs(Number(lon)) <= 180),
@@ -372,7 +373,10 @@ export async function POST(request: Request) {
           seo: values.has("seoTitle") ? { title: field("seoTitle", 180), description: field("seoDescription", 400) } : previous?.seo,
         };
         await writeJson("vessels/" + id, record);
-        revalidate(vessel.href);
+        revalidate("/");
+        for (const item of vessels) {
+          if (item.section === vessel.section) revalidate(item.href);
+        }
         revalidate("/" + vessel.section);
         destination = "boat=" + id + "#boats";
         break;

@@ -3,7 +3,7 @@
   src: url("/fonts/manrope-cyrillic.woff2") format("woff2");
   font-style: normal;
   font-weight: 400 700;
-  font-display: swap;
+  font-display: optional;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 @font-face {
@@ -11,39 +11,86 @@
   src: url("/fonts/manrope-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 400 700;
-  font-display: swap;
+  font-display: optional;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 :root { --sans: Manrope, "Helvetica Neue", Arial, system-ui, sans-serif; }
 .photo picture { display: block; width: 100%; height: 100%; }
 
-.header { color: var(--ink); pointer-events: none; }
+.header { --nav-wash: rgb(255 255 255 / .97); color: var(--ink); pointer-events: none; }
+body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(9 26 34 / .68); --wordmark-edge: max(1.4px, .05em); color: #fff; }
 .header :is(a, button) { pointer-events: auto; }
-.header .burger, .header__nav, .header__right:has(a) { background: #fffffff0; }
-.header__nav, .header__right:has(a) { width: fit-content; padding: 8px 11px; }
-.header__right { justify-self: end; }
-.header .burger { border: 1px solid var(--line); }
-.header__logo-space { visibility: hidden; }
+.header :is(nav a, .burger):focus-visible { outline-color: currentColor; }
+.header__inner::before, .header__inner::after {
+  content: "";
+  grid-row: 1;
+  align-self: stretch;
+  z-index: -1;
+  margin-bottom: -34px;
+  background: linear-gradient(to bottom, var(--nav-wash) 0%, var(--nav-wash) 38%, transparent);
+}
+.header__inner::before {
+  grid-column: 1;
+  margin-left: calc(0px - var(--pad));
+  margin-right: calc(0px - var(--nav-gap));
+  mask-image: linear-gradient(to right, #000 min(94%, calc(var(--pad) + 370px)), transparent);
+}
+.header__inner::after {
+  grid-column: 3;
+  margin-right: calc(0px - var(--pad));
+  margin-left: calc(0px - var(--nav-gap));
+  mask-image: linear-gradient(to left, #000 min(94%, calc(var(--pad) + 176px)), transparent);
+}
+@media (max-width: 1023px) {
+  .header__inner::before { mask-image: linear-gradient(to right, #000 calc(var(--pad) + 44px), transparent); }
+}
+@media (max-width: 599px) {
+  .header__inner::after { content: none; }
+}
 .header-logo {
-  position: fixed;
-  inset: calc((var(--header-h) - 44px) / 2) auto auto 50%;
-  z-index: 51;
+  --wordmark-opening: clamp(.85px, .048em, 1.1px);
+  position: relative;
+  grid-area: 1 / 2;
   display: grid;
   place-items: center;
-  min-height: 44px;
-  padding-inline: clamp(12px, 1.6vw, 23px);
-  transform: translateX(-50%);
-  background: #fffffff5;
-  border: 1px solid var(--line);
+  min-height: 48px;
+  padding-inline: clamp(14px, 1.75vw, 25px);
+  border: 1px solid #efefef;
+  /* Overlap the SVG fill and the border when their edges round to different pixels. */
+  box-shadow: inset 0 0 0 2px #fff;
   color: var(--ink);
   line-height: 1;
   white-space: nowrap;
 }
-.header-logo[data-tone="photo"] {
-  color: #fff;
-  background: #15292ff5;
-  border-color: #ffffff4d;
-  outline-color: #fff;
+.header-logo__label { visibility: hidden; }
+.header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.header-logo__opening { stroke-width: var(--wordmark-opening); }
+.header-logo__edge {
+  /* Both strokes follow the same outline. The mask leaves the centre open to the page. */
+  stroke-width: calc(var(--wordmark-opening) + var(--wordmark-edge, max(1.8px, .065em)));
+}
+@media screen and (forced-colors: none) {
+  :is(#main-content, footer) [data-wordmark-paint], :is(#main-content, footer)[data-wordmark-paint] {
+    background-image: var(--wm-images);
+    -webkit-background-clip: var(--wm-clips);
+    background-clip: var(--wm-clips);
+    background-origin: border-box;
+    background-repeat: no-repeat;
+    background-position: var(--wm-positions);
+    background-size: var(--wm-sizes);
+    /* A button's hover transition must not trail the fixed plate while scrolling. */
+    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+  }
+  [data-wordmark-paint="text"] {
+    --wm-negative: rgb(from currentColor calc(255 - r) calc(255 - g) calc(255 - b));
+    -webkit-text-fill-color: transparent;
+  }
+  :where([data-wordmark-paint="text"]) > :where(*) { -webkit-text-fill-color: currentColor; }
+}
+@media (forced-colors: active) {
+  .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; }
+  .header-logo__label { visibility: visible; }
+  .header-logo__plate { display: none; }
 }
 .header__contact {
   position: fixed;
@@ -102,6 +149,9 @@
 }
 .carousel-arrow:hover { background: var(--accent-hover); }
 .carousel-arrow:focus-visible { outline-color: white; }
+@media (prefers-reduced-motion: reduce) {
+  .carousel-autoplay-toggle { display: none; }
+}
 .carousel-position {
   display: grid;
   gap: 3px;
@@ -189,7 +239,6 @@
 @media (max-width: 860px) {
   .header__contact { bottom: max(12px, env(safe-area-inset-bottom)); }
   .hero--carousel .media-carousel__controls { right: auto; left: var(--pad); }
-  .header__right { display: none; }
   .featured__body { grid-template-columns: minmax(0, 1fr); }
   .featured__tabs { display: flex; }
 }
@@ -202,7 +251,8 @@
   .featured__tabs button { min-width: 65px; }
 }
 
-.catalog-layout { display: grid; grid-template-columns: minmax(166px, 210px) minmax(0, 1fr); align-items: start; gap: clamp(18px, 2.4vw, 36px); }
+.catalog-layout, .fleet-preview { --fleet-sidebar: 210px; --fleet-gutter: clamp(18px, 2.4vw, 36px); }
+.catalog-layout { display: grid; grid-template-columns: minmax(166px, var(--fleet-sidebar)) minmax(0, 1fr); align-items: start; gap: var(--fleet-gutter); }
 .catalog-filters { display: grid; gap: 12px; padding: 14px; background: var(--bg); font-size: 13px; }
 .catalog-filters label:not(.catalog-type, .catalog-checkbox) { display: grid; gap: 5px; }
 .catalog-filters :is(input[type="number"], select) { width: 100%; min-width: 0; min-height: 42px; padding: 6px 8px; border: 1px solid #9daba7; background: var(--paper); color: var(--ink); font: inherit; }
@@ -217,10 +267,11 @@
 .catalog-type .photo { width: 34px; height: 24px; flex: 0 0 34px; }
 .catalog-filters .btn { width: 100%; padding-inline: 8px; }
 .catalog-results .fleet-summary { margin: 0 0 10px; }
-.catalog-results .fleet-grid { grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); gap: 25px clamp(16px, 2vw, 26px); }
+.fleet-preview { width: calc(100% - var(--fleet-sidebar) - var(--fleet-gutter)); margin-inline: auto; }
+.fleet-grid { grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); gap: 25px clamp(16px, 2vw, 26px); }
 .fleet-grid[data-columns="2"] { --catalog-columns: 2; }
 .fleet-grid[data-columns="4"] { --catalog-columns: 4; }
-:is(.catalog-results, .related-vessels) .fleet-card .card__media { padding-top: 44%; }
+.fleet-card .card__media { padding-top: 44%; }
 .fleet-card .card__carousel { position: absolute; inset: 0; }
 .card__image-link { display: block; height: 100%; }
 .card-photo-track { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -263,7 +314,7 @@
 .vessel-detail__trail { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: var(--ink-soft); font-size: 13px; }
 .vessel-detail__trail a:hover { color: var(--accent-hover); text-decoration: underline; }
 .vessel-gallery { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: clamp(7px, 0.9vw, 13px); }
-.vessel-gallery__cover { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(304px, min(32vw, 58svh), 510px); background: #172e35; color: white; border-radius: 3px; }
+.vessel-gallery__cover { position: relative; isolation: isolate; overflow: hidden; width: 100%; min-width: 0; min-height: clamp(304px, min(32vw, 58svh), 510px); background: #172e35; color: white; border-radius: 3px; }
 .vessel-gallery__cover > .photo, .vessel-gallery__tile > .photo, .vessel-preview, .vessel-preview video { position: absolute; inset: 0; width: 100%; height: 100%; }
 .vessel-gallery__cover-action { position: absolute; inset: 0; z-index: 3; border: 0; padding: 0; background: transparent; }
 .vessel-gallery__cover-action:focus-visible, .vessel-gallery__tile:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
@@ -306,7 +357,6 @@
 .vessel-section-title { font: 400 clamp(26px, 3.7vw, 47px)/1.08 var(--serif); text-wrap: balance; text-transform: uppercase; }
 .related-vessels { margin-top: clamp(34px, 5vw, 72px); }
 .related-vessels > h2 { margin-bottom: clamp(16px, 2vw, 24px); }
-.related-vessels .cards { row-gap: 25px; }
 .vessel-story, .vessel-plans, .vessel-video { margin-top: clamp(34px, 5.6vw, 78px); }
 .vessel-story { display: grid; gap: clamp(22px, 4vw, 52px); }
 .vessel-detail__body > .vessel-story { margin-top: 0; }
@@ -393,8 +443,9 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .catalog-layout { grid-template-columns: minmax(0, 1fr); }
   .catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .catalog-filters details[open] { grid-column: 1 / -1; }
-  .catalog-results .fleet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :is(.catalog-results, .related-vessels) .fleet-card .card__media { padding-top: 56%; }
+  .fleet-preview { width: 100%; }
+  .fleet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fleet-card .card__media { padding-top: 56%; }
   .vessel-detail__body { grid-template-columns: minmax(0, 1fr); }
   .vessel-pier { max-width: 460px; width: 100%; }
   .vessel-story__block:has(> .photo):has(.vessel-story__body > *) { grid-template-columns: minmax(0, 1fr); }
@@ -420,7 +471,7 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .vessel-tour > a { flex: none; padding-bottom: env(safe-area-inset-bottom); }
 }
 @media (max-width: 550px) {
-  .catalog-results .fleet-grid { grid-template-columns: minmax(0, 1fr); }
+  .fleet-grid { grid-template-columns: minmax(0, 1fr); }
   .fleet-card .card__body :is(h2,h3) { font-size: clamp(22px, 5.6vw, 28px); }
   .card__carousel .carousel-arrow { width: 44px; height: 44px; flex-basis: 44px; }
   .card__carousel .media-carousel__controls { right: auto; left: 7px; }
@@ -450,7 +501,7 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
 .social-videos > div:only-child { grid-column: 1 / -1; }
 .social-videos .h2 { font-size: clamp(28px, 4vw, 52px); }
 .social-videos .btn { margin-top: 14px; }
-.social-videos .external-media { aspect-ratio: 16 / 9; }
+.social-videos .external-media { width: 100%; min-width: 0; height: auto; min-height: 0; aspect-ratio: 16 / 9; }
 .reviews__link { margin-top: 22px; }
 .reason-carousel .reason { min-height: clamp(340px, 38vw, 500px); }
 .reason-carousel .reason__body { padding-bottom: 82px; }

@@ -7,43 +7,36 @@ import { categories, extraNav, site, topNav } from "@/data/site";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { useEnquire } from "./EnquireProvider";
+import { trackWordmarkContrast } from "./wordmarkContrast";
 
 export function Header({ language }: { language: Language }) {
   const [menu, setMenu] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  const logo = useRef<HTMLAnchorElement>(null);
+  const pathname = usePathname();
   const menuDialog = useRef<HTMLDialogElement>(null);
   const contactDialog = useRef<HTMLDialogElement>(null);
   const contactTrigger = useRef<HTMLButtonElement>(null);
-  const wordmark = useRef<HTMLAnchorElement>(null);
-  const pathname = usePathname();
   const { open } = useEnquire();
   const copy = interfaceText[language];
 
   useEffect(() => {
-    let frame = 0;
-    function updateWordmark() {
-      frame = 0;
-      const link = wordmark.current;
-      if (!link) return;
-      const rect = link.getBoundingClientRect();
-      const media = document.elementsFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-        .some(node => node.closest(".hero, .vessel-gallery__cover"));
-      const tone = media ? "photo" : "light";
-      if (link.dataset.tone !== tone) link.dataset.tone = tone;
-    }
+    if (logo.current) return trackWordmarkContrast(logo.current);
+  }, [pathname]);
 
-    function queueUpdate() {
-      if (!frame) frame = requestAnimationFrame(updateWordmark);
-    }
+  useEffect(() => {
+    const header = bar.current;
+    const hero = document.querySelector("#main-content > .hero");
+    if (!header || !hero) return;
 
-    queueUpdate();
-    window.addEventListener("scroll", queueUpdate, { passive: true });
-    window.addEventListener("resize", queueUpdate);
-    window.addEventListener("pageshow", queueUpdate);
+    // Switch the links when the photo passes the navigation line.
+    const observer = new IntersectionObserver(([entry]) => {
+      header.toggleAttribute("data-past-hero", !entry.isIntersecting);
+    }, { rootMargin: "-40px 0px 0px" });
+    observer.observe(hero);
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", queueUpdate);
-      window.removeEventListener("resize", queueUpdate);
-      window.removeEventListener("pageshow", queueUpdate);
+      observer.disconnect();
+      header.removeAttribute("data-past-hero");
     };
   }, [pathname]);
 
@@ -60,48 +53,59 @@ export function Header({ language }: { language: Language }) {
     href: localized(language, item.href),
     label: [copy.yachts, copy.boats, copy.ships][index],
   }));
-  const secondary = language === "ru" ? topNav : [
-    { label: copy.routes, href: localized(language, "/routes") },
+  const services = language === "ru" ? topNav : [
+    { label: copy.cruises, href: localized(language, "/cruises") },
     { label: copy.catering, href: localized(language, "/catering") },
+  ];
+  const moreLinks = language === "ru" ? [...categories.slice(4), ...extraNav] : [
+    { label: copy.routes, href: localized(language, "/routes") },
   ];
 
   return (
     <>
-      <header className="header">
+      <header className="header" ref={bar}>
         <div className="header__inner">
-          <button
-            className={`burger ${menu ? "burger--open" : ""}`}
-            type="button"
-            onClick={openMenu}
-            aria-label={copy.menu}
-            aria-expanded={menu}
-            aria-controls="site-menu"
-          >
-            <span />
-            <span />
-          </button>
-
-          <nav className="header__nav" aria-label={copy.fleet}>
-            {mainThree.map((i) => (
-              <Link key={i.href} href={i.href} prefetch={false}>
-                {i.label}
-              </Link>
-            ))}
-          </nav>
-
-          <span className="logo header__logo-space" aria-hidden="true">{site.name}</span>
-
-          <div className="header__right">
-            {secondary.map((i) => (
-              <Link key={i.href} href={i.href} className="header__top" prefetch={false}>
-                {i.label}
-              </Link>
-            ))}
+          <div className="header__left">
+            <button
+              className={`burger ${menu ? "burger--open" : ""}`}
+              type="button"
+              onClick={openMenu}
+              aria-label={copy.menu}
+              aria-expanded={menu}
+              aria-controls="site-menu"
+              aria-haspopup="dialog"
+            >
+              <span />
+              <span />
+            </button>
+            <nav className="header__nav" aria-label={copy.fleet}>
+              {mainThree.map(({ href, label }) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
+            </nav>
           </div>
+
+          <Link href={localized(language)} ref={logo} className="logo header-logo" aria-label={site.name} prefetch={false}>
+            <span className="header-logo__label" aria-hidden="true">{site.name}</span>
+            <svg className="header-logo__plate" aria-hidden="true" focusable="false">
+              <defs>
+                <text id="vip-boat-letters" x="50%" y="50%" dy=".33em" textAnchor="middle">{site.name.toUpperCase()}</text>
+                <mask id="vip-boat-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+                  <rect width="100%" height="100%" fill="white" />
+                  <use className="header-logo__opening" href="#vip-boat-letters" fill="black" stroke="black" strokeLinejoin="round" />
+                </mask>
+              </defs>
+              <g mask="url(#vip-boat-cutout)">
+                <rect width="100%" height="100%" fill="white" />
+                <use className="header-logo__edge" href="#vip-boat-letters" fill="currentColor" stroke="currentColor" strokeLinejoin="round" />
+              </g>
+            </svg>
+          </Link>
+
+          <nav className="header__right" aria-label={copy.services}>
+            {services.map(({ href, label }) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
+          </nav>
         </div>
       </header>
 
-      <Link ref={wordmark} href={localized(language)} className="logo header-logo" prefetch={false}>{site.name}</Link>
       <button className="btn btn--solid btn--sm header__contact" ref={contactTrigger} type="button"
         aria-label={copy.getInTouch} title={copy.getInTouch} aria-haspopup="dialog" aria-controls="site-contact" onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
@@ -128,6 +132,9 @@ export function Header({ language }: { language: Language }) {
       <dialog id="site-menu" className="menu" ref={menuDialog} aria-labelledby="site-menu-title" onClose={() => setMenu(false)}>
         <h2 className="visually-hidden" id="site-menu-title">{copy.menu}</h2>
         <button className="menu__close btn btn--ghost" type="button" onClick={closeMenu}>{copy.close}</button>
+        <nav className="menu__services" aria-label={copy.services}>
+          {services.map(({ href, label }) => <Link key={href} href={href} onClick={closeMenu} prefetch={false}>{label}</Link>)}
+        </nav>
         <div className="menu__inner">
           <div className="menu__col">
             <h3>{copy.fleet}</h3>
@@ -137,7 +144,7 @@ export function Header({ language }: { language: Language }) {
           </div>
           <div className="menu__col">
             <h3>{copy.menu}</h3>
-            {(language === "ru" ? [...categories.slice(4), ...topNav, ...extraNav] : secondary).map((c) => (
+            {moreLinks.map((c) => (
               <Link key={c.href} href={c.href} onClick={closeMenu} prefetch={false}>
                 {c.label}
               </Link>

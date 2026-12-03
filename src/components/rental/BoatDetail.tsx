@@ -110,9 +110,9 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
           </div>
         </section>
       )}
-      {related.length > 0 && <section className="related-vessels">
+      {related.length > 0 && <section className="related-vessels fleet-preview">
         <h2 className="vessel-section-title">{labels.similar}</h2>
-        <ul className="cards cards--3">
+        <ul className="cards fleet-grid">
           {related.map(item => <li key={item.slug}><BoatCard vessel={item} language={language} /></li>)}
         </ul>
       </section>}

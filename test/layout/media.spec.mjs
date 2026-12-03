@@ -14,6 +14,7 @@ const placements = [
   { name: "vessel overview", url: meridian, frame: overview, source: portrait },
   { name: "pier review", url: meridian, frame: pier, source: square },
   { name: "home page", url: "/", frame: ".social-videos .external-media", source: square },
+  { name: "home fleet cards", url: "/", frame: boatCard, source: wide, carousel: true, boatCard: true },
   { name: "fleet catalog", url: "/arenda-yachty", frame: boatCard, source: wide, carousel: true, boatCard: true },
   { name: "related vessels", url: "/arenda-yachty/kalifornia-62", frame: boatCard, source: wide, carousel: true, boatCard: true },
   { name: "cruise list", url: "/cruises", frame: ".editorial-carousel", source: wide, carousel: true },
@@ -24,7 +25,7 @@ const placements = [
 async function open(page, url) {
   const response = await page.goto(url);
   expect(response.status()).toBe(200);
-  await expect(page.locator(".header-logo[data-tone]")).toBeAttached();
+  await expect(page.getByRole("link", { name: "Vip Boat", exact: true }).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expectPageFits(page);
 }
@@ -95,6 +96,11 @@ for (const placement of placements) {
     await expectPlayerFits(playerFrame, placement.cover ? "cover" : "contain");
     await expectSameSize(frame, before);
     await expectPageFits(page);
+    if (placement.name === "home page") {
+      await page.setViewportSize({ width: 551, height: 800 });
+      await expectPlayerFits(frame);
+      await expectPageFits(page);
+    }
 
     if (placement.cover) {
       await frame.getByRole("button", { name: "Поставить видео на паузу" }).click();
@@ -137,7 +143,13 @@ test("the playing portrait review leaves the next vessel link clickable after sc
   expect(Math.abs((await documentTop()) - before)).toBeLessThanOrEqual(1);
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
+    const coverOverhang = await page.evaluate(() => {
+      const gallery = document.querySelector(".vessel-gallery");
+      return gallery.querySelector(".vessel-gallery__cover").getBoundingClientRect().right - gallery.getBoundingClientRect().right;
+    });
+    expect(coverOverhang, "cover stays inside its gallery during rotation").toBeLessThanOrEqual(1);
     await expectPlayerFits(frame);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
     await expectPageFits(page);
   }
   await heading.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));

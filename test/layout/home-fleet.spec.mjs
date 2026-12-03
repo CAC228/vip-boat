@@ -1,0 +1,144 @@
+import { expect, test } from "@playwright/test";
+import sharp from "sharp";
+
+const meridian = '[data-vessel="meridian-381"]';
+
+async function cardLayout(page, path) {
+  await page.goto(path);
+  const card = page.locator(meridian);
+  await card.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  await card.locator("img").first().evaluate(img => img.decode());
+  return card.evaluate(el => {
+    const size = node => {
+      const { width, height } = node.getBoundingClientRect();
+      return [Math.round(width), Math.round(height)];
+    };
+    const image = el.querySelector("img");
+    const grid = getComputedStyle(el.closest(".cards"));
+    return {
+      card: size(el), cover: size(el.querySelector(".card__media")),
+      columns: grid.gridTemplateColumns.split(" ").length, gap: grid.gap,
+      source: image.getAttribute("src"), sizes: image.sizes, variants: image.srcset,
+      avif: el.querySelector("picture source")?.srcset, crop: getComputedStyle(image).objectFit,
+      heading: getComputedStyle(el.querySelector("h2, h3")).font, price: el.querySelector(".card__price").textContent,
+    };
+  });
+}
+
+test("the same yacht has the catalog dimensions and cover on the home and related lists", async ({ page }) => {
+  const catalog = await cardLayout(page, "/arenda-yachty");
+  expect(catalog.crop).toBe("cover");
+  for (const path of ["/", "/arenda-yachty/kalifornia-62"]) {
+    expect(await cardLayout(page, path)).toEqual(catalog);
+  }
+});
+
+test("an admin video replacement reaches previously cached cards on the first visit", async ({ page, isMobile }) => {
+  for (const path of ["/", "/arenda-yachty", "/arenda-yachty/meridian-381"]) {
+    await page.goto(path);
+    const media = page.locator('[data-vessel="kalifornia-62"] .card__media');
+    if (isMobile) {
+      await media.getByRole("button", { name: /^Смотреть видео ·/ }).tap();
+    } else {
+      await media.getByRole("button", { name: "Предыдущий кадр" }).press("Enter");
+      await media.getByRole("button", { name: "Смотреть видео", exact: true }).click();
+    }
+    const video = media.locator("video");
+    await expect(video).toHaveAttribute("src", "/layout-fixtures/square.mp4");
+    await expect.poll(() => video.evaluate(el => el.currentTime)).toBeGreaterThan(0.08);
+  }
+});
+
+test("the wordmark reveals the exact backdrop through the letters on a white plate", async ({ page }) => {
+  await page.goto("/arenda-yachty");
+  const logo = page.getByRole("link", { name: "Vip Boat", exact: true }).first();
+  await page.evaluate(() => {
+    const swatch = document.createElement("div");
+    swatch.id = "backdrop-sample";
+    swatch.style.cssText = "position:fixed;inset:0;z-index:49;pointer-events:none";
+    document.body.append(swatch);
+  });
+  async function pixelsOn(background) {
+    await page.locator("#backdrop-sample").evaluate((el, color) => { el.style.background = color; }, background);
+    return sharp(await logo.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  }
+  const blue = 0x1689b2, orange = 0xee6b2a;
+  const first = await pixelsOn("linear-gradient(90deg, #1689b2 50%, #ee6b2a 50%)");
+  const second = await pixelsOn("linear-gradient(90deg, #ee6b2a 50%, #1689b2 50%)");
+  const white = await pixelsOn("white");
+  const { width, height, channels } = first.info;
+  let paper = 0, outline = 0;
+  const cutout = [0, 0];
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const offset = (y * width + x) * channels;
+      const a = first.data.readUIntBE(offset, 3), b = second.data.readUIntBE(offset, 3);
+      const left = x < width / 2;
+      if (a === (left ? blue : orange) && b === (left ? orange : blue)) cutout[left ? 0 : 1]++;
+      if (a === 0xffffff && b === 0xffffff) paper++;
+      if (white.data[offset] < 180) outline++;
+    }
+  }
+  expect(cutout[0], "blue background visible through the left letters").toBeGreaterThan(12);
+  expect(cutout[1], "orange background visible through the right letters").toBeGreaterThan(12);
+  expect(paper / ((width - 4) * (height - 4))).toBeGreaterThan(0.75);
+  expect(outline, "letters remain legible on a white page").toBeGreaterThan(30);
+  for (const viewportWidth of [390, 391]) {
+    await page.setViewportSize({ width: viewportWidth, height: page.viewportSize().height });
+    const edge = await pixelsOn("#19313c");
+    const { width, height, channels } = edge.info;
+    const redAt = (x, y) => edge.data[(y * width + x) * channels];
+    // Both slices cross the plate from border to border, clear of the letters.
+    const row = Array.from({ length: width }, (_, x) => redAt(x, 4));
+    const column = Array.from({ length: height }, (_, y) => redAt(width - 5, y));
+    for (const line of [row, column]) {
+      const first = line.findIndex(value => value >= 230);
+      const last = line.findLastIndex(value => value >= 230);
+      expect(last - first).toBeGreaterThan(line.length - 5);
+      expect(Math.min(...line.slice(first, last + 1)), `seam inside the plate at ${viewportWidth}px`).toBeGreaterThanOrEqual(220);
+    }
+  }
+  await logo.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("the first screen keeps its layout as scripts and fonts arrive", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route(/\/(?:_next\/static\/.*\.js|fonts\/.*\.woff2)(?:\?|$)/, async route => {
+    await gate;
+    await route.continue();
+  });
+  const hero = page.locator(".hero--carousel");
+  const pause = hero.getByRole("button", { name: "Остановить перелистывание" });
+  function geometry() {
+    return page.evaluate(() => [".header-logo", ".header__nav", ".header__right", ".hero__title", ".hero__cta a", ".hero .media-carousel__controls", ".strip", ".strip a"].map(selector => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+      return [x, y, width, height];
+    }));
+  }
+  let first;
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(pause).toBeVisible();
+    await expect(page.getByRole("banner")).toHaveCSS("color", "rgb(255, 255, 255)");
+    // Let the browser paint the fallback on a slow first visit.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 300))));
+    first = await geometry();
+  } finally {
+    release();
+  }
+  await page.waitForLoadState("load");
+  await page.evaluate(() => document.fonts.ready);
+  const timer = hero.locator(".carousel-timer i");
+  await expect(timer).toHaveAttribute("data-playing", "true");
+  expect(await geometry()).toEqual(first);
+  await pause.click();
+  await expect(hero.getByRole("button", { name: "Возобновить перелистывание" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(hero.locator(".carousel-autoplay-toggle")).toBeHidden();
+  await expect(timer).toHaveAttribute("data-playing", "false");
+});
