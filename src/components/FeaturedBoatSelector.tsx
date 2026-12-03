@@ -41,7 +41,7 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
       </ul>
 
       <article className="featured__card" id="featured-boat" key={boat.slug}>
-        <Link href={boat.href} className="featured__photo" prefetch={false}>{boat.photo}</Link>
+        <Link href={boat.href} aria-label={boat.name} className="featured__photo" prefetch={false}>{boat.photo}</Link>
         <div className="featured__info">
           <h3>{boat.name}</h3>
           <p className="featured__meta">{boat.length} м · до {boat.capacity} человек</p>

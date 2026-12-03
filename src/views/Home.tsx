@@ -17,7 +17,7 @@ import { fleet, isFleetSection } from "@/data/rental";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { categories, site } from "@/data/site";
 import { pageMetadata } from "@/lib/metadata";
-import { readSailing } from "@/lib/content";
+import { fleetContent, readSailing } from "@/lib/content";
 
 const content = {
   ru: { title: site.fullName, description: site.description },
@@ -39,10 +39,13 @@ export function homeMetadata(language: Language) {
 export default async function Home({ language }: { language: Language }) {
   if (language === "en" || language === "zh") {
     const copy = interfaceText[language];
+    const [yachts, motorboats, ships] = await Promise.all([
+      fleetContent("arenda-yachty"), fleetContent("arenda-catera"), fleetContent("arenda-teplohoda"),
+    ]);
     const fleets = [
-      { section: "/arenda-yachty", title: copy.yachts, vessel: fleet["arenda-yachty"][5] },
-      { section: "/arenda-catera", title: copy.boats, vessel: fleet["arenda-catera"][0] },
-      { section: "/arenda-teplohoda", title: copy.ships, vessel: fleet["arenda-teplohoda"][1] },
+      { section: "/arenda-yachty", title: copy.yachts, vessel: yachts[5] },
+      { section: "/arenda-catera", title: copy.boats, vessel: motorboats[0] },
+      { section: "/arenda-teplohoda", title: copy.ships, vessel: ships[1] },
     ];
     return (
       <>
@@ -56,8 +59,8 @@ export default async function Home({ language }: { language: Language }) {
           </div>
         </section>
         <section className="interior-content" id="fleet">
-          <h2 className="h2">{copy.fleet}</h2>
-          <div className="cards cards--3 localized-home">
+          <h2 className="h2 fleet-preview">{copy.fleet}</h2>
+          <div className="cards fleet-grid fleet-preview localized-home">
             {fleets.map(({ section, vessel, title }) => (
               <div key={section}><Link className="link-arrow" href={localized(language, section)}>{title} →</Link><BoatCard vessel={vessel} language={language} /></div>
             ))}
@@ -66,7 +69,7 @@ export default async function Home({ language }: { language: Language }) {
       </>
     );
   }
-  const sailing = await readSailing();
+  const [sailing, yachts] = await Promise.all([readSailing(), fleetContent("arenda-yachty")]);
   const homeCategories = catalogCategories.map(category => category.href === "/arenda-parusnyh-yacht" ?
     { ...category, count: sailing.length || undefined, image: sailing[0]?.images[0] ?? "" } : category);
   return (
@@ -75,10 +78,10 @@ export default async function Home({ language }: { language: Language }) {
       <CategoryStrip categories={homeCategories} />
       <Manifesto />
       <Reasons />
-      <FeaturedBoats />
+      <FeaturedBoats yachts={yachts} />
       <Vessels />
       <CategoryTiles categories={homeCategories} />
-      <BoatsCatalog />
+      <BoatsCatalog yachts={yachts} />
       <Occasions />
       <SocialVideos />
       <Reviews />

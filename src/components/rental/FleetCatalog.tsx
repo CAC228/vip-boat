@@ -127,7 +127,7 @@ export function FleetCatalog({ section, vessels, query, language }: {
               {ships && matching > 0 && <small>{labels.layout}</small>}
             </div>
             {visible.length > 0 ? (
-              <ul className="cards cards--3 fleet-grid" data-columns={columns}>
+              <ul className="cards fleet-grid" data-columns={columns}>
                 {visible.map((vessel, index) => <li key={vessel.slug}><BoatCard vessel={vessel} language={language} heading="h2" priority={index === 0} /></li>)}
               </ul>
             ) : (

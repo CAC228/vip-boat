@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { categories, extraNav, site, topNav } from "@/data/site";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -13,39 +12,8 @@ export function Header({ language }: { language: Language }) {
   const menuDialog = useRef<HTMLDialogElement>(null);
   const contactDialog = useRef<HTMLDialogElement>(null);
   const contactTrigger = useRef<HTMLButtonElement>(null);
-  const wordmark = useRef<HTMLAnchorElement>(null);
-  const pathname = usePathname();
   const { open } = useEnquire();
   const copy = interfaceText[language];
-
-  useEffect(() => {
-    let frame = 0;
-    function updateWordmark() {
-      frame = 0;
-      const link = wordmark.current;
-      if (!link) return;
-      const rect = link.getBoundingClientRect();
-      const media = document.elementsFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-        .some(node => node.closest(".hero, .vessel-gallery__cover"));
-      const tone = media ? "photo" : "light";
-      if (link.dataset.tone !== tone) link.dataset.tone = tone;
-    }
-
-    function queueUpdate() {
-      if (!frame) frame = requestAnimationFrame(updateWordmark);
-    }
-
-    queueUpdate();
-    window.addEventListener("scroll", queueUpdate, { passive: true });
-    window.addEventListener("resize", queueUpdate);
-    window.addEventListener("pageshow", queueUpdate);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", queueUpdate);
-      window.removeEventListener("resize", queueUpdate);
-      window.removeEventListener("pageshow", queueUpdate);
-    };
-  }, [pathname]);
 
   function openMenu() {
     menuDialog.current?.showModal();
@@ -101,7 +69,8 @@ export function Header({ language }: { language: Language }) {
         </div>
       </header>
 
-      <Link ref={wordmark} href={localized(language)} className="logo header-logo" prefetch={false}>{site.name}</Link>
+      <span className="logo header-logo-underlay" aria-hidden="true">{site.name}</span>
+      <Link href={localized(language)} className="logo header-logo" prefetch={false}>{site.name}</Link>
       <button className="btn btn--solid btn--sm header__contact" ref={contactTrigger} type="button"
         aria-label={copy.getInTouch} title={copy.getInTouch} aria-haspopup="dialog" aria-controls="site-contact" onClick={event => {
           event.currentTarget.focus({ preventScroll: true });

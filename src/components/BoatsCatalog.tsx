@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { fleet } from "@/data/rental";
+import type { RentalVessel } from "@/data/rental";
 import { BoatCard } from "./rental/BoatCard";
 import { Reveal } from "./Reveal";
 
-export function BoatsCatalog() {
-  const yachts = fleet["arenda-yachty"];
+export function BoatsCatalog({ yachts }: { yachts: RentalVessel[] }) {
   return (
     <section className="listing listing--dark" id="yachts">
-      <div className="listing__head">
+      <div className="listing__head fleet-preview">
         <Reveal>
           <p className="kicker">Яхты в аренду</p>
           <h2 className="listing__title">
@@ -31,7 +30,7 @@ export function BoatsCatalog() {
         </Reveal>
       </div>
 
-      <ul className="cards cards--3">
+      <ul className="cards fleet-grid fleet-preview">
         {yachts.map((vessel) => <li key={vessel.slug}><BoatCard vessel={vessel} /></li>)}
       </ul>
     </section>
