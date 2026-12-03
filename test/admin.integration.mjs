@@ -324,6 +324,7 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         "No horizontal overflow " + width,
       );
+      const galleryBefore = await json("/api/v1/vessels/meridian-381");
       const nextTour = "https://example.invalid/tour-" + width;
       await page.locator('[name="tour"]').fill(nextTour);
       await page.locator('[name="video"]').fill(file.url);
@@ -332,6 +333,25 @@ try {
       const saved = await json("/api/v1/vessels/meridian-381");
       assert.equal(saved.tourUrl, nextTour);
       assert.equal(saved.video, file.url);
+      assert.deepEqual(saved.images, galleryBefore.images, "Editing a video must retain the full gallery order");
+      assert.deepEqual(saved.interiorImages, galleryBefore.interiorImages);
+      if (engine === chromium) {
+        const photos = page.locator('[name="photos"]');
+        const [first, second, ...rest] = (await photos.inputValue()).split(/\r?\n/);
+        assert.ok(first && second);
+        await photos.fill([second, first, ...rest].join("\n"));
+        const interior = page.locator('[name="interiorPhotos"]');
+        await interior.fill([await interior.inputValue(), cover].join("\n"));
+        await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+        await page.locator(".saved").waitFor();
+        const edited = await json("/api/v1/vessels/meridian-381");
+        assert.deepEqual(edited.interiorImages, [...saved.interiorImages, cover]);
+        assert.deepEqual(
+          edited.images.filter((photo) => photo !== cover),
+          saved.images.map((photo) => photo === first ? second : photo === second ? first : photo),
+        );
+        assert.equal(edited.images.filter((photo) => photo === cover).length, 1);
+      }
       const actual = await (await call("/arenda-yachty/meridian-381")).text();
       assert.ok(actual.includes(nextTour) && actual.includes(file.url));
       assert.ok(actual.includes(legacy.seo.title));

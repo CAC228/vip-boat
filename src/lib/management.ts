@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { isFleetSection } from "@/data/rental";
+import { isFleetSection, type RentalVessel } from "@/data/rental";
+import { photoKey } from "./media";
 import { pricingSettings, savePricing } from "./calculator-settings";
 import { isEditorialSection } from "@/data/editorial";
 import {
@@ -137,6 +138,31 @@ function invalidate() {
   revalidatePath("/", "layout");
   revalidatePath("/sitemap.xml");
 }
+
+type Gallery = Pick<RentalVessel, "images" | "interiorImages">;
+
+function formGalleryOrder(previous: Gallery, next: Gallery) {
+  const priorInterior = previous.interiorImages ?? [];
+  const priorKeys = new Set(priorInterior.map(photoKey));
+  const priorSlots = previous.images.map((photo) => priorKeys.has(photoKey(photo)));
+  const interior = next.interiorImages ?? [];
+  const interiorKeys = new Set(interior.map(photoKey));
+  const exterior = next.images.filter((photo) => !interiorKeys.has(photoKey(photo)));
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((photo, i) => photo === b[i]);
+  const sameInterior = same(priorInterior, interior);
+  if (sameInterior && same(previous.images.filter((_, i) => !priorSlots[i]), exterior)) return previous.images;
+
+  // The form edits two lists, while the public gallery can interleave them.
+  const lastExterior = priorSlots.lastIndexOf(false);
+  const lastInterior = priorSlots.lastIndexOf(true);
+  if (lastExterior < 0 || lastInterior < 0) return next.images;
+  const inside = sameInterior ? previous.images.filter((_, i) => priorSlots[i]) : [...interior];
+  return priorSlots.flatMap((wasInterior, index) => {
+    const photos = wasInterior ? inside : exterior;
+    return photos.splice(0, index === (wasInterior ? lastInterior : lastExterior) ? photos.length : 1);
+  });
+}
+
 export async function change(
   group: Resource,
   id: string | undefined,
@@ -164,11 +190,10 @@ export async function change(
   const single = isSetting(group);
   if (single && (id || creating)) throw new Problem(405, "Настройки сохраняются целиком или частично.");
   if (!single && !creating && !id) throw new Problem(405, "Укажите адрес карточки.");
-  let editable: Record<string, unknown> = {};
-  if (!creating) {
-    const original = single ? await setting(group) : await item(group, id!);
+  const original = creating ? undefined : single ? await setting(group) : await item(group, id!);
+  const editable: Record<string, unknown> = { ...original };
+  if (original) {
     if (original.revision !== expected) throw new Conflict();
-    editable = { ...original };
     delete editable.revision;
     if (group === "vessels") delete editable.href;
     if (id && patch.slug !== undefined && patch.slug !== id)
@@ -191,6 +216,9 @@ export async function change(
     }
   }
   const value = schema[group].parse(candidate);
+  if (replace && original && "images" in original && "images" in value) {
+    value.images = formGalleryOrder(original, value);
+  }
   const slug = "slug" in value ? value.slug : "";
   if (creating && (await items(group)).some((entry) => entry.slug === slug))
     throw new Problem(409, "Этот адрес уже занят.");
