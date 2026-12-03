@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
+import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -190,7 +192,14 @@ try {
   boat = await json(fleet + "/demo-boat", "PATCH", { published: true }, version(boat.revision));
   assert.ok((await (await call("/arenda-catera/demo-boat")).text()).includes(fields.name));
   assert.ok((await (await call("/sitemap.xml")).text()).includes("/arenda-catera/demo-boat"));
+  const oldStore = new DatabaseSync(join(data, "vip-boat.sqlite"));
+  try {
+    oldStore.prepare("INSERT INTO records VALUES (?,?,?)").run("settings/pricing", JSON.stringify({peak:1.75,decor:9123}), 1);
+  } finally { oldStore.close(); }
   const v = await json("/api/admin/pricing");
+  assert.equal(v.peak,1.75);
+  assert.equal(v.extras.find(s=>s.id==="decor").price,9123);
+  assert.equal((await json("/api/admin/pricing/arenda-catera")).decor,9123);
   await json("/api/admin/pricing", "PATCH", { decor: 12345 }, version(v.revision));
   const selection = { date: "2027-01-11", hour: 12, hours: 2, guests: 4, catering: "none", extras: ["decor"] };
   const quote = { slug: fields.slug, selection };
@@ -421,6 +430,7 @@ try {
   } finally {
     await browser.close();
   }
+  await verifyCalculatorProfiles({base,password,call,json,version,restart:async()=>{await stop(); await start();}});
   console.log(
     "OK · durable changes, archive/restore, three isolated transports, public calculator form and native owner form",
   );

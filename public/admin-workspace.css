@@ -459,3 +459,11 @@ details + details {
 [hidden] {
   display: none !important;
 }
+
+.calc-scopes { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
+.calc-scopes a { display:inline-flex; align-items:center; min-height:44px; padding:7px 13px; border:1px solid var(--rule); border-radius:3px; background:white; text-decoration:none; }
+.calc-scopes a[aria-current] { color:white; background:var(--teal); border-color:var(--teal); }
+.calc-inheritance { color:#435b58; margin-bottom:22px; }
+.calc-service details summary { color:var(--teal); }
+.calc-service details[open] .fields { margin-top:9px; }
+.actions .secondary { background:white;color:var(--teal); }

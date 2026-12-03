@@ -6,7 +6,7 @@ export const editorScript = `document.addEventListener("click", event => {
   if (!editor) return;
   if (control.dataset.editorAction === "add") {
     const row = editor.querySelector("template").content.cloneNode(true);
-    const input = row.querySelector("input");
+    const input = row.querySelector("input:not([type=hidden]), textarea, select");
     editor.querySelector("[data-editor-rows]").append(row);
     input.focus();
   } else {

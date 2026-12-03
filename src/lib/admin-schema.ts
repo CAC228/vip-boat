@@ -62,7 +62,11 @@ export const vesselSchema = z
     video: optionalVideo,
     pierVideo: optionalVideo,
     pier: z
-      .strictObject({ name: required(160), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
+      .strictObject({
+        name: required(160),
+        lat: z.number().min(-90).max(90),
+        lon: z.number().min(-180).max(180),
+      })
       .nullable()
       .optional(),
     descriptionBlocks: z
@@ -172,19 +176,47 @@ export const landingSchema = z.strictObject({
   saleImage: photo,
   saleSteps: z.array(z.strictObject({ title: required(140), text: required(3000) })).max(30),
 });
-export const pricingSchema = z.strictObject({
-  peak: z.number().positive().max(20),
-  season: z.number().positive().max(20),
-  weekend: z.number().positive().max(20),
-  evening: z.number().positive().max(20),
-  serving: fee,
-  decor: fee,
-  photographer: fee,
-  buffetPerGuest: fee,
-  buffetMinimum: fee,
-  banquetPerGuest: fee,
-  banquetMinimum: fee,
+export const maxCalculatorServices = 50;
+export const legacyServiceFees = z.strictObject({
+  serving: fee.optional(),
+  decor: fee.optional(),
+  photographer: fee.optional(),
 });
+const serviceSchema = z.strictObject({
+  id: slug,
+  label: required(120),
+  en: text(120).optional(),
+  zh: text(120).optional(),
+  price: fee,
+  unit: z.enum(["booking", "hour", "guest"]),
+  enabled: z.boolean().default(true),
+});
+export const pricingSchema = z
+  .strictObject({
+    minHours: integer(1, 24),
+    maxHours: integer(1, 24),
+    peak: z.number().positive().max(20),
+    season: z.number().positive().max(20),
+    weekend: z.number().positive().max(20),
+    evening: z.number().positive().max(20),
+    buffetEnabled: z.boolean(),
+    buffetPerGuest: fee,
+    buffetMinimum: fee,
+    banquetEnabled: z.boolean(),
+    banquetPerGuest: fee,
+    banquetMinimum: fee,
+    extras: z
+      .array(serviceSchema)
+      .max(maxCalculatorServices)
+      .refine(
+        (rows) => new Set(rows.map((s) => s.id)).size === rows.length,
+        "У каждой услуги должен быть свой идентификатор.",
+      ),
+  })
+  .refine((config) => config.minHours <= config.maxHours, {
+    path: ["minHours"],
+    message: "Минимальная длительность больше максимальной.",
+  });
 export const siteSchema = z.strictObject({
   phone: text(40)
     .regex(/^\+?[\d ()-]{6,40}$/)
@@ -217,11 +249,11 @@ export type Lead = {
 export const selectionSchema = z.strictObject({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   hour: integer(0, 23),
-  hours: integer(1, 12),
+  hours: integer(1, 24),
   guests: integer(1, 1000),
   catering: z.enum(["none", "buffet", "banquet"]),
   extras: z
-    .array(z.enum(["serving", "decor", "photographer"]))
-    .max(3)
+    .array(slug)
+    .max(maxCalculatorServices)
     .refine((ids) => new Set(ids).size === ids.length),
 });

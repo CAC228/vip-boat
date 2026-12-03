@@ -10,6 +10,7 @@ import type { RentalSelection } from "@/lib/estimate";
 
 export type EnquireQuote = {
   slug: string;
+  pricingRevision: number;
   selection: RentalSelection;
   vessel: string;
   date: string;
@@ -21,9 +22,9 @@ export type EnquireQuote = {
 };
 
 const quoteText = {
-  ru: { title: "Смета аренды", trip: "Рейс", guests: "Гостей", options: "Услуги", total: "Предварительно", optional: "необязательно", locale: "ru-RU" },
-  en: { title: "Charter estimate", trip: "Trip", guests: "Guests", options: "Services", total: "Estimated total", optional: "optional", locale: "en-GB" },
-  zh: { title: "租船估算", trip: "航程", guests: "人数", options: "服务", total: "预估总价", optional: "选填", locale: "zh-CN" },
+  ru: { stale: "Условия аренды изменились. Обновите страницу и проверьте новую смету.", title: "Смета аренды", trip: "Рейс", guests: "Гостей", options: "Услуги", total: "Предварительно", optional: "необязательно", locale: "ru-RU" },
+  en: { stale: "The charter terms have changed. Reload the page and review the updated estimate.", title: "Charter estimate", trip: "Trip", guests: "Guests", options: "Services", total: "Estimated total", optional: "optional", locale: "en-GB" },
+  zh: { stale: "租赁条件已更新。请刷新页面并确认最新报价。", title: "租船估算", trip: "航程", guests: "人数", options: "服务", total: "预估总价", optional: "选填", locale: "zh-CN" },
 } as const;
 
 export function EnquireForm({ language = "ru", note, quote, owner = false }: {
@@ -49,6 +50,11 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
     try {
       if (attempt.current.body !== body.toString()) attempt.current = { body: body.toString(), key: crypto.randomUUID() };
       const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json", "Idempotency-Key": attempt.current.key } });
+      if (quote && response.status === 409) {
+        setError(labels.stale);
+        setPending(false);
+        return;
+      }
       if (!response.ok) throw new Error();
       const { location } = await response.json() as { location: string };
       window.location.assign(location);
@@ -60,7 +66,7 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
   return (
     <form className="form" action="/api/enquiries" method="post" onSubmit={submit} aria-busy={pending}>
       <input type="hidden" name="language" value={language} />
-      {quote && <input type="hidden" name="estimate" value={JSON.stringify(quote)} />}
+      {quote && <input type="hidden" name="estimate" value={JSON.stringify({ slug: quote.slug, selection: quote.selection, pricingRevision: quote.pricingRevision, expectedTotal: quote.total })} />}
       {owner && <input type="hidden" name="kind" value="owner" />}
       <div className="form__trap" aria-hidden="true">
         <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>

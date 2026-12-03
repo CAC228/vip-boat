@@ -1,12 +1,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { isFleetSection } from "@/data/rental";
+import { pricingSettings, savePricing } from "./calculator-settings";
 import { isEditorialSection } from "@/data/editorial";
 import {
   partnerRows,
   vesselRows,
   editorialRows,
   readMediaSettings,
-  readTariffs,
   readSite,
   saleRows,
   readLanding,
@@ -18,7 +19,6 @@ import {
   vesselSchema,
   mediaSchema,
   landingSchema,
-  pricingSchema,
   siteSchema,
   saleSchema,
   leadUpdate,
@@ -34,7 +34,7 @@ export const groups = {
   cruises: "Круизы",
   catering: "Форматы кейтеринга",
   sales: "Продажа яхт",
-  pricing: "Тарифы",
+  pricing: "Калькуляторы",
   media: "Медиа и документы",
   landing: "Блоки сайта",
   site: "Главная и контакты",
@@ -74,7 +74,6 @@ const schema = {
   events: editorialSchema,
   cruises: editorialSchema,
   catering: editorialSchema,
-  pricing: pricingSchema,
   media: mediaSchema,
   site: siteSchema,
   landing: landingSchema,
@@ -90,9 +89,15 @@ export async function items(group: Resource) {
   if (isEditorialSection(group)) return editorialRows(group);
   throw new Problem(404, "Раздел не найден.");
 }
-export async function setting(group: Resource) {
+function pricingSection(id?: string) {
+  if (id === undefined) return undefined;
+  if (!isFleetSection(id)) throw new Problem(404, "Категория флота не найдена.");
+  return id;
+}
+export async function setting(group: Resource, id?: string, publicOnly = false) {
+  if (group === "pricing") return pricingSettings(pricingSection(id), publicOnly);
+  if (id) throw new Problem(404, "Адрес не найден.");
   if (group === "landing") return readLanding();
-  if (group === "pricing") return readTariffs();
   if (group === "media") return readMediaSettings();
   if (group === "site") {
     const { phone, email, city, socials, heroTitle, heroText, heroPhotos, revision } = await readSite();
@@ -103,7 +108,13 @@ export async function setting(group: Resource) {
 export function lead(id: string) {
   const row = record<Lead>("leads/" + id);
   if (!row) throw new Problem(404, "Заявка не найдена.");
-  return { status: "new" as const, note: "", ...row.value, deliveries: deliveries(id), revision: row.revision };
+  return {
+    status: "new" as const,
+    note: "",
+    ...row.value,
+    deliveries: deliveries(id),
+    revision: row.revision,
+  };
 }
 export async function item(group: Resource, id: string) {
   const row = (await items(group)).find((i) => i.slug === id);
@@ -144,6 +155,12 @@ export async function change(
     if (expected !== old) throw new Conflict();
     return { ...value, deliveries: deliveryState, revision: saveRecord("leads/" + id, value, expected) };
   }
+  if (group === "pricing") {
+    if (creating) throw new Problem(405, "Выберите существующую категорию.");
+    const saved = savePricing(pricingSection(id), patch, expected);
+    invalidate();
+    return saved;
+  }
   const single = isSetting(group);
   if (single && (id || creating)) throw new Problem(405, "Настройки сохраняются целиком или частично.");
   if (!single && !creating && !id) throw new Problem(405, "Укажите адрес карточки.");
@@ -162,7 +179,13 @@ export async function change(
     for (const key of ["configuration", "pier", "menus", "documents", "name", "description", "duration"]) {
       const previous = editable[key],
         next = patch[key];
-      if (previous && next && typeof previous === "object" && typeof next === "object" && !Array.isArray(next)) {
+      if (
+        previous &&
+        next &&
+        typeof previous === "object" &&
+        typeof next === "object" &&
+        !Array.isArray(next)
+      ) {
         candidate[key] = { ...previous, ...next };
       }
     }
@@ -171,7 +194,11 @@ export async function change(
   const slug = "slug" in value ? value.slug : "";
   if (creating && (await items(group)).some((entry) => entry.slug === slug))
     throw new Problem(409, "Этот адрес уже занят.");
-  const revision = saveRecord(single ? "settings/" + group : "catalog-" + group + "/" + slug, value, expected);
+  const revision = saveRecord(
+    single ? "settings/" + group : "catalog-" + group + "/" + slug,
+    value,
+    expected,
+  );
   invalidate();
   return {
     ...value,

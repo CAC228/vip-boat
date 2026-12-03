@@ -21,7 +21,7 @@ import { enquiries, pages } from "@/lib/api-handler";
 import { statuses, type Lead } from "@/lib/admin-schema";
 import { editorScript, escape, InvalidInput } from "@/lib/admin-layout";
 import { renderFields, parseFields, stamp } from "@/lib/admin-fields";
-import { fleetSections } from "@/data/rental";
+import { fleetSections, fleetSectionCopy, type FleetSection } from "@/data/rental";
 import { readUrlEncoded } from "@/lib/urlencoded";
 
 export const runtime = "nodejs";
@@ -61,7 +61,13 @@ function page(group: Resource, title: string, content: string, status = 200) {
         keys
           .map(
             (k) =>
-              '<a href="' + url(k) + '"' + (k === group ? ' aria-current="page"' : "") + ">" + groups[k] + "</a>",
+              '<a href="' +
+              url(k) +
+              '"' +
+              (k === group ? ' aria-current="page"' : "") +
+              ">" +
+              groups[k] +
+              "</a>",
           )
           .join("") +
         "</div>",
@@ -116,6 +122,17 @@ function estimate(raw?: string) {
   try {
     const q = JSON.parse(raw);
     if (!q || typeof q !== "object") throw new Error();
+    const services: [string, string][] = [];
+    if (Array.isArray(q.extras))
+      for (const service of q.extras) {
+        if (!service || typeof service.label !== "string" || typeof service.price !== "number") continue;
+        const unit = service.unit === "hour" ? " ч" : service.unit === "guest" ? " гост." : "";
+        const amount =
+          unit && typeof service.unitPrice === "number" && typeof service.quantity === "number"
+            ? cash(service.unitPrice) + " × " + service.quantity + unit + " = " + cash(service.price)
+            : cash(service.price);
+        services.push([service.label, amount]);
+      }
     return (
       "<h3>Смета аренды</h3>" +
       dl([
@@ -123,9 +140,13 @@ function estimate(raw?: string) {
         ["Дата и начало", [q.date, q.start].filter(Boolean).join(" · ")],
         ["Продолжительность", q.duration],
         ["Гостей", q.guests],
-        ["Услуги", Array.isArray(q.options) ? q.options.join(", ") : ""],
+        [
+          services.length ? "Формат" : "Услуги",
+          Array.isArray(q.options) ? (services.length ? q.options[0] : q.options.join(", ")) : "",
+        ],
         ["Аренда", q.hire === undefined ? "" : cash(q.hire)],
         ["Кейтеринг", q.food === undefined ? "" : cash(q.food)],
+        ...services,
         ["Предварительно", cash(q.total)],
       ])
     );
@@ -154,7 +175,9 @@ function leadDetail(id: string, form?: URLSearchParams) {
       ["Язык", l.language],
       ["Сообщение", l.message],
     ]) +
-    (l.boat ? "<h3>От судовладельца</h3>" + dl(Object.entries(l.boat).map(([k, v]) => [fields[k] ?? k, v])) : "") +
+    (l.boat
+      ? "<h3>От судовладельца</h3>" + dl(Object.entries(l.boat).map(([k, v]) => [fields[k] ?? k, v]))
+      : "") +
     estimate(l.estimate) +
     (l.campaign
       ? "<details><summary>Источник заявки</summary>" + dl(Object.entries(l.campaign)) + "</details>"
@@ -306,6 +329,32 @@ async function catalog(group: Resource, params: URLSearchParams) {
   );
 }
 
+function pricingNav(id?: string) {
+  const tabs = [
+    ["", "Общие настройки"],
+    ...(Object.keys(fleetSections) as FleetSection[]).map((section) => [
+      section,
+      fleetSectionCopy(section, "ru").name,
+    ]),
+  ];
+  return (
+    '<nav class="calc-scopes" aria-label="Категория судна">' +
+    tabs
+      .map(
+        ([scope, label]) =>
+          '<a href="' +
+          escape(url("pricing", scope ? { id: scope } : {})) +
+          '"' +
+          (scope === (id ?? "") ? ' aria-current="page"' : "") +
+          ">" +
+          escape(label) +
+          "</a>",
+      )
+      .join("") +
+    "</nav>"
+  );
+}
+
 function selection(params: URLSearchParams): { group: Resource; id?: string; create?: boolean } {
   const legacy: Record<string, Resource> = { boat: "vessels", sail: "vessels", partner: "partners" };
   for (const [k, group] of Object.entries(legacy)) if (params.get(k)) return { group, id: params.get(k)! };
@@ -336,7 +385,7 @@ async function render(
   } else if (isSetting(group) || id || create) {
     const single = isSetting(group);
     const row: Record<string, unknown> = single
-      ? await setting(group)
+      ? await setting(group, id)
       : create
         ? { published: false }
         : { ...(await item(group, id!)) };
@@ -344,6 +393,7 @@ async function render(
       title = create
         ? "Новая карточка"
         : String(typeof row.name === "object" ? (row.name as { ru: string }).ru : row.name);
+    if (group === "pricing" && id) title = "Калькулятор · " + fleetSectionCopy(id as FleetSection, "ru").name;
     const anchor = group === "vessels" ? "boats" : group;
     const publicPath =
       !row.published || !id
@@ -360,7 +410,16 @@ async function render(
           link(url(group), "← " + groups[group], "back") +
           (publicPath ? link(publicPath, "Открыть на сайте ↗") : "") +
           "</div>") +
-      (group === "pricing" ? "" : uploadPanel()) +
+      (group === "pricing"
+        ? pricingNav(id) +
+          '<p class="calc-inheritance">' +
+          (!id
+            ? "Эти настройки действуют для категорий, у которых ещё нет своего калькулятора."
+            : row.inherited
+              ? "Сейчас действуют общие настройки. Сохраните изменения, чтобы настроить эту категорию отдельно."
+              : "Для этой категории действуют свои настройки.") +
+          "</p>"
+        : uploadPanel()) +
       '<section id="' +
       anchor +
       '"><form method="post" class="edit">' +
@@ -370,6 +429,9 @@ async function render(
       stamp("revision", submitted?.get("revision") ?? String(row.revision ?? 0)) +
       renderFields(group, row, submitted, invalid) +
       '<div class="actions"><button type="submit">Сохранить</button>' +
+      (group === "pricing" && id && !row.inherited
+        ? '<button type="submit" class="secondary" name="inherit" value="1" formnovalidate>Вернуть общие настройки</button>'
+        : "") +
       (single ? "" : link(url(group), "К списку")) +
       "</div></form></section>";
   } else body = await catalog(group, params);
@@ -395,7 +457,11 @@ export async function POST(request: Request) {
     return page("enquiries", "Проверьте форму", "Откройте раздел панели и повторите сохранение.", 400);
   const id = form.get("id") || undefined,
     create = form.get("create") === "1";
-  const query = new URLSearchParams({ section: group, ...(id ? { id } : {}), ...(create ? { new: "1" } : {}) });
+  const query = new URLSearchParams({
+    section: group,
+    ...(id ? { id } : {}),
+    ...(create ? { new: "1" } : {}),
+  });
   try {
     if (group === "enquiries" && id && form.get("retry") === "1") {
       lead(id);
@@ -406,7 +472,9 @@ export async function POST(request: Request) {
       });
     }
     const patch =
-      group === "enquiries" ? { status: form.get("status"), note: form.get("note") } : parseFields(group, form);
+      group === "enquiries"
+        ? { status: form.get("status"), note: form.get("note") }
+        : parseFields(group, form);
     const result = await change(group, id, patch, version(form.get("revision")), create, true);
     const next = id || ("slug" in result ? result.slug : "");
     return new Response(null, {

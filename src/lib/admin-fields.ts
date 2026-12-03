@@ -1,3 +1,5 @@
+import { serviceEditor, parseServices } from "./admin-calculators";
+import type { ExtraService } from "./estimate";
 import { documents } from "@/data/editorial";
 import { fleetSections } from "@/data/rental";
 import { vesselFilters } from "@/data/fleet-filters";
@@ -7,7 +9,14 @@ import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { type Resource } from "./management";
 
 type Kind = "text" | "number" | "decimal" | "area" | "lines" | "choice";
-type Field = { key: string; label: string; kind: Kind; choices?: Record<string, string>; required?: boolean };
+type Field = {
+  key: string;
+  label: string;
+  kind: Kind;
+  choices?: Record<string, string>;
+  required?: boolean;
+  range?: [number, number];
+};
 type Section = { title: string; fields: Field[] };
 const field = (key: string, label: string, kind: Kind = "text", required = false): Field => ({
   key,
@@ -45,6 +54,10 @@ const article = [
   panel("Материалы", field("image", "Обложка", "text", true), field("menu", "Ссылка на меню")),
 ];
 const fee = (key: string, name: string) => field(key, name, "number", true);
+const hoursField = (key: string, label: string): Field => ({
+  ...field(key, label, "number", true),
+  range: [1, 24],
+});
 const multiplier = (key: string, name: string) => field(key, name, "decimal", true);
 const sections: Partial<Record<Resource, Section[]>> = {
   vessels: [
@@ -159,6 +172,11 @@ const sections: Partial<Record<Resource, Section[]>> = {
   ],
   pricing: [
     panel(
+      "Длительность аренды",
+      hoursField("minHours", "Минимум часов"),
+      hoursField("maxHours", "Максимум часов"),
+    ),
+    panel(
       "Коэффициенты аренды",
       multiplier("peak", "Высокий сезон · 10 июня — 5 июля"),
       multiplier("season", "Сезон · 22 мая — 13 сентября"),
@@ -166,13 +184,9 @@ const sections: Partial<Record<Resource, Section[]>> = {
       multiplier("evening", "До 08:00 и с 18:00"),
     ),
     panel(
-      "Дополнительные услуги",
-      fee("serving", "Сервировка, ₽"),
-      fee("decor", "Оформление палубы, ₽"),
-      fee("photographer", "Фотограф, ₽"),
-    ),
-    panel(
       "Кейтеринг",
+      select("buffetEnabled", "Фуршет", { true: "Доступен", false: "Скрыт" }),
+      select("banquetEnabled", "Банкет", { true: "Доступен", false: "Скрыт" }),
       fee("buffetPerGuest", "Фуршет, ₽ с гостя"),
       fee("buffetMinimum", "Минимум за фуршет, ₽"),
       fee("banquetPerGuest", "Банкет, ₽ с гостя"),
@@ -227,7 +241,13 @@ function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
               "<label>" +
               label +
               (k === "text"
-                ? '<textarea name="' + group + "." + k + '">' + escape(String(values[k] ?? "")) + "</textarea>"
+                ? '<textarea name="' +
+                  group +
+                  "." +
+                  k +
+                  '">' +
+                  escape(String(values[k] ?? "")) +
+                  "</textarea>"
                 : '<input name="' + group + "." + k + '" value="' + escape(String(values[k] ?? "")) + '">') +
               "</label>",
           )
@@ -248,7 +268,12 @@ function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
     })
     .join("");
 }
-export function renderFields(group: Resource, row: ObjectData, draft?: URLSearchParams, invalid?: InvalidInput) {
+export function renderFields(
+  group: Resource,
+  row: ObjectData,
+  draft?: URLSearchParams,
+  invalid?: InvalidInput,
+) {
   const values = { ...row };
   if (group === "vessels") {
     const interior = new Set(strings(row.interiorImages).map(photoKey));
@@ -266,6 +291,7 @@ export function renderFields(group: Resource, row: ObjectData, draft?: URLSearch
       f.key +
       '"' +
       (f.required ? " required" : "") +
+      (f.range ? ` min="${f.range[0]}" max="${f.range[1]}"` : "") +
       (f.key === "slug" && row.slug ? " readonly" : "");
     const label = "<label>" + escape(f.label);
     if (f.choices)
@@ -311,6 +337,7 @@ export function renderFields(group: Resource, row: ObjectData, draft?: URLSearch
         "</div></fieldset>",
     )
     .join("");
+  if (group === "pricing") return serviceEditor(row.extras as ExtraService[], draft) + main;
   if (group === "landing") return main + repeatEditors(row, draft);
   if (group !== "vessels") return main;
   const tags = draft ? draft.getAll("tags") : strings(row.tags);
@@ -357,6 +384,27 @@ export function renderFields(group: Resource, row: ObjectData, draft?: URLSearch
 }
 
 export function parseFields(group: Resource, form: URLSearchParams) {
+  if (group === "pricing" && form.get("inherit") === "1") return { inherit: true };
+  if (group === "pricing" && !form.has("calculatorEditor")) {
+    const oldKeys = [
+      "peak",
+      "season",
+      "weekend",
+      "evening",
+      "serving",
+      "decor",
+      "photographer",
+      "buffetPerGuest",
+      "buffetMinimum",
+      "banquetPerGuest",
+      "banquetMinimum",
+    ];
+    return Object.fromEntries(
+      oldKeys
+        .filter((key) => form.has(key))
+        .map((key) => [key, form.get(key)?.trim() ? Number(form.get(key)) : null]),
+    );
+  }
   const output: ObjectData = {};
   for (const section of sections[group] ?? [])
     for (const f of section.fields) {
@@ -365,7 +413,12 @@ export function parseFields(group: Resource, form: URLSearchParams) {
       if (f.kind === "lines") value = lines(raw);
       if (f.kind === "number" || f.kind === "decimal" || f.key === "configuration.decks")
         value = raw === "" ? undefined : Number(raw);
-      if (f.key === "published" || f.key === "configuration.premium")
+      if (
+        f.key === "published" ||
+        f.key === "configuration.premium" ||
+        f.key === "buffetEnabled" ||
+        f.key === "banquetEnabled"
+      )
         value = raw === "" ? undefined : raw === "true";
       const [parent, key] = f.key.split(".");
       if (key) {
@@ -373,6 +426,7 @@ export function parseFields(group: Resource, form: URLSearchParams) {
         if (value !== "" && value !== undefined) nested[key] = value;
       } else output[parent] = value;
     }
+  if (group === "pricing") output.extras = parseServices(form);
   if (group === "vessels") {
     const { photos, interiorPhotos, tour } = output;
     delete output.photos;

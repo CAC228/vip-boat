@@ -1,7 +1,8 @@
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { consentDocuments } from "@/data/enquiries";
-import { fleetPaths, readTariffs } from "./content";
+import { calculatorFor } from "./calculator-settings";
+import { fleetPaths } from "./content";
 import { estimateRental } from "./estimate";
 import { selectionSchema, slug } from "./admin-schema";
 import { Problem } from "./management";
@@ -9,16 +10,31 @@ import { enabledChannels } from "./notification-channels";
 import { priorEnquiry, saveEnquiry } from "./store";
 import { campaignParams } from "./campaign";
 
-const quoteInput = z.object({ slug, selection: selectionSchema });
+const quoteInput = z.object({
+  slug,
+  selection: selectionSchema,
+  pricingRevision: z.number().int().nonnegative().optional(),
+  expectedTotal: z.number().int().nonnegative().optional(),
+});
 export async function quote(input: unknown) {
   const values = quoteInput.parse(input);
   const vessel = (await fleetPaths()).find((v) => v.slug === values.slug);
   if (!vessel) throw new Problem(404, "Судно недоступно.");
-  const totals = estimateRental(vessel, values.selection, await readTariffs());
-  if (!totals) throw new Problem(422, "Проверьте дату рейса и число гостей для выбранного формата.");
+  const config = calculatorFor(vessel.section);
+  const stale = () =>
+    new Problem(409, "Условия аренды изменились. Откройте калькулятор и проверьте новую смету.");
+  if (values.pricingRevision !== undefined && values.pricingRevision !== config.revision) throw stale();
+  const totals = estimateRental(vessel, values.selection, config);
+  if (!totals)
+    throw new Problem(
+      422,
+      "Проверьте дату, длительность, число гостей и доступные для этой категории услуги.",
+    );
+  if (values.expectedTotal !== undefined && values.expectedTotal !== totals.total) throw stale();
   const s = values.selection;
   return {
     slug: vessel.slug,
+    pricingRevision: config.revision,
     vessel: vessel.name,
     date: s.date,
     start: String(s.hour).padStart(2, "0") + ":00",
@@ -57,7 +73,8 @@ async function oldQuote(raw: Record<string, unknown>) {
       extras: options
         .slice(1)
         .map(
-          (label) => ["serving", "decor", "photographer"][extras.findIndex((labels) => labels.includes(label))],
+          (label) =>
+            ["serving", "decor", "photographer"][extras.findIndex((labels) => labels.includes(label))],
         ),
     },
   };
@@ -104,7 +121,8 @@ export async function acceptEnquiry(form: URLSearchParams, idempotencyKey: strin
     .digest("hex");
   const existing = priorEnquiry(idempotencyKey, fingerprint);
   if (existing) return existing;
-  const estimate = v.estimate && (await quote(v.estimate.selection ? v.estimate : await oldQuote(v.estimate)));
+  const estimate =
+    v.estimate && (await quote(v.estimate.selection ? v.estimate : await oldQuote(v.estimate)));
   const createdAt = new Date();
   const id = createdAt.getTime() + "-" + randomUUID();
   const value = {
@@ -120,7 +138,14 @@ export async function acceptEnquiry(form: URLSearchParams, idempotencyKey: strin
     ...(Object.keys(campaign).length ? { campaign } : {}),
     ...(v.kind === "owner"
       ? {
-          boat: { boat: v.boat, type: v.type, capacity: v.capacity, pier: v.pier, rate: v.rate, photos: v.photos },
+          boat: {
+            boat: v.boat,
+            type: v.type,
+            capacity: v.capacity,
+            pier: v.pier,
+            rate: v.rate,
+            photos: v.photos,
+          },
         }
       : {}),
   };

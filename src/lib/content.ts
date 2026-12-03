@@ -5,7 +5,6 @@ import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { managedRows, settings } from "./managed";
 import { editorial, type EditorialSection } from "@/data/editorial";
 import { saleListings, site, manifesto, reasons, reviews, vessels, occasions, sale } from "@/data/site";
-import { defaultTariffs } from "./estimate";
 import { photoKey } from "./media";
 import { listJson, readJson } from "./store";
 
@@ -117,7 +116,6 @@ export const readLanding = cache(async () => settings("landing", {
   reasons: reasons.map(r => ({ kicker:r.kicker, first:r.title[0], second:r.title[1], text:r.text, image:r.image })),
   vesselTypes: vessels, reviews, saleTitle:sale.title, saleText:sale.text, saleImage:sale.image, saleSteps:sale.steps,
 }));
-export const readTariffs = cache(async () => settings("pricing", defaultTariffs));
 export const readSite = cache(async () => {
   const config = settings("site", {
     phone: site.phone, email: site.email, city: site.city, socials: site.socials,

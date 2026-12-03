@@ -78,11 +78,11 @@ export function endpoint(admin: boolean) {
       if (!isResource(group) || (!admin && group === "enquiries")) throw new Problem(404, "Раздел не найден.");
       const params = new URL(request.url).searchParams;
       const single = isSetting(group);
-      if (single && id) throw new Problem(404, "Адрес не найден.");
+      if (single && id && group !== "pricing") throw new Problem(404, "Адрес не найден.");
       if (request.method === "GET") {
         if (group === "enquiries") return send(id ? lead(id) : enquiries(params));
         if (single || id) {
-          const row = single ? await setting(group) : await item(group, id!);
+          const row = single ? await setting(group, id, !admin) : await item(group, id!);
           if (!admin && "published" in row && !row.published) throw new Problem(404, "Карточка не найдена.");
           const data = { ...row };
           if (!admin) {
