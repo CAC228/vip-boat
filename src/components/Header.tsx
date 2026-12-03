@@ -87,16 +87,12 @@ export function Header({ language }: { language: Language }) {
             <span className="header-logo__label" aria-hidden="true">{site.name}</span>
             <svg className="header-logo__plate" aria-hidden="true" focusable="false">
               <defs>
-                <text id="vip-boat-letters" x="50%" y="50%" dy=".33em" textAnchor="middle">{site.name.toUpperCase()}</text>
                 <mask id="vip-boat-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
                   <rect width="100%" height="100%" fill="white" />
-                  <use className="header-logo__opening" href="#vip-boat-letters" fill="black" stroke="black" strokeLinejoin="round" />
+                  <text x="50%" y="50%" dy=".33em" textAnchor="middle" fill="black">{site.name.toUpperCase()}</text>
                 </mask>
               </defs>
-              <g mask="url(#vip-boat-cutout)">
-                <rect width="100%" height="100%" fill="white" />
-                <use className="header-logo__edge" href="#vip-boat-letters" fill="currentColor" stroke="currentColor" strokeLinejoin="round" />
-              </g>
+              <rect width="100%" height="100%" fill="white" mask="url(#vip-boat-cutout)" />
             </svg>
           </Link>
 

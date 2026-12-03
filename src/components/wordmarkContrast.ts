@@ -1,12 +1,20 @@
 // Paint the page ink at its source so photographs still show through the SVG cutout.
 const media = "picture,img,video,iframe,canvas,svg,dialog,script,style,.photo";
 
-function inverseRgb(color: string, darkSurface = false) {
+function contrastColor(color: string, surface = false) {
   const rgba = color.match(/^rgba?\(([\d.,\s/]+)\)$/)?.[1].trim().split(/[\s,/]+/).map(Number);
   if (!rgba) return "";
   const [red, green, blue, alpha = 1] = rgba;
-  if (darkSurface && (alpha < .85 || Math.max(red, green, blue) > 64)) return "";
-  return `rgba(${255 - red}, ${255 - green}, ${255 - blue}, ${alpha})`;
+  if (surface) {
+    if (alpha < .85) return "";
+    // Let photos cover the ink naturally. Only solid paper needs a legible fill.
+    if (Math.min(red, green, blue) >= 210) return "var(--ink)";
+    if (Math.max(red, green, blue) > 64) return "";
+  }
+  // A full inverse of a dark panel would disappear into the white plate.
+  const brightness = surface ? .45 : 1;
+  const rgb = [red, green, blue].map(channel => Math.round((255 - channel) * brightness));
+  return `rgba(${rgb.join(", ")}, ${alpha})`;
 }
 
 type Brush = { color: string; clip: "text" | "border-box"; position: string; size: string };
@@ -64,8 +72,8 @@ export function trackWordmarkContrast(logo: HTMLElement) {
         if (active.has(element) || style.backgroundImage === "none") {
           const hasText = Array.from(element.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
           let textInk = "";
-          if (hasText) textInk = relativeColors ? "var(--wm-negative)" : inverseRgb(style.color);
-          const surface = inverseRgb(style.backgroundColor, true);
+          if (hasText) textInk = relativeColors ? "var(--wm-negative)" : contrastColor(style.color);
+          const surface = contrastColor(style.backgroundColor, true);
           if (textInk || surface) {
             const brushes = brushesFor(element, area, textInk, surface);
             if (brushes.length) next.set(element, { text: Boolean(textInk), brushes });
@@ -74,12 +82,12 @@ export function trackWordmarkContrast(logo: HTMLElement) {
       } else if (getComputedStyle(element).display !== "contents") {
         return;
       }
-      for (const child of element.children) {
+      for (const child of element === document.body ? roots : element.children) {
         if (child instanceof HTMLElement) visit(child);
       }
     }
 
-    roots.forEach(visit);
+    visit(document.body);
     // Finish all layout reads before updating paint-only custom properties.
     for (const element of active) {
       if (!next.has(element)) clear(element);
@@ -93,6 +101,7 @@ export function trackWordmarkContrast(logo: HTMLElement) {
       element.style.setProperty("--wm-positions", brushes.map(b => b.position).join(","));
       element.style.setProperty("--wm-sizes", brushes.map(b => b.size).join(","));
     }
+    logo.toggleAttribute("data-cutout-ready", true);
   }
 
   function schedule() {
@@ -117,5 +126,6 @@ export function trackWordmarkContrast(logo: HTMLElement) {
     content.disconnect();
     cancelAnimationFrame(frame);
     active.forEach(clear);
+    logo.removeAttribute("data-cutout-ready");
   };
 }
