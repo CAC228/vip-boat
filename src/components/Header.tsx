@@ -89,7 +89,7 @@ export function Header({ language }: { language: Language }) {
               </defs>
               <g mask="url(#vip-boat-cutout)">
                 <rect width="100%" height="100%" fill="white" />
-                <use href="#vip-boat-letters" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+                <use className="header-logo__edge" href="#vip-boat-letters" fill="currentColor" stroke="currentColor" strokeLinejoin="round" />
               </g>
             </svg>
           </Link>

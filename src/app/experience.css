@@ -18,7 +18,7 @@
 .photo picture { display: block; width: 100%; height: 100%; }
 
 .header { --nav-wash: rgb(255 255 255 / .97); color: var(--ink); pointer-events: none; }
-body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(9 26 34 / .68); color: #fff; }
+body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(9 26 34 / .68); --wordmark-edge: .024em; color: #fff; }
 .header :is(a, button) { pointer-events: auto; }
 .header :is(nav a, .burger):focus-visible { outline-color: currentColor; }
 .header__inner::before, .header__inner::after {
@@ -61,6 +61,10 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 }
 .header-logo__label { visibility: hidden; }
 .header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.header-logo__edge {
+  stroke-width: var(--wordmark-edge, .06em);
+  transform: translateX(-.022em);
+}
 @media (forced-colors: active) {
   .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; }
   .header-logo__label { visibility: visible; }
