@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { interfaceText, type Language } from "@/data/locale";
+import { ExternalMedia, type ExternalMediaHandle } from "../ExternalMedia";
+import { MediaCarousel } from "../MediaCarousel";
+
+const compactQuery = "(max-width: 680px), (hover: none) and (pointer: coarse)";
+const readViewport = () => matchMedia(compactQuery).matches;
+const serverViewport = () => null;
+function subscribeViewport(change: () => void) {
+  const query = matchMedia(compactQuery);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+const labels = {
+  ru: { photo: "Фото", photos: "Фотографии", all: "Открыть все фотографии", video: "Видео", play: "Смотреть видео" },
+  en: { photo: "Photo", photos: "Photos", all: "Open all photos", video: "Video", play: "Play video" },
+  zh: { photo: "照片", photos: "照片", all: "查看全部照片", video: "视频", play: "播放视频" },
+};
+
+type CardMedia = { name: string; label: string; language: Language; photos: ReactNode[]; video?: string };
+
+export function BoatCardMedia({ href, hoverIndex, ...media }: CardMedia & { href: string; hoverIndex?: number }) {
+  const compact = useSyncExternalStore<boolean | null>(subscribeViewport, readViewport, serverViewport);
+  const { name, label, language, photos, video } = media;
+  const slides = photos.map((photo, i) => <Link key={i} className="card__image-link" href={href}
+    aria-label={name} prefetch={false} tabIndex={-1}>{photo}</Link>);
+  const desktopFrames = video ? [...slides, <ExternalMedia key="video" src={video} title={name} language={language} />] : slides;
+
+  // The server sends one cover. CSS shows the appropriate controls before hydration.
+  return <>
+    {compact !== true && <MediaCarousel frames={desktopFrames} label={label} hoverIndex={hoverIndex}
+      language={language} className="card__carousel" />}
+    {compact !== false && <MobileCardMedia {...media} slides={slides} showTrack={compact === true} />}
+  </>;
+}
+
+function MobileCardMedia({ name, label, language, photos, video, slides, showTrack }: CardMedia & {
+  slides: ReactNode[]; showTrack: boolean;
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const player = useRef<ExternalMediaHandle>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const [index, setIndex] = useState(0);
+  const [browsing, setBrowsing] = useState(false);
+  const [panel, setPanel] = useState<"photos" | "video" | null>(null);
+  const copy = labels[language];
+  const count = photos.length;
+  const current = Math.max(0, Math.min(index, count - 1));
+
+  function open(kind: "photos" | "video", button: HTMLButtonElement) {
+    opener.current = button;
+    // Mount synchronously so Safari receives play() within the original tap.
+    flushSync(() => setPanel(kind));
+    dialog.current?.showModal();
+    if (kind === "video") player.current?.play();
+    const item = list.current?.children.item(current);
+    if (list.current && item instanceof HTMLElement) list.current.scrollTop = item.offsetTop;
+  }
+
+  function selectPhoto(next: number) {
+    setIndex(next);
+    if (track.current) track.current.scrollLeft = next * track.current.clientWidth;
+    dialog.current?.close();
+  }
+
+  return <>
+    {showTrack && count > 0 && <div className="card-photo-track" role="region" aria-label={label} ref={track}
+      onPointerDown={() => setBrowsing(true)} onScroll={event => {
+        const el = event.currentTarget;
+        if (el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+        setBrowsing(true);
+      }}>
+      {slides.map((slide, i) => <div key={i} className="card-photo-slide" aria-hidden={i !== current}>
+        {(i === current || (browsing && Math.abs(i - current) === 1)) && slide}
+      </div>)}
+    </div>}
+    {count > 0 && <button className="card-media-action card-media-action--photos" type="button" aria-haspopup="dialog"
+      aria-label={copy.all + " · " + name + " · " + (current + 1) + "/" + count}
+      onClick={event => open("photos", event.currentTarget)}><span>{copy.photo} {current + 1}/{count}</span></button>}
+    {video && <button className="card-media-action card-media-action--video" type="button" aria-haspopup="dialog"
+      aria-label={copy.play + " · " + name} onClick={event => open("video", event.currentTarget)}>
+      <span><i aria-hidden="true" />{copy.video}</span>
+    </button>}
+    {panel && <dialog ref={dialog} className="card-media-dialog" data-panel={panel}
+      aria-label={copy[panel] + " · " + name} onClose={() => {
+        setPanel(null);
+        opener.current?.focus({ preventScroll: true });
+      }}>
+      <header className="card-media-dialog__header">
+        <h2>{copy[panel]} · {name}</h2>
+        <button type="button" className="vessel-lightbox__close" aria-label={interfaceText[language].close}
+          onClick={() => dialog.current?.close()} />
+      </header>
+      {panel === "photos" ? <ul ref={list} className="card-media-dialog__photos">
+        {photos.map((photo, i) => <li key={i}><button type="button" aria-current={i === current ? "true" : undefined} onClick={() => selectPhoto(i)}>
+          {photo}<span>{copy.photo} {i + 1}/{count}</span>
+        </button></li>)}
+      </ul> : video && <div className="card-media-dialog__player">
+        <ExternalMedia ref={player} src={video} title={name} language={language} />
+      </div>}
+    </dialog>}
+  </>;
+}

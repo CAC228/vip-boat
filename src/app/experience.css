@@ -116,8 +116,25 @@
 .carousel-timer i[data-playing="true"] { animation: carousel-tick 5.5s linear both; }
 @keyframes carousel-tick { to { transform: scaleX(1); } }
 
-.external-media { position: relative; display: grid; place-items: center; min-height: 100%; }
-.external-media iframe { width: 100%; height: 100%; min-height: 180px; border: 0; }
+.external-media { position: relative; display: grid; place-items: center; height: 100%; min-height: 100%; background: #172e35; }
+.external-media > :is(video, iframe) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.external-media > video { object-fit: contain; }
+.media-carousel:has(.external-media > :is(video, iframe)) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #172e35;
+}
+.media-carousel:has(.external-media > :is(video, iframe)) > .media-carousel__controls {
+  position: static;
+  justify-self: center;
+  margin-block: 4px;
+}
 .hero--carousel { min-height: min(780px, 85svh); }
 .hero--carousel .hero__media .media-carousel { height: 100%; }
 .hero--carousel .hero__media .media-carousel__frame .photo { height: 100%; }
@@ -206,6 +223,31 @@
 :is(.catalog-results, .related-vessels) .fleet-card .card__media { padding-top: 44%; }
 .fleet-card .card__carousel { position: absolute; inset: 0; }
 .card__image-link { display: block; height: 100%; }
+.card-photo-track { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.card-photo-track::-webkit-scrollbar { display: none; }
+.card-photo-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.card-photo-slide .photo { height: 100%; }
+.card-media-action { position: absolute; z-index: 2; display: none; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: white; }
+.card-media-action--photos { top: 0; right: 2px; }
+.card-media-action--video { bottom: 0; left: 2px; }
+.card-media-action span { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 3px 10px; border-radius: 20px; background: #142b31eb; font: 650 12px/1.3 var(--sans); font-variant-numeric: tabular-nums; }
+.card-media-action i { width: 0; height: 0; border-block: 4px solid transparent; border-left: 7px solid currentColor; }
+@media (max-width: 680px), (hover: none) and (pointer: coarse) {
+  .card-media-action { display: inline-flex; }
+  .fleet-card .card__carousel :is(.media-carousel__controls, .external-media) { display: none; }
+}
+.card-media-dialog { width: min(100%, 560px); max-width: 100%; max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin: auto; padding: 0; overflow: hidden; overscroll-behavior: contain; border: 0; background: var(--paper); color: var(--ink); }
+.card-media-dialog[open] { display: flex; flex-direction: column; }
+.card-media-dialog::backdrop { background: #11222ad9; }
+.card-media-dialog__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px 5px 16px; border-bottom: 1px solid var(--line); }
+.card-media-dialog__header h2 { font: 600 clamp(14px, 3vw, 18px)/1.3 var(--sans); }
+.card-media-dialog__photos { position: relative; display: grid; align-content: start; gap: 12px; min-height: 0; margin: 0; padding: 8px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.card-media-dialog__photos button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); text-align: start; }
+.card-media-dialog__photos :is(.photo, picture), .card-media-dialog__photos img { display: block; width: 100%; height: auto; }
+.card-media-dialog__photos img:not([width]) { aspect-ratio: auto 16 / 10; }
+.card-media-dialog__photos span { display: block; padding: 4px 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.card-media-dialog__player { position: relative; width: 100%; min-height: 0; aspect-ratio: 16 / 9; background: #172e35; }
+.card-media-dialog__player > .external-media { position: absolute; inset: 0; min-height: 0; height: auto; }
 .fleet-card .card__body { display: block; padding-top: 11px; }
 .fleet-card .card__body :is(h2,h3) { font-size: clamp(19px, 1.65vw, 26px); }
 .fleet-card .card__body > p:first-of-type { margin: 4px 0; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
@@ -213,7 +255,6 @@
 .card__carousel .media-carousel__controls { bottom: 7px; right: 7px; gap: 4px; }
 .card__carousel .carousel-arrow { width: 38px; height: 38px; flex-basis: 38px; }
 .card__carousel .carousel-position { min-width: auto; padding: 2px 5px; }
-.card__carousel .external-media iframe { min-height: 0; }
 .catalog-pagination { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 26px; }
 .catalog-pagination a { min-width: 44px; min-height: 44px; display: grid; place-items: center; border: 1px solid var(--line); }
 .catalog-pagination a[aria-current] { color: #fff; background: var(--accent-hover); border-color: var(--accent-hover); }
@@ -343,7 +384,7 @@
 .vessel-tour { width: min(90vw, 910px); max-height: 92dvh; padding: 0; background: var(--paper); }
 .vessel-tour iframe { display: block; width: 100%; height: min(62dvh, 550px); border: 0; }
 .vessel-tour > a { display: inline-flex; min-height: 44px; align-items: center; margin-inline: 16px; }
-body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open]) { overflow: hidden; }
+body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .card-media-dialog[open]) { overflow: hidden; }
 
 @media (max-width: 1050px) {
   .catalog-results .fleet-grid[data-columns="4"] { --catalog-columns: 3; }
@@ -393,8 +434,6 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open]) { o
 .contact-dialog__messengers .btn:hover { color: white; }
 .editorial-carousel { aspect-ratio: 16 / 10; overflow: hidden; background: #172e35; }
 .editorial-carousel .media-carousel__frame > .photo { aspect-ratio: auto; }
-.external-media { height: 100%; background: #172e35; }
-.external-media video { width: 100%; max-height: 100%; }
 .external-media__action, .external-media .btn { max-width: 100%; }
 .catering-partners { margin-top: clamp(32px, 6vw, 75px); }
 .catering-partners .cards { margin-top: 20px; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import type { Language } from "@/data/locale";
 import { videoSource } from "@/lib/media-urls";
@@ -11,16 +11,20 @@ const labels = {
   zh: { play: "播放视频", loading: "正在加载视频…", unavailable: "无法加载视频。", retry: "重试" },
 };
 
-export function ExternalMedia({ src, title, language = "ru", poster }: { src: string; title: string; language?: Language; poster?: ReactNode }) {
+export type ExternalMediaHandle = { play: () => void };
+
+export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
+  src: string; title: string; language?: Language; poster?: ReactNode; ref?: Ref<ExternalMediaHandle>;
+}) {
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle");
   const video = useRef<HTMLVideoElement>(null);
   const source = videoSource(src);
-  if (!source) return null;
   const copy = labels[language];
   const active = status === "loading" || status === "ready";
 
   function play() {
-    if (!source?.direct) {
+    if (!source) return;
+    if (!source.direct) {
       setStatus("loading");
       return;
     }
@@ -34,6 +38,8 @@ export function ExternalMedia({ src, title, language = "ru", poster }: { src: st
     });
   }
 
+  useImperativeHandle(ref, () => ({ play }));
+  if (!source) return null;
   return (
     <div className="external-media">
       {status !== "ready" && poster && <div className="external-media__poster">{poster}</div>}
