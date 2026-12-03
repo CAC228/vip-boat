@@ -122,8 +122,8 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
             {autoplay && <span className="carousel-timer" aria-hidden="true"><i key={index} data-playing={playing} /></span>}
           </div>
           <button type="button" className="carousel-arrow" aria-label={copy.next} onClick={() => step(1)}>›</button>
-          {autoplay && !reduced && (
-            <button type="button" className="carousel-arrow" aria-label={paused ? copy.play : copy.pause}
+          {autoplay && (
+            <button type="button" className="carousel-arrow carousel-autoplay-toggle" aria-label={paused ? copy.play : copy.pause}
               onClick={() => setPaused(value => !value)}>{paused ? "▶" : "Ⅱ"}</button>
           )}
         </div>

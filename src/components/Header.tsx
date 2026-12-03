@@ -57,7 +57,22 @@ export function Header({ language }: { language: Language }) {
             ))}
           </nav>
 
-          <span className="logo header__logo-space" aria-hidden="true">{site.name}</span>
+          <Link href={localized(language)} className="logo header-logo" aria-label={site.name} prefetch={false}>
+            <span className="header-logo__label" aria-hidden="true">{site.name}</span>
+            <svg className="header-logo__plate" aria-hidden="true" focusable="false">
+              <defs>
+                <text id="vip-boat-letters" x="50%" y="50%" dy=".33em" textAnchor="middle">{site.name.toUpperCase()}</text>
+                <mask id="vip-boat-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+                  <rect width="100%" height="100%" fill="white" />
+                  <use href="#vip-boat-letters" fill="black" />
+                </mask>
+              </defs>
+              <g mask="url(#vip-boat-cutout)">
+                <rect width="100%" height="100%" fill="white" />
+                <use href="#vip-boat-letters" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+              </g>
+            </svg>
+          </Link>
 
           <div className="header__right">
             {secondary.map((i) => (
@@ -69,8 +84,6 @@ export function Header({ language }: { language: Language }) {
         </div>
       </header>
 
-      <span className="logo header-logo-underlay" aria-hidden="true">{site.name}</span>
-      <Link href={localized(language)} className="logo header-logo" prefetch={false}>{site.name}</Link>
       <button className="btn btn--solid btn--sm header__contact" ref={contactTrigger} type="button"
         aria-label={copy.getInTouch} title={copy.getInTouch} aria-haspopup="dialog" aria-controls="site-contact" onClick={event => {
           event.currentTarget.focus({ preventScroll: true });

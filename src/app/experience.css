@@ -3,7 +3,7 @@
   src: url("/fonts/manrope-cyrillic.woff2") format("woff2");
   font-style: normal;
   font-weight: 400 700;
-  font-display: swap;
+  font-display: optional;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 @font-face {
@@ -11,7 +11,7 @@
   src: url("/fonts/manrope-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 400 700;
-  font-display: swap;
+  font-display: optional;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 :root { --sans: Manrope, "Helvetica Neue", Arial, system-ui, sans-serif; }
@@ -23,31 +23,23 @@
 .header__nav, .header__right:has(a) { width: fit-content; padding: 8px 11px; }
 .header__right { justify-self: end; }
 .header .burger { border: 1px solid var(--line); }
-.header__logo-space { visibility: hidden; }
-.header-logo, .header-logo-underlay {
-  position: fixed;
-  inset: calc((var(--header-h) - 44px) / 2) auto auto 50%;
-  z-index: 51;
+.header-logo {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 44px;
   padding-inline: clamp(12px, 1.6vw, 23px);
-  transform: translateX(-50%);
-  background: #fff;
-  border: 1px solid #fff;
+  border: 1px solid #efefef;
   color: var(--ink);
   line-height: 1;
   white-space: nowrap;
 }
-.header-logo-underlay { display: none; pointer-events: none; }
-@supports (mix-blend-mode: hard-light) {
-  /* The first layer inverts the scene. The second keeps the plate white and limits the brightness of the letters. */
-  .header-logo-underlay { display: grid; color: #fff; mix-blend-mode: difference; }
-  .header-logo { z-index: 52; color: #383838; border-color: #efefef; mix-blend-mode: hard-light; }
-}
+.header-logo__label { visibility: hidden; }
+.header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @media (forced-colors: active) {
-  .header-logo-underlay { display: none; }
-  .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; mix-blend-mode: normal; }
+  .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; }
+  .header-logo__label { visibility: visible; }
+  .header-logo__plate { display: none; }
 }
 .header__contact {
   position: fixed;
@@ -106,6 +98,9 @@
 }
 .carousel-arrow:hover { background: var(--accent-hover); }
 .carousel-arrow:focus-visible { outline-color: white; }
+@media (prefers-reduced-motion: reduce) {
+  .carousel-autoplay-toggle { display: none; }
+}
 .carousel-position {
   display: grid;
   gap: 3px;

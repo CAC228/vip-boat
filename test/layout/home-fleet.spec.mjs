@@ -50,7 +50,7 @@ test("an admin video replacement reaches previously cached cards on the first vi
   }
 });
 
-test("the fixed wordmark keeps its white plate and blends the letters with the page", async ({ page }) => {
+test("the wordmark reveals the exact backdrop through the letters on a white plate", async ({ page }) => {
   await page.goto("/arenda-yachty");
   const logo = page.getByRole("link", { name: "Vip Boat", exact: true }).first();
   await page.evaluate(() => {
@@ -59,31 +59,70 @@ test("the fixed wordmark keeps its white plate and blends the letters with the p
     swatch.style.cssText = "position:fixed;inset:0;z-index:49;pointer-events:none";
     document.body.append(swatch);
   });
-  async function inkOn(background) {
+  async function pixelsOn(background) {
     await page.locator("#backdrop-sample").evaluate((el, color) => { el.style.background = color; }, background);
-    const { data, info } = await sharp(await logo.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const at = (x, y) => (info.width * y + x) * info.channels;
-    for (const x of [4, info.width - 5]) {
-      for (const y of [4, info.height - 5]) {
-        expect(Array.from(data.subarray(at(x, y), at(x, y) + 3))).toEqual([255, 255, 255]);
-      }
-    }
-    const ink = [];
-    for (let y = 5; y < info.height - 5; y++) {
-      for (let x = 6; x < info.width - 6; x++) {
-        const i = at(x, y);
-        const value = (data[i] + data[i + 1] + data[i + 2]) / 3;
-        if (value < 150) ink.push(value);
-      }
-    }
-    expect(ink.length).toBeGreaterThan(50);
-    ink.sort((a, b) => a - b);
-    return ink[Math.floor(ink.length / 4)];
+    return sharp(await logo.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   }
-  const dark = await inkOn("#111111");
-  const light = await inkOn("#ffffff");
-  expect(dark).toBeGreaterThan(light + 45);
+  const blue = 0x1689b2, orange = 0xee6b2a;
+  const first = await pixelsOn("linear-gradient(90deg, #1689b2 50%, #ee6b2a 50%)");
+  const second = await pixelsOn("linear-gradient(90deg, #ee6b2a 50%, #1689b2 50%)");
+  const white = await pixelsOn("white");
+  const { width, height, channels } = first.info;
+  let paper = 0, outline = 0;
+  const cutout = [0, 0];
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const offset = (y * width + x) * channels;
+      const a = first.data.readUIntBE(offset, 3), b = second.data.readUIntBE(offset, 3);
+      const left = x < width / 2;
+      if (a === (left ? blue : orange) && b === (left ? orange : blue)) cutout[left ? 0 : 1]++;
+      if (a === 0xffffff && b === 0xffffff) paper++;
+      if (white.data[offset] < 180) outline++;
+    }
+  }
+  expect(cutout[0], "blue background visible through the left letters").toBeGreaterThan(12);
+  expect(cutout[1], "orange background visible through the right letters").toBeGreaterThan(12);
+  expect(paper / ((width - 4) * (height - 4))).toBeGreaterThan(0.75);
+  expect(outline, "letters remain legible on a white page").toBeGreaterThan(30);
   await logo.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("the first screen keeps its layout as scripts and fonts arrive", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route(/\/(?:_next\/static\/.*\.js|fonts\/.*\.woff2)(?:\?|$)/, async route => {
+    await gate;
+    await route.continue();
+  });
+  const hero = page.locator(".hero--carousel");
+  const pause = hero.getByRole("button", { name: "Остановить перелистывание" });
+  function geometry() {
+    return page.evaluate(() => [".header-logo", ".header__nav", ".hero__title", ".hero__cta a", ".hero .media-carousel__controls", ".strip", ".strip a"].map(selector => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+      return [x, y, width, height];
+    }));
+  }
+  let first;
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(pause).toBeVisible();
+    // Let the browser paint the fallback on a slow first visit.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 300))));
+    first = await geometry();
+  } finally {
+    release();
+  }
+  await page.waitForLoadState("load");
+  await page.evaluate(() => document.fonts.ready);
+  const timer = hero.locator(".carousel-timer i");
+  await expect(timer).toHaveAttribute("data-playing", "true");
+  expect(await geometry()).toEqual(first);
+  await pause.click();
+  await expect(hero.getByRole("button", { name: "Возобновить перелистывание" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(hero.locator(".carousel-autoplay-toggle")).toBeHidden();
+  await expect(timer).toHaveAttribute("data-playing", "false");
 });
