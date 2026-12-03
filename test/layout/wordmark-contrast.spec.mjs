@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test.use({ deviceScaleFactor: 2 });
+
 test("the logo inverts only overlapping type and dark UI, including where both cross a photograph", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
@@ -25,7 +27,10 @@ test("the logo inverts only overlapping type and dark UI, including where both c
     return raster(await page.screenshot({ clip }));
   }
   const reference = await sample();
-  await page.locator("#wordmark-scene img").evaluate(image => { image.style.width = "50%"; });
+  const image = page.locator("#wordmark-scene img");
+  await image.evaluate(el => { el.style.filter = "invert(1)"; });
+  const lightReference = await sample();
+  await image.evaluate(el => { el.style.filter = ""; el.style.width = "50%"; });
   await page.locator("#wordmark-scene").evaluate(section => {
     const title = document.createElement("h2");
     title.style.cssText = "position:absolute;inset:8px 0 auto;overflow:hidden;text-align:center;white-space:nowrap;color:white;font:900 80px/1 monospace";
@@ -56,10 +61,14 @@ test("the logo inverts only overlapping type and dark UI, including where both c
     for (let y = 2; y < height - 2; y++) {
       for (let x = 2; x < width - 2; x++) {
         const i = (y * width + x) * channels;
-        if (reference.data.readUIntBE(i, 3) !== solid || Math.abs(x - width / 2) < 2) continue;
+        // Two opposite backgrounds distinguish a fully open letter from its anti-aliased rim.
+        if (reference.data.readUIntBE(i, 3) !== solid || lightReference.data.readUIntBE(i, 3) !== (0xffffff ^ solid)) continue;
+        if (Math.abs(x - width / 2) < 4) continue;
         const raw = backdrop.data.readUIntBE(i, 3);
         const observed = displayed.data.readUIntBE(i, 3);
         if (raw !== solid && raw !== 0xffffff) continue;
+        if ([i - channels, i + channels, i - width * channels, i + width * channels]
+          .some(adjacent => backdrop.data.readUIntBE(adjacent, 3) !== raw)) continue;
         const source = raw === 0xffffff ? "text" : x < width / 2 ? "photo" : "surface";
         totals[source]++;
         const expected = source === "photo" ? solid : 0xffffff ^ raw;
