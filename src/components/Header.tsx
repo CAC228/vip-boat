@@ -90,7 +90,7 @@ export function Header({ language }: { language: Language }) {
                 <text id="vip-boat-letters" x="50%" y="50%" dy=".33em" textAnchor="middle">{site.name.toUpperCase()}</text>
                 <mask id="vip-boat-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
                   <rect width="100%" height="100%" fill="white" />
-                  <use href="#vip-boat-letters" fill="black" />
+                  <use className="header-logo__opening" href="#vip-boat-letters" fill="black" stroke="black" strokeLinejoin="round" />
                 </mask>
               </defs>
               <g mask="url(#vip-boat-cutout)">

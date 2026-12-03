@@ -3,6 +3,36 @@ import sharp from "sharp";
 
 test.use({ deviceScaleFactor: 2 });
 
+test("the wordmark stays legible when the browser only supports legacy RGB colors", async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...args) => {
+      if (args.some(arg => arg.includes("rgb(from"))) return false;
+      return supports(...args);
+    };
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
+  const geometry = await logo.evaluate(el => {
+    const opening = getComputedStyle(el.querySelector(".header-logo__opening"));
+    const edge = getComputedStyle(el.querySelector(".header-logo__edge"));
+    return {
+      opening: parseFloat(opening.strokeWidth),
+      rim: (parseFloat(edge.strokeWidth) - parseFloat(opening.strokeWidth)) / 2,
+      alignment: edge.transform,
+    };
+  });
+  expect(geometry.opening).toBeGreaterThanOrEqual(.85);
+  expect(geometry.rim).toBeGreaterThanOrEqual(.69);
+  expect(geometry.alignment).toBe("none");
+
+  const title = page.locator(".hero__title span").last();
+  await title.evaluate(el => scrollTo({ top: scrollY + el.getBoundingClientRect().top - 18, behavior: "instant" }));
+  await expect(title).toHaveAttribute("data-wordmark-paint", "text");
+  await expect.poll(() => title.evaluate(el => getComputedStyle(el).backgroundImage))
+    .toMatch(/linear-gradient\(rgb\(0, 0, 0\)/);
+});
+
 test("the logo inverts only overlapping type and dark UI, including where both cross a photograph", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });

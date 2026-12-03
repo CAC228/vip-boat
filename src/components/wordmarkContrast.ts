@@ -1,14 +1,17 @@
 // Paint the page ink at its source so photographs still show through the SVG cutout.
 const media = "picture,img,video,iframe,canvas,svg,dialog,script,style,.photo";
 
-function isDarkSurface(color: string) {
-  const rgba = color.match(/^rgba?\(([^)]+)\)$/)?.[1].split(",").map(Number);
-  return rgba && (rgba[3] ?? 1) >= .85 && Math.max(...rgba.slice(0, 3)) <= 64;
+function inverseRgb(color: string, darkSurface = false) {
+  const rgba = color.match(/^rgba?\(([\d.,\s/]+)\)$/)?.[1].trim().split(/[\s,/]+/).map(Number);
+  if (!rgba) return "";
+  const [red, green, blue, alpha = 1] = rgba;
+  if (darkSurface && (alpha < .85 || Math.max(red, green, blue) > 64)) return "";
+  return `rgba(${255 - red}, ${255 - green}, ${255 - blue}, ${alpha})`;
 }
 
 type Brush = { color: string; clip: "text" | "border-box"; position: string; size: string };
 
-function brushesFor(element: HTMLElement, area: DOMRect, text: boolean, surface: string): Brush[] {
+function brushesFor(element: HTMLElement, area: DOMRect, textInk: string, surface: string): Brush[] {
   const ink: Brush[] = [];
   const background: Brush[] = [];
   let advance = 0;
@@ -19,19 +22,20 @@ function brushesFor(element: HTMLElement, area: DOMRect, text: boolean, surface:
     if (left < right && top < bottom) {
       const position = `${advance + left - line.left}px ${top - line.top}px`;
       const size = `${right - left}px ${bottom - top}px`;
-      if (text) ink.push({ color: "var(--wm-negative)", clip: "text", position, size });
+      if (textInk) ink.push({ color: textInk, clip: "text", position, size });
       if (surface) background.push({ color: surface, clip: "border-box", position, size });
     }
     advance += line.width;
   }
   if (!ink.length && !background.length) return [];
-  if (text) ink.push({ color: "currentColor", clip: "text", position: "0 0", size: "100% 100%" });
+  if (textInk) ink.push({ color: "currentColor", clip: "text", position: "0 0", size: "100% 100%" });
   // The last layer sets the clip for the element's original background color.
   return [...ink, ...background, { color: "", clip: "border-box", position: "0 0", size: "auto" }];
 }
 
 export function trackWordmarkContrast(logo: HTMLElement) {
-  if (!CSS.supports("background-clip", "text") || !CSS.supports("color", "rgb(from white calc(255 - r) g b)")) return;
+  if (!CSS.supports("background-clip", "text") && !CSS.supports("-webkit-background-clip", "text")) return;
+  const relativeColors = CSS.supports("color", "rgb(from white calc(255 - r) g b)");
   const roots = document.querySelectorAll<HTMLElement>("main, footer");
   const active = new Set<HTMLElement>();
   let frame = 0;
@@ -58,12 +62,13 @@ export function trackWordmarkContrast(logo: HTMLElement) {
         if (rect.right <= area.left || rect.left >= area.right || rect.bottom <= area.top || rect.top >= area.bottom) return;
         const style = getComputedStyle(element);
         if (active.has(element) || style.backgroundImage === "none") {
-          const text = Array.from(element.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
-          const surface = isDarkSurface(style.backgroundColor)
-            ? `rgb(from ${style.backgroundColor} calc(255 - r) calc(255 - g) calc(255 - b))` : "";
-          if (text || surface) {
-            const brushes = brushesFor(element, area, text, surface);
-            if (brushes.length) next.set(element, { text, brushes });
+          const hasText = Array.from(element.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+          let textInk = "";
+          if (hasText) textInk = relativeColors ? "var(--wm-negative)" : inverseRgb(style.color);
+          const surface = inverseRgb(style.backgroundColor, true);
+          if (textInk || surface) {
+            const brushes = brushesFor(element, area, textInk, surface);
+            if (brushes.length) next.set(element, { text: Boolean(textInk), brushes });
           }
         }
       } else if (getComputedStyle(element).display !== "contents") {
