@@ -84,6 +84,21 @@ test("the wordmark reveals the exact backdrop through the letters on a white pla
   expect(cutout[1], "orange background visible through the right letters").toBeGreaterThan(12);
   expect(paper / ((width - 4) * (height - 4))).toBeGreaterThan(0.75);
   expect(outline, "letters remain legible on a white page").toBeGreaterThan(30);
+  for (const viewportWidth of [390, 391]) {
+    await page.setViewportSize({ width: viewportWidth, height: page.viewportSize().height });
+    const edge = await pixelsOn("#19313c");
+    const { width, height, channels } = edge.info;
+    const redAt = (x, y) => edge.data[(y * width + x) * channels];
+    // Both slices cross the plate from border to border, clear of the letters.
+    const row = Array.from({ length: width }, (_, x) => redAt(x, 4));
+    const column = Array.from({ length: height }, (_, y) => redAt(width - 5, y));
+    for (const line of [row, column]) {
+      const first = line.findIndex(value => value >= 230);
+      const last = line.findLastIndex(value => value >= 230);
+      expect(last - first).toBeGreaterThan(line.length - 5);
+      expect(Math.min(...line.slice(first, last + 1)), `seam inside the plate at ${viewportWidth}px`).toBeGreaterThanOrEqual(220);
+    }
+  }
   await logo.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/$/);
