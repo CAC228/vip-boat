@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import sharp from "sharp";
+
+test("the logo inverts only overlapping type and dark UI, including where both cross a photograph", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
+  const solid = 0x142830;
+  const photo = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#142830" } }).png().toBuffer();
+  await page.evaluate(async src => {
+    const section = document.createElement("section");
+    section.id = "wordmark-scene";
+    section.style.cssText = "position:relative;height:400px;background-color:#142830";
+    const image = new Image();
+    image.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+    image.src = src;
+    section.append(image);
+    document.querySelector("main").prepend(section);
+    await image.decode();
+  }, "data:image/png;base64," + photo.toString("base64"));
+  const raster = async png => sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const box = await logo.boundingBox();
+  const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width), height: Math.ceil(box.height) };
+  async function sample() {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    return raster(await page.screenshot({ clip }));
+  }
+  const reference = await sample();
+  await page.locator("#wordmark-scene img").evaluate(image => { image.style.width = "50%"; });
+  await page.locator("#wordmark-scene").evaluate(section => {
+    const title = document.createElement("h2");
+    title.style.cssText = "position:absolute;inset:8px 0 auto;overflow:hidden;text-align:center;white-space:nowrap;color:white;font:900 80px/1 monospace";
+    title.textContent = "ННННННННННННННННННННННННННННННННННН";
+    section.append(title);
+  });
+  for (const top of [0, 17, 47]) {
+    if (top === 47) {
+      await page.locator("#wordmark-scene h2").evaluate(title => {
+        title.style.cssText = "position:absolute;top:3px;left:50%;width:195px;margin-left:-97.5px;color:white;font:900 36px/1 monospace";
+        const link = document.createElement("a");
+        link.textContent = "ННН ННН ННН ННН ННН ННН ННН ННН";
+        title.replaceChildren(link);
+      });
+    }
+    await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
+    const text = page.locator(top === 47 ? "#wordmark-scene h2 a" : "#wordmark-scene h2");
+    await expect(text).toHaveAttribute("data-wordmark-paint", "text");
+    const displayed = await sample();
+    // Read the original page glyphs at precisely the same location.
+    const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important} [data-wordmark-paint] {transition:none!important;background-image:none!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important}" });
+    await expect(page.getByRole("banner")).toHaveCSS("opacity", "0");
+    const backdrop = await sample();
+    await unpaint.evaluate(style => style.remove());
+    const { width, height, channels } = reference.info;
+    const totals = { photo: 0, surface: 0, text: 0 };
+    const matches = { ...totals };
+    for (let y = 2; y < height - 2; y++) {
+      for (let x = 2; x < width - 2; x++) {
+        const i = (y * width + x) * channels;
+        if (reference.data.readUIntBE(i, 3) !== solid || Math.abs(x - width / 2) < 2) continue;
+        const raw = backdrop.data.readUIntBE(i, 3);
+        const observed = displayed.data.readUIntBE(i, 3);
+        if (raw !== solid && raw !== 0xffffff) continue;
+        const source = raw === 0xffffff ? "text" : x < width / 2 ? "photo" : "surface";
+        totals[source]++;
+        const expected = source === "photo" ? solid : 0xffffff ^ raw;
+        if (Math.abs((observed >> 16) - (expected >> 16)) <= 3 &&
+            Math.abs((observed >> 8 & 255) - (expected >> 8 & 255)) <= 3 &&
+            Math.abs((observed & 255) - (expected & 255)) <= 3) matches[source]++;
+      }
+    }
+    for (const source of Object.keys(totals)) {
+      expect(totals[source], source).toBeGreaterThan(5);
+      expect(matches[source] / totals[source], JSON.stringify({ top, source, totals, matches })).toBeGreaterThan(.9);
+    }
+  }
+});

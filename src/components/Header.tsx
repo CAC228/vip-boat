@@ -7,16 +7,22 @@ import { categories, extraNav, site, topNav } from "@/data/site";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { useEnquire } from "./EnquireProvider";
+import { trackWordmarkContrast } from "./wordmarkContrast";
 
 export function Header({ language }: { language: Language }) {
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
+  const logo = useRef<HTMLAnchorElement>(null);
   const pathname = usePathname();
   const menuDialog = useRef<HTMLDialogElement>(null);
   const contactDialog = useRef<HTMLDialogElement>(null);
   const contactTrigger = useRef<HTMLButtonElement>(null);
   const { open } = useEnquire();
   const copy = interfaceText[language];
+
+  useEffect(() => {
+    if (logo.current) return trackWordmarkContrast(logo.current);
+  }, [pathname]);
 
   useEffect(() => {
     const header = bar.current;
@@ -77,7 +83,7 @@ export function Header({ language }: { language: Language }) {
             </nav>
           </div>
 
-          <Link href={localized(language)} className="logo header-logo" aria-label={site.name} prefetch={false}>
+          <Link href={localized(language)} ref={logo} className="logo header-logo" aria-label={site.name} prefetch={false}>
             <span className="header-logo__label" aria-hidden="true">{site.name}</span>
             <svg className="header-logo__plate" aria-hidden="true" focusable="false">
               <defs>

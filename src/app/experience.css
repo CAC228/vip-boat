@@ -67,6 +67,23 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   stroke-width: var(--wordmark-edge, .06em);
   transform: translateX(-.022em);
 }
+@media screen and (forced-colors: none) {
+  :is(#main-content, footer) [data-wordmark-paint], :is(#main-content, footer)[data-wordmark-paint] {
+    background-image: var(--wm-images);
+    background-clip: var(--wm-clips);
+    background-origin: border-box;
+    background-repeat: no-repeat;
+    background-position: var(--wm-positions);
+    background-size: var(--wm-sizes);
+    /* A button's hover transition must not trail the fixed plate while scrolling. */
+    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+  }
+  [data-wordmark-paint="text"] {
+    --wm-negative: rgb(from currentColor calc(255 - r) calc(255 - g) calc(255 - b));
+    -webkit-text-fill-color: transparent;
+  }
+  :where([data-wordmark-paint="text"]) > :where(*) { -webkit-text-fill-color: currentColor; }
+}
 @media (forced-colors: active) {
   .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; }
   .header-logo__label { visibility: visible; }
