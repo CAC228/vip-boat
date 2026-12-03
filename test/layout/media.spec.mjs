@@ -143,8 +143,14 @@ test("the playing portrait review leaves the next vessel link clickable after sc
   expect(Math.abs((await documentTop()) - before)).toBeLessThanOrEqual(1);
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
-    await expectPageFits(page);
+    const coverOverhang = await page.evaluate(() => {
+      const gallery = document.querySelector(".vessel-gallery");
+      return gallery.querySelector(".vessel-gallery__cover").getBoundingClientRect().right - gallery.getBoundingClientRect().right;
+    });
+    expect(coverOverhang, "cover stays inside its gallery during rotation").toBeLessThanOrEqual(1);
     await expectPlayerFits(frame);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expectPageFits(page);
   }
   await heading.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const headingReceivesPointer = await heading.evaluate(el => {
