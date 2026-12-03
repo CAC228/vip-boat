@@ -50,14 +50,15 @@ test("an admin video replacement reaches previously cached cards on the first vi
   }
 });
 
-test("the wordmark reveals the exact backdrop through the letters on a white plate", async ({ page }) => {
+test("the letters reveal a photograph without an outline and stay filled on plain paper", async ({ page }) => {
   await page.goto("/arenda-yachty");
   const logo = page.getByRole("link", { name: "Vip Boat", exact: true }).first();
+  await expect(logo).toHaveAttribute("data-cutout-ready", "");
   await page.evaluate(() => {
     const swatch = document.createElement("div");
     swatch.id = "backdrop-sample";
     swatch.style.cssText = "position:fixed;inset:0;z-index:49;pointer-events:none";
-    document.body.append(swatch);
+    document.querySelector("main").prepend(swatch);
   });
   async function pixelsOn(background) {
     await page.locator("#backdrop-sample").evaluate((el, color) => { el.style.background = color; }, background);
@@ -66,9 +67,16 @@ test("the wordmark reveals the exact backdrop through the letters on a white pla
   const blue = 0x1689b2, orange = 0xee6b2a;
   const first = await pixelsOn("linear-gradient(90deg, #1689b2 50%, #ee6b2a 50%)");
   const second = await pixelsOn("linear-gradient(90deg, #ee6b2a 50%, #1689b2 50%)");
-  const white = await pixelsOn("white");
+  const swatch = page.locator("#backdrop-sample");
+  await swatch.evaluate(el => {
+    el.style.removeProperty("background");
+    el.style.backgroundColor = "white";
+    el.classList.add("paper");
+  });
+  await expect(swatch).toHaveAttribute("data-wordmark-paint", "surface");
+  const white = await sharp(await logo.screenshot()).removeAlpha().raw().toBuffer();
   const { width, height, channels } = first.info;
-  let paper = 0, outline = 0;
+  let paper = 0, outline = 0, filled = 0;
   const cutout = [0, 0];
   for (let y = 2; y < height - 2; y++) {
     for (let x = 2; x < width - 2; x++) {
@@ -77,13 +85,17 @@ test("the wordmark reveals the exact backdrop through the letters on a white pla
       const left = x < width / 2;
       if (a === (left ? blue : orange) && b === (left ? orange : blue)) cutout[left ? 0 : 1]++;
       if (a === 0xffffff && b === 0xffffff) paper++;
-      if (white.data[offset] < 180) outline++;
+      // The photograph and white paper both have a green channel of at least 107.
+      // Any darker rim around the cutouts would introduce a third color.
+      if (Math.min(first.data[offset + 1], second.data[offset + 1]) < 105) outline++;
+      if (a !== b && white.readUIntBE(offset, 3) === 0x1f2b2e) filled++;
     }
   }
   expect(cutout[0], "blue background visible through the left letters").toBeGreaterThan(12);
   expect(cutout[1], "orange background visible through the right letters").toBeGreaterThan(12);
   expect(paper / ((width - 4) * (height - 4))).toBeGreaterThan(0.75);
-  expect(outline, "letters remain legible on a white page").toBeGreaterThan(30);
+  expect(outline, "no dark stroke around the photographic letters").toBe(0);
+  expect(filled, "the openings are filled with ink over plain white").toBeGreaterThan(30);
   for (const viewportWidth of [390, 391]) {
     await page.setViewportSize({ width: viewportWidth, height: page.viewportSize().height });
     const edge = await pixelsOn("#19313c");

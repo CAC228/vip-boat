@@ -3,7 +3,7 @@ import sharp from "sharp";
 
 test.use({ deviceScaleFactor: 2 });
 
-test("the wordmark stays legible when the browser only supports legacy RGB colors", async ({ page }) => {
+test("overlapping text changes color when the browser only supports legacy RGB colors", async ({ page }) => {
   await page.addInitScript(() => {
     const supports = CSS.supports.bind(CSS);
     CSS.supports = (...args) => {
@@ -12,20 +12,6 @@ test("the wordmark stays legible when the browser only supports legacy RGB color
     };
   });
   await page.goto("/", { waitUntil: "networkidle" });
-  const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
-  const geometry = await logo.evaluate(el => {
-    const opening = getComputedStyle(el.querySelector(".header-logo__opening"));
-    const edge = getComputedStyle(el.querySelector(".header-logo__edge"));
-    return {
-      opening: parseFloat(opening.strokeWidth),
-      rim: (parseFloat(edge.strokeWidth) - parseFloat(opening.strokeWidth)) / 2,
-      alignment: edge.transform,
-    };
-  });
-  expect(geometry.opening).toBeGreaterThanOrEqual(.85);
-  expect(geometry.rim).toBeGreaterThanOrEqual(.69);
-  expect(geometry.alignment).toBe("none");
-
   const title = page.locator(".hero__title span").last();
   await title.evaluate(el => scrollTo({ top: scrollY + el.getBoundingClientRect().top - 18, behavior: "instant" }));
   await expect(title).toHaveAttribute("data-wordmark-paint", "text");
@@ -101,6 +87,12 @@ test("the logo inverts only overlapping type and dark UI, including where both c
           .some(adjacent => backdrop.data.readUIntBE(adjacent, 3) !== raw)) continue;
         const source = raw === 0xffffff ? "text" : x < width / 2 ? "photo" : "surface";
         totals[source]++;
+        if (source === "surface") {
+          const r = observed >> 16, g = (observed >> 8) & 255, b = observed & 255;
+          // A dark teal surface becomes warm ink with at least 4.5:1 contrast on white.
+          if (r > g && g > b && b > (solid & 255) && r <= 118) matches.surface++;
+          continue;
+        }
         const expected = source === "photo" ? solid : 0xffffff ^ raw;
         if (Math.abs((observed >> 16) - (expected >> 16)) <= 3 &&
             Math.abs((observed >> 8 & 255) - (expected >> 8 & 255)) <= 3 &&

@@ -18,7 +18,7 @@
 .photo picture { display: block; width: 100%; height: 100%; }
 
 .header { --nav-wash: rgb(255 255 255 / .97); color: var(--ink); pointer-events: none; }
-body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(9 26 34 / .68); --wordmark-edge: max(1.4px, .05em); color: #fff; }
+body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(9 26 34 / .68); color: #fff; }
 .header :is(a, button) { pointer-events: auto; }
 .header :is(nav a, .burger):focus-visible { outline-color: currentColor; }
 .header__inner::before, .header__inner::after {
@@ -48,29 +48,27 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   .header__inner::after { content: none; }
 }
 .header-logo {
-  --wordmark-opening: clamp(.85px, .048em, 1.1px);
   position: relative;
   grid-area: 1 / 2;
   display: grid;
   place-items: center;
   min-height: 48px;
   padding-inline: clamp(14px, 1.75vw, 25px);
-  border: 1px solid #efefef;
+  border: 1px solid #fff;
   /* Overlap the SVG fill and the border when their edges round to different pixels. */
   box-shadow: inset 0 0 0 2px #fff;
+  background-color: var(--ink);
   color: var(--ink);
   line-height: 1;
   white-space: nowrap;
 }
 .header-logo__label { visibility: hidden; }
 .header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.header-logo__opening { stroke-width: var(--wordmark-opening); }
-.header-logo__edge {
-  /* Both strokes follow the same outline. The mask leaves the centre open to the page. */
-  stroke-width: calc(var(--wordmark-opening) + var(--wordmark-edge, max(1.8px, .065em)));
-}
 @media screen and (forced-colors: none) {
-  :is(#main-content, footer) [data-wordmark-paint], :is(#main-content, footer)[data-wordmark-paint] {
+  /* The first server-rendered frame already has open letters over the hero photo. */
+  body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo,
+  .header-logo[data-cutout-ready] { background-color: transparent; }
+  :is(#main-content, footer) [data-wordmark-paint], :is(body, #main-content, footer)[data-wordmark-paint] {
     background-image: var(--wm-images);
     -webkit-background-clip: var(--wm-clips);
     background-clip: var(--wm-clips);
