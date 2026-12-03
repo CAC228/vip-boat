@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { categories, extraNav, site, topNav } from "@/data/site";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -9,11 +10,29 @@ import { useEnquire } from "./EnquireProvider";
 
 export function Header({ language }: { language: Language }) {
   const [menu, setMenu] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  const pathname = usePathname();
   const menuDialog = useRef<HTMLDialogElement>(null);
   const contactDialog = useRef<HTMLDialogElement>(null);
   const contactTrigger = useRef<HTMLButtonElement>(null);
   const { open } = useEnquire();
   const copy = interfaceText[language];
+
+  useEffect(() => {
+    const header = bar.current;
+    const hero = document.querySelector("#main-content > .hero");
+    if (!header || !hero) return;
+
+    // Switch the links when the photo passes the navigation line.
+    const observer = new IntersectionObserver(([entry]) => {
+      header.toggleAttribute("data-past-hero", !entry.isIntersecting);
+    }, { rootMargin: "-40px 0px 0px" });
+    observer.observe(hero);
+    return () => {
+      observer.disconnect();
+      header.removeAttribute("data-past-hero");
+    };
+  }, [pathname]);
 
   function openMenu() {
     menuDialog.current?.showModal();
@@ -28,34 +47,35 @@ export function Header({ language }: { language: Language }) {
     href: localized(language, item.href),
     label: [copy.yachts, copy.boats, copy.ships][index],
   }));
-  const secondary = language === "ru" ? topNav : [
-    { label: copy.routes, href: localized(language, "/routes") },
+  const services = language === "ru" ? topNav : [
+    { label: copy.cruises, href: localized(language, "/cruises") },
     { label: copy.catering, href: localized(language, "/catering") },
+  ];
+  const moreLinks = language === "ru" ? [...categories.slice(4), ...extraNav] : [
+    { label: copy.routes, href: localized(language, "/routes") },
   ];
 
   return (
     <>
-      <header className="header">
+      <header className="header" ref={bar}>
         <div className="header__inner">
-          <button
-            className={`burger ${menu ? "burger--open" : ""}`}
-            type="button"
-            onClick={openMenu}
-            aria-label={copy.menu}
-            aria-expanded={menu}
-            aria-controls="site-menu"
-          >
-            <span />
-            <span />
-          </button>
-
-          <nav className="header__nav" aria-label={copy.fleet}>
-            {mainThree.map((i) => (
-              <Link key={i.href} href={i.href} prefetch={false}>
-                {i.label}
-              </Link>
-            ))}
-          </nav>
+          <div className="header__left">
+            <button
+              className={`burger ${menu ? "burger--open" : ""}`}
+              type="button"
+              onClick={openMenu}
+              aria-label={copy.menu}
+              aria-expanded={menu}
+              aria-controls="site-menu"
+              aria-haspopup="dialog"
+            >
+              <span />
+              <span />
+            </button>
+            <nav className="header__nav" aria-label={copy.fleet}>
+              {mainThree.map(({ href, label }) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
+            </nav>
+          </div>
 
           <Link href={localized(language)} className="logo header-logo" aria-label={site.name} prefetch={false}>
             <span className="header-logo__label" aria-hidden="true">{site.name}</span>
@@ -74,13 +94,9 @@ export function Header({ language }: { language: Language }) {
             </svg>
           </Link>
 
-          <div className="header__right">
-            {secondary.map((i) => (
-              <Link key={i.href} href={i.href} className="header__top" prefetch={false}>
-                {i.label}
-              </Link>
-            ))}
-          </div>
+          <nav className="header__right" aria-label={copy.services}>
+            {services.map(({ href, label }) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
+          </nav>
         </div>
       </header>
 
@@ -110,6 +126,9 @@ export function Header({ language }: { language: Language }) {
       <dialog id="site-menu" className="menu" ref={menuDialog} aria-labelledby="site-menu-title" onClose={() => setMenu(false)}>
         <h2 className="visually-hidden" id="site-menu-title">{copy.menu}</h2>
         <button className="menu__close btn btn--ghost" type="button" onClick={closeMenu}>{copy.close}</button>
+        <nav className="menu__services" aria-label={copy.services}>
+          {services.map(({ href, label }) => <Link key={href} href={href} onClick={closeMenu} prefetch={false}>{label}</Link>)}
+        </nav>
         <div className="menu__inner">
           <div className="menu__col">
             <h3>{copy.fleet}</h3>
@@ -119,7 +138,7 @@ export function Header({ language }: { language: Language }) {
           </div>
           <div className="menu__col">
             <h3>{copy.menu}</h3>
-            {(language === "ru" ? [...categories.slice(4), ...topNav, ...extraNav] : secondary).map((c) => (
+            {moreLinks.map((c) => (
               <Link key={c.href} href={c.href} onClick={closeMenu} prefetch={false}>
                 {c.label}
               </Link>

@@ -100,7 +100,7 @@ test("the first screen keeps its layout as scripts and fonts arrive", async ({ p
   const hero = page.locator(".hero--carousel");
   const pause = hero.getByRole("button", { name: "Остановить перелистывание" });
   function geometry() {
-    return page.evaluate(() => [".header-logo", ".header__nav", ".hero__title", ".hero__cta a", ".hero .media-carousel__controls", ".strip", ".strip a"].map(selector => {
+    return page.evaluate(() => [".header-logo", ".header__nav", ".header__right", ".hero__title", ".hero__cta a", ".hero .media-carousel__controls", ".strip", ".strip a"].map(selector => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
       return [x, y, width, height];
     }));
@@ -109,6 +109,7 @@ test("the first screen keeps its layout as scripts and fonts arrive", async ({ p
   try {
     await page.goto("/", { waitUntil: "commit" });
     await expect(pause).toBeVisible();
+    await expect(page.getByRole("banner")).toHaveCSS("color", "rgb(255, 255, 255)");
     // Let the browser paint the fallback on a slow first visit.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 300))));
     first = await geometry();

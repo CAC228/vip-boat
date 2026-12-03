@@ -17,14 +17,39 @@
 :root { --sans: Manrope, "Helvetica Neue", Arial, system-ui, sans-serif; }
 .photo picture { display: block; width: 100%; height: 100%; }
 
-.header { color: var(--ink); pointer-events: none; }
+.header { --nav-wash: rgb(255 255 255 / .97); color: var(--ink); pointer-events: none; }
+body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(9 26 34 / .68); color: #fff; }
 .header :is(a, button) { pointer-events: auto; }
-.header .burger, .header__nav, .header__right:has(a) { background: #fffffff0; }
-.header__nav, .header__right:has(a) { width: fit-content; padding: 8px 11px; }
-.header__right { justify-self: end; }
-.header .burger { border: 1px solid var(--line); }
+.header :is(nav a, .burger):focus-visible { outline-color: currentColor; }
+.header__inner::before, .header__inner::after {
+  content: "";
+  grid-row: 1;
+  align-self: stretch;
+  z-index: -1;
+  margin-bottom: -34px;
+  background: linear-gradient(to bottom, var(--nav-wash) 0%, var(--nav-wash) 38%, transparent);
+}
+.header__inner::before {
+  grid-column: 1;
+  margin-left: calc(0px - var(--pad));
+  margin-right: calc(0px - var(--nav-gap));
+  mask-image: linear-gradient(to right, #000 min(94%, calc(var(--pad) + 370px)), transparent);
+}
+.header__inner::after {
+  grid-column: 3;
+  margin-right: calc(0px - var(--pad));
+  margin-left: calc(0px - var(--nav-gap));
+  mask-image: linear-gradient(to left, #000 min(94%, calc(var(--pad) + 176px)), transparent);
+}
+@media (max-width: 1023px) {
+  .header__inner::before { mask-image: linear-gradient(to right, #000 calc(var(--pad) + 44px), transparent); }
+}
+@media (max-width: 599px) {
+  .header__inner::after { content: none; }
+}
 .header-logo {
   position: relative;
+  grid-area: 1 / 2;
   display: grid;
   place-items: center;
   min-height: 44px;
@@ -188,7 +213,6 @@
 @media (max-width: 860px) {
   .header__contact { bottom: max(12px, env(safe-area-inset-bottom)); }
   .hero--carousel .media-carousel__controls { right: auto; left: var(--pad); }
-  .header__right { display: none; }
   .featured__body { grid-template-columns: minmax(0, 1fr); }
   .featured__tabs { display: flex; }
 }
