@@ -32,16 +32,31 @@ export function cateringCapacity(vessel: RentalPricing, format: CateringOption) 
   return Math.min(vessel.capacity, vessel.configuration?.[format] ?? vessel.capacity);
 }
 
-// Prototype coefficients inspired by the tariff table, separate from published base rates.
-function rate(base: number, hour: Date) {
+export const defaultTariffs = {
+  peak: 1.5, season: 1.25, weekend: 1.1, evening: 1.12,
+  serving: 5000, decor: 10000, photographer: 8000,
+  buffetPerGuest: 2200, buffetMinimum: 20000, banquetPerGuest: 3200, banquetMinimum: 35000,
+};
+export type Tariffs = typeof defaultTariffs;
+
+export function optionsFor(tariffs: Tariffs) {
+  return {
+    extras: rentalExtras.map(extra => ({ ...extra, price: tariffs[extra.id] })),
+    catering: cateringOptions.map(item => item.id === "none" ? item : ({
+      ...item, perGuest: tariffs[`${item.id}PerGuest`], minimum: tariffs[`${item.id}Minimum`],
+    })),
+  };
+}
+
+function rate(base: number, hour: Date, tariffs: Tariffs) {
   const monthDay = (hour.getUTCMonth() + 1) * 100 + hour.getUTCDate();
-  const season = monthDay >= 610 && monthDay <= 705 ? 1.5 : monthDay >= 522 && monthDay <= 913 ? 1.25 : 1;
-  const weekend = [0, 5, 6].includes(hour.getUTCDay()) ? 1.1 : 1;
-  const evening = hour.getUTCHours() < 8 || hour.getUTCHours() >= 18 ? 1.12 : 1;
+  const season = monthDay >= 610 && monthDay <= 705 ? tariffs.peak : monthDay >= 522 && monthDay <= 913 ? tariffs.season : 1;
+  const weekend = [0, 5, 6].includes(hour.getUTCDay()) ? tariffs.weekend : 1;
+  const evening = hour.getUTCHours() < 8 || hour.getUTCHours() >= 18 ? tariffs.evening : 1;
   return Math.round(base * season * weekend * evening);
 }
 
-export function estimateRental(vessel: RentalPricing, selection: RentalSelection) {
+export function estimateRental(vessel: RentalPricing, selection: RentalSelection, tariffs = defaultTariffs) {
   const { date, hour, hours, guests } = selection;
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -52,16 +67,17 @@ export function estimateRental(vessel: RentalPricing, selection: RentalSelection
 
   const firstHour = new Date(`${date}T00:00:00.000Z`);
   if (!Number.isFinite(firstHour.getTime()) || firstHour.toISOString().slice(0, 10) !== date) return null;
-  const catering = cateringOptions.find(({ id }) => id === selection.catering);
+  const options = optionsFor(tariffs);
+  const catering = options.catering.find(({ id }) => id === selection.catering);
   if (!catering) return null;
 
   firstHour.setUTCHours(hour);
   let hire = 0;
   for (let offset = 0; offset < hours; offset++) {
-    hire += rate(vessel.price, new Date(firstHour.getTime() + offset * 3600000));
+    hire += rate(vessel.price, new Date(firstHour.getTime() + offset * 3600000), tariffs);
   }
   const food = Math.max(catering.minimum, catering.perGuest * guests);
-  const extras = rentalExtras.filter(({ id }) => selection.extras.includes(id));
+  const extras = options.extras.filter(({ id }) => selection.extras.includes(id));
   const total = hire + food + extras.reduce((sum, { price }) => sum + price, 0);
   return { hire, food, extras, total };
 }

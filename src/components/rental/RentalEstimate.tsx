@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { Language } from "@/data/locale";
-import { cateringCapacity, cateringOptions, estimateRental, rentalExtras, type RentalPricing, type RentalSelection } from "@/lib/estimate";
+import { cateringCapacity, optionsFor, estimateRental, type Tariffs, type RentalPricing, type RentalSelection } from "@/lib/estimate";
 import { rub } from "@/lib/img";
 import type { EnquireQuote } from "../EnquireForm";
 
@@ -33,8 +33,8 @@ const text = {
   },
 } as const;
 
-export function RentalEstimate({ vessel, language, onEnquire }: {
-  vessel: RentalPricing & { name: string }; language: Language; onEnquire: (quote: EnquireQuote) => void;
+export function RentalEstimate({ vessel, tariffs, language, onEnquire }: {
+  vessel: RentalPricing & { name: string; slug: string }; tariffs: Tariffs; language: Language; onEnquire: (quote: EnquireQuote) => void;
 }) {
   const copy = text[language];
   const guestField = useRef<HTMLSelectElement>(null);
@@ -46,7 +46,8 @@ export function RentalEstimate({ vessel, language, onEnquire }: {
     catering: "none",
     extras: [],
   });
-  const estimate = estimateRental(vessel, selection);
+  const { extras: rentalExtras, catering: cateringOptions } = optionsFor(tariffs);
+  const estimate = estimateRental(vessel, selection, tariffs);
   const update = <K extends keyof RentalSelection>(key: K, value: RentalSelection[K]) =>
     setSelection(current => ({ ...current, [key]: value }));
   const money = estimate ? rub(estimate.total) : "—";
@@ -63,7 +64,7 @@ export function RentalEstimate({ vessel, language, onEnquire }: {
     if (!estimate) return;
     const services = rentalExtras.flatMap((item, index) => selection.extras.includes(item.id) ? [copy.services[index]] : []);
     onEnquire({
-      vessel: vessel.name,
+      vessel: vessel.name, slug: vessel.slug, selection,
       date: selection.date,
       start: `${String(selection.hour).padStart(2, "0")}:00`,
       duration: `${selection.hours} ${copy.hour}`,

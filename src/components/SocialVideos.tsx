@@ -1,11 +1,11 @@
-import { site } from "@/data/site";
-import { readMediaSettings } from "@/lib/content";
+import { readMediaSettings, readSite } from "@/lib/content";
 import { ExternalMedia } from "./ExternalMedia";
 import { Photo } from "./Photo";
 import { mediaExamples } from "@/data/showcase";
 
 export async function SocialVideos() {
   const { social } = await readMediaSettings();
+  const site = await readSite();
   const channel = site.socials.find(link => link.label === "ВКонтакте");
   if (!social && !channel) return null;
   return (

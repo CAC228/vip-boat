@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { interfaceText, type Language } from "@/data/locale";
-import type { RentalPricing } from "@/lib/estimate";
+import type { RentalPricing, Tariffs } from "@/lib/estimate";
 import { useEnquire } from "../EnquireProvider";
 import { RentalEstimate } from "./RentalEstimate";
 
@@ -10,7 +10,7 @@ const labels = {
   ru: "Рассчитать аренду", en: "Calculate charter", zh: "计算租船费用",
 };
 
-export function EstimateDrawer({ vessel, language }: { vessel: RentalPricing & { name: string }; language: Language }) {
+export function EstimateDrawer({ vessel, tariffs, language }: { vessel: RentalPricing & { name: string; slug: string }; tariffs: Tariffs; language: Language }) {
   const dialogue = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [mounted, setMounted] = useState(false);
@@ -45,7 +45,7 @@ export function EstimateDrawer({ vessel, language }: { vessel: RentalPricing & {
           <span>{vessel.name}</span>
           <button type="button" aria-label={interfaceText[language].close} onClick={() => dialogue.current?.close()}>×</button>
         </div>
-        {mounted && <RentalEstimate vessel={vessel} language={language} onEnquire={quote => {
+        {mounted && <RentalEstimate vessel={vessel} tariffs={tariffs} language={language} onEnquire={quote => {
           dialogue.current?.close();
           open({ quote }, trigger.current);
         }} />}

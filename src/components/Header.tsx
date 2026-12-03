@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { categories, extraNav, site, topNav } from "@/data/site";
+import { categories, extraNav, topNav, type site as siteDefaults } from "@/data/site";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { useEnquire } from "./EnquireProvider";
 import { trackWordmarkContrast } from "./wordmarkContrast";
 
-export function Header({ language }: { language: Language }) {
+export function Header({ language, site }: { language: Language; site: Pick<typeof siteDefaults, "name" | "phone" | "phoneHref" | "socials"> }) {
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
   const logo = useRef<HTMLAnchorElement>(null);
@@ -26,15 +26,27 @@ export function Header({ language }: { language: Language }) {
 
   useEffect(() => {
     const header = bar.current;
-    const hero = document.querySelector("#main-content > .hero");
-    if (!header || !hero) return;
+    const main = document.querySelector("#main-content");
+    if (!header || !main) return;
 
-    // Switch the links when the photo passes the navigation line.
+    let hero: Element | null = null;
     const observer = new IntersectionObserver(([entry]) => {
-      header.toggleAttribute("data-past-hero", !entry.isIntersecting);
+      if (entry.target === hero) header.toggleAttribute("data-past-hero", !entry.isIntersecting);
     }, { rootMargin: "-40px 0px 0px" });
-    observer.observe(hero);
+    function observeHero() {
+      const current = main!.querySelector(":scope > .hero");
+      if (current === hero) return;
+      if (hero) observer.unobserve(hero);
+      hero = current;
+      header!.toggleAttribute("data-past-hero", !!hero && hero.getBoundingClientRect().bottom <= 40);
+      if (hero) observer.observe(hero);
+    }
+    // A streamed route can mount its hero after the shared header.
+    const changes = new MutationObserver(observeHero);
+    changes.observe(main, { childList: true });
+    observeHero();
     return () => {
+      changes.disconnect();
       observer.disconnect();
       header.removeAttribute("data-past-hero");
     };

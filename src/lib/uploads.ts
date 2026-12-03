@@ -1,0 +1,96 @@
+import { createHash, randomUUID } from "node:crypto";
+import { link, mkdir, open, unlink } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { collection, record, saveRecord, Conflict } from "./store";
+import { Problem } from "./management";
+
+const types: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  pdf: "application/pdf",
+};
+const limit = 128 * 1024 * 1024;
+type Asset = { name: string; url: string; type: string; bytes: number; createdAt: string };
+export const uploadDir = () => join(resolve(process.env.VIP_BOAT_DATA_DIR || "data"), "uploads");
+export const listUploads = () =>
+  collection<Asset>("assets")
+    .map((r) => r.value)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+export function assetInfo(name: string) {
+  return /^[a-f0-9]{64}\.(jpg|png|webp|mp4|webm|pdf)$/.test(name)
+    ? record<Asset>("assets/" + name)?.value
+    : undefined;
+}
+function format(b: Buffer) {
+  if (b[0] === 255 && b[1] === 216 && b[2] === 255) return "jpg";
+  if (b.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return "png";
+  if (b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return "webp";
+  if (b.toString("ascii", 4, 8) === "ftyp" && /^(iso|mp4|avc|M4V|dash)/.test(b.toString("ascii", 8, 12)))
+    return "mp4";
+  if (b.subarray(0, 4).equals(Buffer.from("1a45dfa3", "hex")) && b.includes(Buffer.from("webm"))) return "webm";
+  if (b.toString("ascii", 0, 5) === "%PDF-") return "pdf";
+}
+export async function upload(request: Request) {
+  if (!request.body || Number(request.headers.get("content-length")) > limit)
+    throw new Problem(413, "Предел файла — 128 МБ.");
+  let name = "Материал";
+  try {
+    name = decodeURIComponent(request.headers.get("x-file-name") || name)
+      .trim()
+      .slice(0, 200);
+  } catch {
+    throw new Problem(400, "Проверьте название файла.");
+  }
+  const dir = uploadDir();
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const tmp = join(dir, randomUUID() + ".part");
+  const file = await open(tmp, "wx", 0o600);
+  try {
+    let bytes = 0;
+    let signature = Buffer.alloc(0);
+    const digest = createHash("sha256");
+    const reader = request.body.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > limit) {
+          await reader.cancel();
+          throw new Problem(413, "Предел файла — 128 МБ.");
+        }
+        if (signature.length < 512)
+          signature = Buffer.concat([signature, value.subarray(0, 512 - signature.length)]);
+        digest.update(value);
+        await file.writeFile(value);
+      }
+    } finally {
+      reader.releaseLock();
+      await file.close();
+    }
+    const ext = format(signature);
+    if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");
+    const id = digest.digest("hex") + "." + ext;
+    const existing = assetInfo(id);
+    if (existing) return existing;
+    try {
+      await link(tmp, join(dir, id));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+    const asset = { name, url: "/uploads/" + id, type: types[ext], bytes, createdAt: new Date().toISOString() };
+    try {
+      saveRecord("assets/" + id, asset, 0);
+    } catch (error) {
+      if (!(error instanceof Conflict)) throw error;
+    }
+    return assetInfo(id)!;
+  } finally {
+    await unlink(tmp).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
+}

@@ -1,12 +1,16 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { consentDocuments, enquiryText } from "@/data/enquiries";
 import { interfaceText, type Language } from "@/data/locale";
 import { rub } from "@/lib/img";
 import { visitCampaign } from "@/lib/campaign";
 
+import type { RentalSelection } from "@/lib/estimate";
+
 export type EnquireQuote = {
+  slug: string;
+  selection: RentalSelection;
   vessel: string;
   date: string;
   start: string;
@@ -27,6 +31,7 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const attempt = useRef({ body: "", key: "" });
   const consentId = useId();
   const copy = interfaceText[language];
   const labels = quoteText[language];
@@ -42,7 +47,8 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
     for (const [key, value] of new FormData(form)) if (typeof value === "string") body.append(key, value);
     for (const [key, value] of visitCampaign()) body.set(key, value);
     try {
-      const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json" } });
+      if (attempt.current.body !== body.toString()) attempt.current = { body: body.toString(), key: crypto.randomUUID() };
+      const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json", "Idempotency-Key": attempt.current.key } });
       if (!response.ok) throw new Error();
       const { location } = await response.json() as { location: string };
       window.location.assign(location);

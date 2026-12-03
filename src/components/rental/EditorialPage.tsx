@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { editorial, type EditorialSection } from "@/data/editorial";
+import { type EditorialSection } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
-import { readMediaSettings } from "@/lib/content";
+import { readMediaSettings, editorialContent } from "@/lib/content";
 import { EnquireButton } from "../EnquireButton";
 import { ExternalMedia } from "../ExternalMedia";
 import { MediaCarousel } from "../MediaCarousel";
@@ -16,7 +16,7 @@ const copy = {
 };
 
 export async function EditorialPage({ section, language, slug }: { section: EditorialSection; language: Language; slug?: string }) {
-  const collection = editorial[section];
+  const collection = await editorialContent(section);
   const labels = copy[language];
   const nav = interfaceText[language];
   const selected = collection.items.find(item => item.slug === slug);

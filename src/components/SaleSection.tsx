@@ -1,11 +1,15 @@
 import Link from "next/link";
-import { sale, saleListings } from "@/data/site";
+import { saleRows, readLanding } from "@/lib/content";
+import { sale as defaults } from "@/data/site";
 import { Photo } from "./Photo";
 import { Reveal } from "./Reveal";
 import { EnquireButton } from "./EnquireButton";
 
 /** «Продажа яхт» — раздел-аналог BUY у nauyachts.com */
-export function SaleSection() {
+export async function SaleSection() {
+  const blocks = await readLanding();
+  const sale = { ...defaults, title:blocks.saleTitle, text:blocks.saleText, image:blocks.saleImage, steps:blocks.saleSteps };
+  const saleListings = (await saleRows()).filter(item => item.published);
   return (
     <section id="sale" className="sale">
       <div className="sale__grid">
@@ -40,7 +44,7 @@ export function SaleSection() {
       {saleListings.length > 0 && (
         <ul className="cards cards--3 sale__cards">
           {saleListings.map((it) => (
-            <li key={it.href}>
+            <li key={it.slug}>
               <Link href={it.href} className="card">
                 <div className="card__media">
                   <Photo src={it.image} className="card__photo" label={it.name} />

@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { categories, extraNav, site, topNav } from "@/data/site";
+import { categories, extraNav, topNav } from "@/data/site";
 import { documents } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { EnquireForm } from "./EnquireForm";
 import { LanguageSwitch } from "./LanguageSwitch";
 
-export function Footer({ language }: { language: Language }) {
+import { readSite } from "@/lib/content";
+
+export async function Footer({ language }: { language: Language }) {
+  const site = await readSite();
   const copy = interfaceText[language];
   const catalogue = language === "ru" ? categories : [
     { label: copy.yachts, href: localized(language, "/arenda-yachty") },
