@@ -23,6 +23,16 @@ async function isolated(t) {
   return { directory, db };
 }
 
+test("an invalid legacy volume cannot be marked as migrated", async t => {
+  const { directory, db } = await isolated(t);
+  const file = join(directory, "old-data");
+  await writeFile(file, "old volume");
+  process.env.VIP_BOAT_DATA_DIR = file;
+  await assert.rejects(record("media"), error => ["EEXIST", "ENOTDIR"].includes(error.code));
+  const result = await db.pool.query("SELECT to_regclass('vip_boat_migrations') AS relation");
+  assert.equal(result.rows[0].relation, null);
+});
+
 test("legacy import rolls back, concurrent enquiries share one receipt and workers keep their leases", async t => {
   const { directory, db } = await isolated(t);
   await mkdir(join(directory, "leads"));

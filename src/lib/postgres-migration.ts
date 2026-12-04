@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
-import { existsSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, mkdir, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 async function importLegacy(client: PoolClient, root: string) {
@@ -8,10 +8,10 @@ async function importLegacy(client: PoolClient, root: string) {
     JSON.parse(payload);
     return client.query("INSERT INTO vip_boat_records (key, payload, revision) VALUES ($1, $2::jsonb, $3)", [key, payload, revision]);
   };
-  const path = join(root, "vip-boat.sqlite");
-  if (existsSync(path)) {
+  const entries = new Set(await readdir(root));
+  if (entries.has("vip-boat.sqlite")) {
     const { DatabaseSync } = await import("node:sqlite");
-    const db = new DatabaseSync(path, { readOnly: true });
+    const db = new DatabaseSync(join(root, "vip-boat.sqlite"), { readOnly: true });
     try {
       db.exec("BEGIN");
       const version = Number(db.prepare("PRAGMA user_version").get()?.user_version);
@@ -33,9 +33,9 @@ async function importLegacy(client: PoolClient, root: string) {
   async function importFile(key: string) {
     await insert(key, (await readFile(join(root, key + ".json"), "utf8")).replace(/^\uFEFF/, ""), 1);
   }
-  if (existsSync(join(root, "media.json"))) await importFile("media");
+  if (entries.has("media.json")) await importFile("media");
   for (const group of ["vessels", "partners", "sailing", "leads"]) {
-    if (!existsSync(join(root, group))) continue;
+    if (!entries.has(group)) continue;
     for (const file of await readdir(join(root, group), { withFileTypes: true }))
       if (file.isFile() && file.name.endsWith(".json")) await importFile(group + "/" + file.name.slice(0, -5));
   }
@@ -43,6 +43,8 @@ async function importLegacy(client: PoolClient, root: string) {
 }
 
 export async function migrate(client: PoolClient, root: string) {
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  await access(root, constants.R_OK | constants.W_OK | constants.X_OK);
   await client.query("BEGIN");
   try {
     await client.query("SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema() || '/vip-boat'))");

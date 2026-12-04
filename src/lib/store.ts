@@ -9,7 +9,7 @@ export class Conflict extends Error {
 
 const shared = globalThis as typeof globalThis & { vipBoatPostgres?: { pool: Pool; ready: Promise<Pool> } };
 
-function database(): Promise<Pool> {
+export function openStore(): Promise<Pool> {
   if (shared.vipBoatPostgres) return shared.vipBoatPostgres.ready;
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString && !process.env.PGHOST) throw new Error("Set DATABASE_URL or PGHOST for Vip Boat PostgreSQL");
@@ -40,13 +40,13 @@ type Entry<T> = { value: T; revision: number };
 
 export async function record<T>(key: string): Promise<Entry<T> | undefined> {
   if (process.env.NEXT_PHASE === "phase-production-build") return undefined;
-  const db = await database();
+  const db = await openStore();
   const result = await db.query<Entry<T>>("SELECT payload AS value, revision FROM vip_boat_records WHERE key=$1", [key]);
   return result.rows[0];
 }
 
 export async function saveRecord(key: string, value: unknown, revision: number) {
-  const db = await database();
+  const db = await openStore();
   const payload = JSON.stringify(value);
   const result = revision === 0
     ? await db.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1) ON CONFLICT (key) DO NOTHING", [key, payload])
@@ -57,7 +57,7 @@ export async function saveRecord(key: string, value: unknown, revision: number) 
 
 export async function collection<T>(group: string, limit = 2147483647, offset = 0): Promise<Entry<T>[]> {
   if (process.env.NEXT_PHASE === "phase-production-build") return [];
-  const db = await database();
+  const db = await openStore();
   const result = await db.query<Entry<T>>("SELECT payload AS value,revision FROM vip_boat_records WHERE key >= $1 AND key < $2 ORDER BY key DESC LIMIT $3 OFFSET $4",
     [group + "/", group + "0", limit, offset]);
   return result.rows;
@@ -72,7 +72,7 @@ export async function listJson<T>(group: string, limit?: number): Promise<T[]> {
 }
 
 export async function leadPage<T>(query: string, status: string, page: number, limit: number) {
-  const db = await database();
+  const db = await openStore();
   const result = await db.query<{ total: number; items: (T & { revision: number })[] }>(`
     WITH filtered AS (
       SELECT key,payload,revision FROM vip_boat_records WHERE key >= 'leads/' AND key < 'leads0'
@@ -96,7 +96,7 @@ export async function priorEnquiry(key: string | null, fingerprint: string) {
 }
 
 async function transaction<T>(operation: (client: PoolClient) => Promise<T>) {
-  const client = await (await database()).connect();
+  const client = await (await openStore()).connect();
   try {
     await client.query("BEGIN");
     const result = await operation(client);
@@ -127,12 +127,12 @@ export function saveEnquiry(value: { id: string }, key: string | null, fingerpri
 
 export type Delivery = { channel: string; state: "pending" | "sending" | "sent" | "failed"; attempts: number };
 export async function deliveries(id: string) {
-  const db = await database();
+  const db = await openStore();
   return (await db.query<Delivery>("SELECT channel,state,attempts FROM vip_boat_deliveries WHERE lead=$1 ORDER BY channel", [id])).rows;
 }
 export async function claimDelivery(channels: string[], now = Date.now()) {
   if (!channels.length) return undefined;
-  const db = await database();
+  const db = await openStore();
   const result = await db.query<{ lead: string; channel: string; token: string; attempts: number }>(`
     WITH next AS (SELECT lead,channel FROM vip_boat_deliveries WHERE state IN ('pending','sending')
       AND channel=ANY($1::text[]) AND due <= $2 ORDER BY due, lead, channel LIMIT 1 FOR UPDATE SKIP LOCKED)
@@ -142,11 +142,11 @@ export async function claimDelivery(channels: string[], now = Date.now()) {
   return result.rows[0];
 }
 export async function finishDelivery(token: string, success: boolean, attempts: number) {
-  const db = await database();
+  const db = await openStore();
   await db.query("UPDATE vip_boat_deliveries SET state=$1,due=$2,token=NULL WHERE state='sending' AND token=$3",
     [success ? "sent" : attempts >= 8 ? "failed" : "pending", Date.now() + Math.min(3600, 15 * 2 ** (attempts - 1)) * 1000, token]);
 }
 export async function retryDelivery(id: string) {
-  const db = await database();
+  const db = await openStore();
   return (await db.query("UPDATE vip_boat_deliveries SET state='pending',attempts=0,due=0 WHERE lead=$1 AND state='failed'", [id])).rowCount;
 }

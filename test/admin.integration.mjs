@@ -57,7 +57,7 @@ const base = "http://127.0.0.1:" + port;
 const log = join(dir, "messenger-test.jsonl");
 let child,
   errors = "";
-async function start() {
+async function start(channels = "email,telegram,max") {
   child = spawn(process.execPath, ["--require", join(root, "test/fixtures/mock-messengers.cjs"), "server.js"], {
     cwd: dir,
     windowsHide: true,
@@ -71,7 +71,7 @@ async function start() {
       VIP_BOAT_DATA_DIR: data,
       VIP_BOAT_SITE_URL: base,
       TEST_DELIVERIES: log,
-      VIP_BOAT_NOTIFY_CHANNELS: "email,telegram,max",
+      VIP_BOAT_NOTIFY_CHANNELS: channels,
       VIP_BOAT_SMTP_URL: "smtp://127.0.0.1:" + smtp.address().port,
       VIP_BOAT_MAIL_FROM: "test@example.invalid",
       VIP_BOAT_MAIL_TO: "test@example.invalid",
@@ -144,7 +144,15 @@ try {
     mkdir(join(data, "leads"), { recursive: true }),
   ]);
   await writeFile(join(data, "vessels/meridian-381.json"), JSON.stringify(legacy));
-  await writeFile(join(data, "leads/" + leadId + ".json"), JSON.stringify(legacyLead));
+  const leadFile = join(data, "leads/" + leadId + ".json");
+  await writeFile(leadFile, "{");
+  await assert.rejects(start(""), /Local server failed to start/);
+  assert.equal(child.exitCode, 1, "Failed migration must stop the production server");
+  await writeFile(leadFile, JSON.stringify(legacyLead));
+  await start("");
+  const imported = await database.pool.query("SELECT payload FROM vip_boat_records WHERE key=$1", ["leads/" + leadId]);
+  assert.deepEqual(imported.rows[0]?.payload, legacyLead, "Startup must import the old volume before the first data request");
+  await stop();
   await start();
   await verifyInitialPassword({base, data, password, database});
   for (const path of ["/admin", "/api/admin/vessels", "/api/admin/enquiries", "/api/admin/uploads"]) {
