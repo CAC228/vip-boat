@@ -218,9 +218,10 @@ try {
     estimate: { ...quote, total: 1 },
     utm_source: "local",
   };
-  testId = (await json("/api/v1/enquiries", "POST", input, { "Idempotency-Key": "identical-attempt-01" }, 201)).id;
+  const retryHeaders = { "Idempotency-Key": randomUUID() };
+  testId = (await json("/api/v1/enquiries", "POST", input, retryHeaders, 201)).id;
   assert.equal(
-    (await json("/api/v1/enquiries", "POST", input, { "Idempotency-Key": "identical-attempt-01" }, 201)).id,
+    (await json("/api/v1/enquiries", "POST", input, retryHeaders, 201)).id,
     testId,
   );
   assert.equal(
@@ -229,7 +230,7 @@ try {
         "/api/v1/enquiries",
         "POST",
         { ...input, name: "Изменено" },
-        { "Idempotency-Key": "identical-attempt-01" },
+        retryHeaders,
       )
     ).status,
     409,
