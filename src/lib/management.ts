@@ -106,14 +106,14 @@ export async function setting(group: Resource, id?: string, publicOnly = false) 
   }
   throw new Problem(404, "Раздел не найден.");
 }
-export function lead(id: string) {
-  const row = record<Lead>("leads/" + id);
+export async function lead(id: string) {
+  const row = await record<Lead>("leads/" + id);
   if (!row) throw new Problem(404, "Заявка не найдена.");
   return {
     status: "new" as const,
     note: "",
     ...row.value,
-    deliveries: deliveries(id),
+    deliveries: await deliveries(id),
     revision: row.revision,
   };
 }
@@ -174,16 +174,16 @@ export async function change(
   const patch = fields(input);
   if (group === "enquiries") {
     if (!id || creating) throw new Problem(405, "Выберите существующую заявку.");
-    const previous = lead(id);
+    const previous = await lead(id);
     const updates = leadUpdate.parse(patch);
     const current = { ...previous, ...updates };
     const { revision: old, deliveries: deliveryState, ...value } = current;
     if (expected !== old) throw new Conflict();
-    return { ...value, deliveries: deliveryState, revision: saveRecord("leads/" + id, value, expected) };
+    return { ...value, deliveries: deliveryState, revision: await saveRecord("leads/" + id, value, expected) };
   }
   if (group === "pricing") {
     if (creating) throw new Problem(405, "Выберите существующую категорию.");
-    const saved = savePricing(pricingSection(id), patch, expected);
+    const saved = await savePricing(pricingSection(id), patch, expected);
     invalidate();
     return saved;
   }
@@ -222,7 +222,7 @@ export async function change(
   const slug = "slug" in value ? value.slug : "";
   if (creating && (await items(group)).some((entry) => entry.slug === slug))
     throw new Problem(409, "Этот адрес уже занят.");
-  const revision = saveRecord(
+  const revision = await saveRecord(
     single ? "settings/" + group : "catalog-" + group + "/" + slug,
     value,
     expected,

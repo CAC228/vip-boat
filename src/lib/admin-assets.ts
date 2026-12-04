@@ -27,8 +27,8 @@ document.addEventListener("submit", async event => {
   } catch (error) { status.textContent = error.message || "Загрузка прервалась. Попробуйте ещё раз."; }
   finally { button.disabled = false; }
 });`;
-export function uploadPanel() {
-  const assets = listUploads().slice(0, 30);
+export async function uploadPanel() {
+  const assets = (await listUploads()).slice(0, 30);
   const recent = assets
     .map((a) => "<li><label>" + escape(a.name) + '<input readonly value="' + escape(a.url) + '"></label></li>')
     .join("");

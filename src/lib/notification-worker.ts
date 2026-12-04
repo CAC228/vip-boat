@@ -48,15 +48,15 @@ async function send(channel: Channel, lead: Lead) {
   if (telegram && !(await response.json()).ok) throw new Error("Delivery declined");
 }
 export async function processDelivery(deliver: typeof send = send) {
-  const job = claimDelivery(enabledChannels());
+  const job = await claimDelivery(enabledChannels());
   if (!job) return;
   try {
-    const lead = record<Lead>("leads/" + job.lead)?.value;
+    const lead = (await record<Lead>("leads/" + job.lead))?.value;
     if (!lead || !Object.hasOwn(channelLabels, job.channel)) throw new Error("Invalid notification");
     await deliver(job.channel as Channel, lead);
-    finishDelivery(job.token, true, job.attempts);
+    await finishDelivery(job.token, true, job.attempts);
   } catch {
-    finishDelivery(job.token, false, job.attempts);
+    await finishDelivery(job.token, false, job.attempts);
   }
 }
 export function startNotifications() {

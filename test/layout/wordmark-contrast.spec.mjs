@@ -22,6 +22,8 @@ test("overlapping text changes color when the browser only supports legacy RGB c
 test("the logo inverts only overlapping type and dark UI, including where both cross a photograph", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
+  // Wait for the header to hydrate before inserting a scene into the page.
+  await expect(logo).toHaveAttribute("data-cutout-ready", "");
   const solid = 0x142830;
   const photo = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#142830" } }).png().toBuffer();
   await page.evaluate(async src => {

@@ -1,4 +1,4 @@
-import { authorize, sameOrigin } from "./admin-auth";
+import { authorize, changePassword, sameOrigin } from "./admin-auth";
 import { statuses, type Lead } from "./admin-schema";
 import {
   change,
@@ -64,13 +64,20 @@ export function endpoint(admin: boolean) {
         },
       });
     try {
+      const path = (await context.params).path;
+      const password = admin && path.length === 1 && path[0] === "password" && request.method === "POST";
       if (admin) {
-        const denied = authorize(request);
+        const denied = await authorize(request, password);
         if (denied) return denied;
         if (request.method !== "GET" && !sameOrigin(request))
           throw new Problem(403, "Источник запроса недопустим.");
       }
-      const path = (await context.params).path;
+      if (password) {
+        const body = await json(request);
+        const field = (name: string) => typeof body[name] === "string" ? body[name] as string : "";
+        await changePassword(field("currentPassword"), field("newPassword"), field("confirmation"), field("setupCode"));
+        return send({ saved: true });
+      }
       const [group, id] = path;
       if (path.length > 2) throw new Problem(404, "Адрес не найден.");
       if (!admin && group === "estimate" && !id && request.method === "POST")
@@ -80,7 +87,7 @@ export function endpoint(admin: boolean) {
       const single = isSetting(group);
       if (single && id && group !== "pricing") throw new Problem(404, "Адрес не найден.");
       if (request.method === "GET") {
-        if (group === "enquiries") return send(id ? lead(id) : enquiries(params));
+        if (group === "enquiries") return send(id ? await lead(id) : await enquiries(params));
         if (single || id) {
           const row = single ? await setting(group, id, !admin) : await item(group, id!);
           if (!admin && "published" in row && !row.published) throw new Problem(404, "Карточка не найдена.");

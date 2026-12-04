@@ -13,7 +13,7 @@ export default async function media(request: NextApiRequest, response: NextApiRe
     return response.status(405).end();
   }
   const name = request.query.file;
-  const asset = typeof name === "string" && assetInfo(name);
+  const asset = typeof name === "string" && await assetInfo(name);
   if (!asset || typeof name !== "string") return response.status(404).end();
   const etag = '"' + name + '"';
   response.setHeader("Content-Type", asset.type);

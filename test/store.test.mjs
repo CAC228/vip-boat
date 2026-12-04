@@ -4,79 +4,90 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import {
-  closeStore,
-  record,
-  saveEnquiry,
-  claimDelivery,
-  finishDelivery,
-  deliveries,
-  retryDelivery,
-  priorEnquiry,
-} from "../src/lib/store.ts";
+import { testDatabase } from "./postgres.mjs";
+import { closeStore, record, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
 
-test("legacy import rolls back on invalid input and a retried delivery keeps its lease", async () => {
+async function isolated(t) {
+  const db = await testDatabase();
   const directory = await mkdtemp(join(tmpdir(), "vip-boat-store-"));
-  const previous = process.env.VIP_BOAT_DATA_DIR;
-  process.env.VIP_BOAT_DATA_DIR = directory;
-  try {
-    await mkdir(join(directory, "leads"));
-    await writeFile(join(directory, "leads/a.json"), '{"id":"a"}');
-    await writeFile(join(directory, "leads/b.json"), "{");
-    assert.throws(() => record("leads/a"), SyntaxError);
-    await writeFile(join(directory, "leads/b.json"), '{"id":"b"}');
-    assert.equal(record("leads/a").value.id, "a");
-    assert.equal(saveEnquiry({ id: "c" }, "same-attempt", "digest", ["email", "max"]), "c");
-    assert.equal(saveEnquiry({ id: "d" }, "same-attempt", "digest", ["email", "max"]), "c");
-    assert.equal(record("leads/d"), undefined);
-    assert.throws(() => priorEnquiry("same-attempt", "different"), /Ключ/);
-    const first = claimDelivery(["email"], 1000);
-    assert.equal(first.channel, "email");
-    assert.equal(claimDelivery(["email"], 1100), undefined);
-    const takeover = claimDelivery(["email"], 130000);
-    finishDelivery(first.token, true, first.attempts);
-    assert.equal(deliveries("c").find((d) => d.channel === "email").state, "sending");
-    finishDelivery(takeover.token, true, takeover.attempts);
-    const failing = claimDelivery(["max"], 0);
-    finishDelivery(failing.token, false, 8);
-    assert.equal(deliveries("c").find((d) => d.channel === "max").state, "failed");
-    assert.equal(retryDelivery("c"), 1);
-    assert.equal(claimDelivery(["max"]).attempts, 1);
-  } finally {
-    closeStore();
-    if (previous === undefined) delete process.env.VIP_BOAT_DATA_DIR;
-    else process.env.VIP_BOAT_DATA_DIR = previous;
+  const previous = { DATABASE_URL: process.env.DATABASE_URL, VIP_BOAT_DATA_DIR: process.env.VIP_BOAT_DATA_DIR };
+  Object.assign(process.env, { DATABASE_URL: db.url, VIP_BOAT_DATA_DIR: directory });
+  t.after(async () => {
+    await closeStore();
+    for (const [k,v] of Object.entries(previous)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+    await db.close();
     await rm(directory, { force: true, recursive: true, maxRetries: 3, retryDelay: 100 });
-  }
+  });
+  return { directory, db };
+}
+
+test("an invalid legacy volume cannot be marked as migrated", async t => {
+  const { directory, db } = await isolated(t);
+  const file = join(directory, "old-data");
+  await writeFile(file, "old volume");
+  process.env.VIP_BOAT_DATA_DIR = file;
+  await assert.rejects(record("media"), error => ["EEXIST", "ENOTDIR"].includes(error.code));
+  const result = await db.pool.query("SELECT to_regclass('vip_boat_migrations') AS relation");
+  assert.equal(result.rows[0].relation, null);
 });
 
-test("upgrading a saved Pauline listing only updates the original description", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "vip-boat-listing-"));
-  const previous = process.env.VIP_BOAT_DATA_DIR;
-  process.env.VIP_BOAT_DATA_DIR = directory;
+test("legacy import rolls back, concurrent enquiries share one receipt and workers keep their leases", async t => {
+  const { directory, db } = await isolated(t);
+  await mkdir(join(directory, "leads"));
+  await writeFile(join(directory, "leads/a.json"), '{"id":"a","name":"Алёна"}');
+  await writeFile(join(directory, "leads/b.json"), "{");
+  await assert.rejects(record("leads/a"), SyntaxError);
+  const failed = await db.pool.query("SELECT to_regclass('vip_boat_records') AS relation");
+  assert.equal(failed.rows[0].relation, null);
+  await writeFile(join(directory, "leads/b.json"), '{"id":"b"}');
+  assert.equal((await record("leads/a")).value.id, "a");
+  assert.deepEqual((await leadPage("АЛЁНА", "new", 1, 10)).items.map(lead=>lead.id), ["a"]);
+  const results = await Promise.all(["c","d","e"].map(id => saveEnquiry({ id }, "same-attempt", "digest", ["email","max"])));
+  const lead = results[0];
+  assert.deepEqual(results, [lead,lead,lead]);
+  for (const id of ["c","d","e"].filter(id => id !== lead)) assert.equal(await record("leads/" + id), undefined);
+  await assert.rejects(priorEnquiry("same-attempt", "different"), /Ключ/);
+  const claims = (await Promise.all([claimDelivery(["email"], 1000), claimDelivery(["email"], 1000)])).filter(Boolean);
+  assert.equal(claims.length, 1);
+  const [first] = claims;
+  const takeover = await claimDelivery(["email"], 130000);
+  await finishDelivery(first.token, true, first.attempts);
+  assert.equal((await deliveries(lead)).find(d => d.channel === "email").state, "sending");
+  await finishDelivery(takeover.token, true, takeover.attempts);
+  const failing = await claimDelivery(["max"], 0);
+  await finishDelivery(failing.token, false, 8);
+  assert.equal(await retryDelivery(lead), 1);
+  assert.equal((await claimDelivery(["max"])).attempts, 1);
+});
+
+test("SQLite migration preserves revisions, receipts and delivery state and runs once", async t => {
+  const { directory } = await isolated(t);
+  const old = "Пример парусной прогулки на Beason 31. В кокпите удобно смотреть на залив, а в каюте есть стол и камбуз.";
+  const custom = "Маршрут по Финскому заливу с остановкой у форта.";
+  const db = new DatabaseSync(join(directory, "vip-boat.sqlite"));
   try {
-    const old = "Пример парусной прогулки на Beason 31. В кокпите удобно смотреть на залив, а в каюте есть стол и камбуз.";
-    const custom = "Маршрут по Финскому заливу с остановкой у форта.";
-    const db = new DatabaseSync(join(directory, "vip-boat.sqlite"));
-    try {
-      db.exec("CREATE TABLE records (key TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL); PRAGMA user_version=1");
-      const insert = db.prepare("INSERT INTO records VALUES (?,?,7)");
-      insert.run("catalog-vessels/pauline", JSON.stringify({ description: old, price: 6000 }));
-      insert.run("sailing/pauline", JSON.stringify({ description: custom }));
-      insert.run("catalog-vessels/another", JSON.stringify({ description: old }));
-    } finally { db.close(); }
-    const updated = record("catalog-vessels/pauline");
-    assert.match(updated.value.description, /^Pauline — парусная яхта Beason 31\./);
-    assert.equal(updated.value.price, 6000);
-    assert.equal(updated.revision, 8);
-    assert.deepEqual(record("sailing/pauline"), { value: { description: custom }, revision: 7 });
-    assert.deepEqual(record("catalog-vessels/another"), { value: { description: old }, revision: 7 });
-    closeStore();
-    assert.deepEqual(record("catalog-vessels/pauline"), updated);
-  } finally {
-    closeStore();
-    if (previous === undefined) delete process.env.VIP_BOAT_DATA_DIR;
-    else process.env.VIP_BOAT_DATA_DIR = previous;
-    await rm(directory, { force: true, recursive: true, maxRetries: 3, retryDelay: 100 });
-  }
+    db.exec("CREATE TABLE records (key TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL); PRAGMA user_version=1");
+    db.exec("CREATE TABLE deliveries (lead TEXT,channel TEXT,state TEXT,attempts INTEGER,due INTEGER,token TEXT)");
+    const insert = db.prepare("INSERT INTO records VALUES (?,?,7)");
+    insert.run("catalog-vessels/pauline", JSON.stringify({ description: old, price: 6000 }));
+    insert.run("sailing/pauline", JSON.stringify({ description: custom }));
+    insert.run("catalog-vessels/another", JSON.stringify({ description: old }));
+    insert.run("receipts/previous", JSON.stringify({ id: "original", fingerprint: "digest" }));
+    db.prepare("INSERT INTO deliveries VALUES (?,?,?,?,?,?)").run("original","email","sent",2,123,null);
+    db.prepare("INSERT INTO deliveries VALUES (?,?,?,?,?,?)").run("original","max","sending",3,2000,"old-lease");
+  } finally { db.close(); }
+  const updated = await record("catalog-vessels/pauline");
+  assert.match(updated.value.description, /^Pauline — парусная яхта Beason 31\./);
+  assert.equal(updated.value.price, 6000);
+  assert.equal(updated.revision, 8);
+  assert.deepEqual(await record("sailing/pauline"), { value: { description: custom }, revision: 7 });
+  assert.deepEqual(await record("catalog-vessels/another"), { value: { description: old }, revision: 7 });
+  assert.equal(await priorEnquiry("previous","digest"), "original");
+  assert.equal(await claimDelivery(["email","max"], 1000), undefined);
+  assert.equal((await claimDelivery(["max"], 2000)).attempts, 4);
+  await closeStore();
+  assert.deepEqual(await record("catalog-vessels/pauline"), updated);
+  assert.equal((await deliveries("original")).find(d=>d.channel==="email").state, "sent");
 });

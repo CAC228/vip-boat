@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
-import { DatabaseSync } from "node:sqlite";
+import { testDatabase } from "./postgres.mjs";
+import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -15,7 +16,9 @@ import { chromium, webkit } from "@playwright/test";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), "vip-boat-admin-test-"));
 const data = join(dir, "private-data");
+const database = await testDatabase();
 const password = randomUUID();
+let initialPassword = "";
 const auth = { Authorization: "Basic " + Buffer.from("admin:" + password).toString("base64") };
 const smtpMessages = [];
 const smtp = createServer((socket) => {
@@ -54,7 +57,7 @@ const base = "http://127.0.0.1:" + port;
 const log = join(dir, "messenger-test.jsonl");
 let child,
   errors = "";
-async function start() {
+async function start(channels = "email,telegram,max") {
   child = spawn(process.execPath, ["--require", join(root, "test/fixtures/mock-messengers.cjs"), "server.js"], {
     cwd: dir,
     windowsHide: true,
@@ -63,11 +66,12 @@ async function start() {
       ...process.env,
       HOSTNAME: "127.0.0.1",
       PORT: String(port),
-      VIP_BOAT_ADMIN_PASSWORD: password,
+      VIP_BOAT_ADMIN_PASSWORD: initialPassword,
+      DATABASE_URL: database.url,
       VIP_BOAT_DATA_DIR: data,
       VIP_BOAT_SITE_URL: base,
       TEST_DELIVERIES: log,
-      VIP_BOAT_NOTIFY_CHANNELS: "email,telegram,max",
+      VIP_BOAT_NOTIFY_CHANNELS: channels,
       VIP_BOAT_SMTP_URL: "smtp://127.0.0.1:" + smtp.address().port,
       VIP_BOAT_MAIL_FROM: "test@example.invalid",
       VIP_BOAT_MAIL_TO: "test@example.invalid",
@@ -140,8 +144,17 @@ try {
     mkdir(join(data, "leads"), { recursive: true }),
   ]);
   await writeFile(join(data, "vessels/meridian-381.json"), JSON.stringify(legacy));
-  await writeFile(join(data, "leads/" + leadId + ".json"), JSON.stringify(legacyLead));
+  const leadFile = join(data, "leads/" + leadId + ".json");
+  await writeFile(leadFile, "{");
+  await assert.rejects(start(""), /Local server failed to start/);
+  assert.equal(child.exitCode, 1, "Failed migration must stop the production server");
+  await writeFile(leadFile, JSON.stringify(legacyLead));
+  await start("");
+  const imported = await database.pool.query("SELECT payload FROM vip_boat_records WHERE key=$1", ["leads/" + leadId]);
+  assert.deepEqual(imported.rows[0]?.payload, legacyLead, "Startup must import the old volume before the first data request");
+  await stop();
   await start();
+  await verifyInitialPassword({base, data, password, database});
   for (const path of ["/admin", "/api/admin/vessels", "/api/admin/enquiries", "/api/admin/uploads"]) {
     assert.equal((await fetch(base + path)).status, 401, path);
   }
@@ -192,10 +205,8 @@ try {
   boat = await json(fleet + "/demo-boat", "PATCH", { published: true }, version(boat.revision));
   assert.ok((await (await call("/arenda-catera/demo-boat")).text()).includes(fields.name));
   assert.ok((await (await call("/sitemap.xml")).text()).includes("/arenda-catera/demo-boat"));
-  const oldStore = new DatabaseSync(join(data, "vip-boat.sqlite"));
-  try {
-    oldStore.prepare("INSERT INTO records VALUES (?,?,?)").run("settings/pricing", JSON.stringify({peak:1.75,decor:9123}), 1);
-  } finally { oldStore.close(); }
+  await database.pool.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1)",
+    ["settings/pricing", JSON.stringify({peak:1.75,decor:9123})]);
   const v = await json("/api/admin/pricing");
   assert.equal(v.peak,1.75);
   assert.equal(v.extras.find(s=>s.id==="decor").price,9123);
@@ -451,7 +462,10 @@ try {
   } finally {
     await browser.close();
   }
-  await verifyCalculatorProfiles({base,password,call,json,version,restart:async()=>{await stop(); await start();}});
+  const restart = async () => { await stop(); await start(); };
+  await verifyCalculatorProfiles({base,password,call,json,version,restart});
+  initialPassword = randomUUID();
+  await verifyPasswordRotation({base,password,restart});
   console.log(
     "OK · durable changes, archive/restore, three isolated transports, public calculator form and native owner form",
   );
@@ -460,6 +474,7 @@ try {
   throw error;
 } finally {
   await stop();
+  await database.close();
   await new Promise((resolve) => smtp.close(resolve));
   await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
