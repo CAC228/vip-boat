@@ -5,9 +5,9 @@ import type { Language } from "@/data/locale";
 import { charismaPlans, charismaSource } from "@/data/showcase";
 
 const copy = {
-  ru: { title: "Планировка судна", open: "Открыть схему в полном размере", example: "Пример планировки яхты CHARISMA II" },
-  en: { title: "Deck plans", open: "Open full-size plan", example: "Sample deck plan of CHARISMA II" },
-  zh: { title: "甲板平面图", open: "查看完整图纸", example: "CHARISMA II 游艇的甲板示例" },
+  ru: { title: "Планировка судна", open: "Открыть схему в полном размере", credit: "На схеме — яхта CHARISMA II" },
+  en: { title: "Deck plans", open: "Open full-size plan", credit: "Deck plan of CHARISMA II" },
+  zh: { title: "甲板平面图", open: "查看完整图纸", credit: "CHARISMA II 游艇甲板平面图" },
 };
 
 export function VesselPlans({ plans, language }: {
@@ -33,7 +33,7 @@ export function VesselPlans({ plans, language }: {
         <i className="gallery-expand" aria-hidden="true" />
       </a>
       {charismaPlans.some(plan => plan.photo === selected.href) &&
-        <p className="media-credit">{labels.example} · <a href={charismaSource} target="_blank" rel="noreferrer">NAU Yachts ↗</a></p>}
+        <p className="media-credit">{labels.credit} · <a href={charismaSource} target="_blank" rel="noreferrer">NAU Yachts ↗</a></p>}
     </section>
   );
 }

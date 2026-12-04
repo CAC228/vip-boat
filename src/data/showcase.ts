@@ -36,7 +36,7 @@ export const vesselExamples: VesselMedia[] = [
 
 export const sailingExamples: SailingListing[] = [{
   slug: "pauline", name: "Парусная яхта Pauline", capacity: 10, price: 5000, length: "9,41",
-  description: "Пример парусной прогулки на Beason 31. В кокпите удобно смотреть на залив, а в каюте есть стол и камбуз.",
+  description: "Pauline — парусная яхта Beason 31. Из кокпита открывается вид на залив, а в каюте есть стол и камбуз.",
   images: [assets + "pauline.webp", assets + "pauline-cockpit.webp"],
 }];
 

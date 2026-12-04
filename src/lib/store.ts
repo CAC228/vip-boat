@@ -34,7 +34,15 @@ function migrate(db: DatabaseSync, root: string) {
           if (file.isFile() && file.name.endsWith(".json")) importFile(group + "/" + file.name.slice(0, -5));
         }
       }
-      db.exec("PRAGMA user_version = 1");
+    }
+    if (version === 0 || version === 1) {
+      // Older editors could save a copy of the original listing along with a price change.
+      db.prepare(`UPDATE records SET payload=json_set(payload,'$.description',?), revision=revision+1
+        WHERE key IN ('sailing/pauline','catalog-vessels/pauline') AND json_extract(payload,'$.description')=?`).run(
+        "Pauline — парусная яхта Beason 31. Из кокпита открывается вид на залив, а в каюте есть стол и камбуз.",
+        "Пример парусной прогулки на Beason 31. В кокпите удобно смотреть на залив, а в каюте есть стол и камбуз.",
+      );
+      db.exec("PRAGMA user_version = 2");
     }
     db.exec("COMMIT");
   } catch (error) {
@@ -56,7 +64,7 @@ function database() {
   try {
     db.exec("PRAGMA busy_timeout=10000");
     db.function("casefold", { deterministic: true }, (value) => String(value ?? "").toLowerCase());
-    if (db.prepare("PRAGMA user_version").get()?.user_version !== 1) migrate(db, root);
+    if (Number(db.prepare("PRAGMA user_version").get()?.user_version) < 2) migrate(db, root);
     db.exec("PRAGMA journal_mode=WAL");
     db.exec(`CREATE TABLE IF NOT EXISTS deliveries (
       lead TEXT NOT NULL, channel TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending',

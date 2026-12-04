@@ -9,23 +9,23 @@ import { InteriorHeading } from "./InteriorHeading";
 
 export type CatalogQuery = Record<string, string | string[] | undefined>;
 const text = {
-  ru: { guests: "Сколько гостей?", example: "Например, 50", deck: "Палубы", sort: "Сортировка", any: "Все",
+  ru: { guests: "Сколько гостей?", guestHint: "Любое число", deck: "Палубы", sort: "Сортировка", any: "Все",
     oneDeck: "Однопалубные", twoDecks: "Двухпалубные", premium: "Премиум", recommended: "Рекомендуемые",
     lower: "Сначала дешевле", higher: "Сначала дороже", apply: "Показать суда", reset: "Сбросить", more: "Ещё фильтры",
     results: "Найдено судов", empty: "Подходящих судов нет", retry: "Измените параметры или сбросьте фильтры.",
-    layout: "Планировка и рассадка показаны для примера.", size: "Судов на странице", columns: "Карточек в ряду",
+    layout: "Число мест зависит от формата. Рассадку для вашей группы уточнит менеджер.", size: "Судов на странице", columns: "Карточек в ряду",
     type: "Тип судна", pager: "Страницы каталога", pick: "Подобрать парусную яхту" },
-  en: { guests: "Guests in your group", example: "For example, 50", deck: "Decks", sort: "Sort by", any: "Any",
+  en: { guests: "Guests in your group", guestHint: "Any number", deck: "Decks", sort: "Sort by", any: "Any",
     oneDeck: "Single deck", twoDecks: "Two decks", premium: "Premium", recommended: "Recommended",
     lower: "Lowest price first", higher: "Highest price first", apply: "Show vessels", reset: "Reset", more: "More filters",
     results: "Matching vessels", empty: "No vessels match", retry: "Change the filters or clear your selection.",
-    layout: "Decks and seating are shown for illustration.", size: "Vessels per page", columns: "Cards per row",
+    layout: "Capacity depends on the event format. Our team can confirm seating for your group.", size: "Vessels per page", columns: "Cards per row",
     type: "Vessel type", pager: "Catalog pages", pick: "Find a sailing yacht" },
-  zh: { guests: "同行宾客人数", example: "例如，50", deck: "甲板", sort: "排序", any: "不限",
+  zh: { guests: "同行宾客人数", guestHint: "不限人数", deck: "甲板", sort: "排序", any: "不限",
     oneDeck: "单层甲板", twoDecks: "双层甲板", premium: "高端", recommended: "推荐",
     lower: "价格从低到高", higher: "价格从高到低", apply: "查看船只", reset: "重置", more: "更多筛选",
     results: "匹配的船只", empty: "暂无符合条件的船只", retry: "请调整或清除筛选条件。",
-    layout: "甲板与座位布局为演示示例。", size: "每页船只", columns: "每行卡片",
+    layout: "可容纳人数取决于活动形式。工作人员可为您确认座位安排。", size: "每页船只", columns: "每行卡片",
     type: "船只类型", pager: "目录页码", pick: "咨询帆船" },
 } as const;
 
@@ -84,7 +84,7 @@ export function FleetCatalog({ section, vessels, query, language }: {
         <div className="catalog-layout">
           <aside>
             <form className="catalog-filters" action={path} method="get">
-              <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" list={ships ? "fleet-party-sizes" : undefined} defaultValue={guests} placeholder={labels.example} /></label>
+              <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" list={ships ? "fleet-party-sizes" : undefined} defaultValue={guests} placeholder={labels.guestHint} /></label>
               {ships && <datalist id="fleet-party-sizes">{[10, 30, 50, 100, 150].map(size => <option key={size} value={size} />)}</datalist>}
               <label>{labels.sort}<select name="sort" defaultValue={sort}>
                 <option value="">{labels.recommended}</option><option value="price-asc">{labels.lower}</option><option value="price-desc">{labels.higher}</option>

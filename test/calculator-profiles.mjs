@@ -108,6 +108,7 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
     const calc = customer.locator("#estimate-drawer");
     const hours = calc.getByLabel("Часов", { exact: true });
     assert.equal(await hours.inputValue(), "3");
+    assert.doesNotMatch(await calc.locator(".estimate__header p").innerText(), /демонстрац|тестов|прототип/i);
     assert.deepEqual(await hours.locator("option").allTextContents(), ["3", "4", "5", "6"]);
     assert.equal(await calc.locator("[name=catering]").count(), 0);
     await calc.locator("[name=date]").fill(selection.date);
@@ -184,12 +185,14 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
       await mobile.goto(base + "/en/arenda-catera/demo-boat#estimate");
       const mobileCalc = mobile.locator("#estimate-drawer");
       await mobileCalc.getByRole("checkbox", { name: /Onboard instructor/ }).waitFor();
+      assert.doesNotMatch(await mobileCalc.locator(".estimate__header p").innerText(), /\b(demo|test|sample)\b/i);
       assert.equal(await mobileCalc.getByRole("checkbox", { name: /Photographer/ }).count(), 0);
       assert.ok(await mobileCalc.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
       const sailingPage = await mobile.goto(base + "/zh/arenda-parusnyh-yacht/pauline#estimate");
       assert.equal(sailingPage.status(), 200);
       const sailCalc = mobile.locator("#estimate-drawer[open]");
       await sailCalc.getByRole("radio", { name: /宴会/ }).waitFor();
+      assert.doesNotMatch(await sailCalc.locator(".estimate__header p").innerText(), /演示|示例|测试/);
       assert.deepEqual(
         await sailCalc.locator("input[name=catering]").evaluateAll((ns) => ns.map((n) => n.value)),
         ["none", "banquet"],

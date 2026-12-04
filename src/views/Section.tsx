@@ -110,7 +110,7 @@ export default async function Section({ language, params }: SectionProps & { lan
       <InteriorHeading title={documents[section]} />
       <div className="interior-content document-page">
         <p>{documentPreviews[section]}</p>
-        <p className="media-credit">Предварительная информация для прототипа. Утверждённая редакция появится здесь после согласования.</p>
+        <p className="media-credit">Здесь приведена краткая информация. <Link href="/contacts">Запросить полный текст документа</Link></p>
       </div>
     </>
     );
@@ -121,7 +121,7 @@ export default async function Section({ language, params }: SectionProps & { lan
     <>
       <InteriorHeading title={page.title} subtitle={page.description} />
       {section === "prodazha-yacht" ? <SaleSection /> : section === "news" ? (
-        <div className="interior-content"><p>Материалы для раздела готовятся.</p></div>
+        <div className="interior-content"><p>Публикаций пока нет.</p></div>
       ) : (
         <div className="interior-content">
           <article className="editorial-feature">
