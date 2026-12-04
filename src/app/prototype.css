@@ -253,3 +253,7 @@ body:has(.enquire-dialog[open], .contact-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.estimate__extra span, .estimate__lines dt { min-width: 0; overflow-wrap: anywhere; }
+.estimate__extra span:last-child { text-align: right; }
+.estimate__extra small { display: block; color: var(--ink-soft); }

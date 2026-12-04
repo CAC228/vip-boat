@@ -1,0 +1,479 @@
+import { serviceEditor, parseServices } from "./admin-calculators";
+import type { ExtraService } from "./estimate";
+import { documents } from "@/data/editorial";
+import { fleetSections } from "@/data/rental";
+import { vesselFilters } from "@/data/fleet-filters";
+import { blockTable, escape, vesselEditors, type InvalidInput } from "./admin-layout";
+import { photoKey } from "./media";
+import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
+import { type Resource } from "./management";
+
+type Kind = "text" | "number" | "decimal" | "area" | "lines" | "choice";
+type Field = {
+  key: string;
+  label: string;
+  kind: Kind;
+  choices?: Record<string, string>;
+  required?: boolean;
+  range?: [number, number];
+};
+type Section = { title: string; fields: Field[] };
+const field = (key: string, label: string, kind: Kind = "text", required = false): Field => ({
+  key,
+  label,
+  kind,
+  required,
+});
+const select = (key: string, label: string, choices: Record<string, string>): Field => ({
+  key,
+  label,
+  kind: "choice",
+  choices,
+});
+const panel = (title: string, ...fields: Field[]): Section => ({ title, fields });
+const fleetChoices = Object.fromEntries(Object.entries(fleetSections).map(([k, v]) => [k, v.title]));
+const addresses = panel(
+  "Публикация",
+  field("slug", "Адрес карточки латиницей", "text", true),
+  select("published", "Видимость на сайте", { true: "Опубликовано", false: "Скрыто" }),
+);
+const title = field("name", "Название", "text", true);
+const description = field("description", "Описание", "area");
+const translated = (language: string, label: string) =>
+  panel(
+    label,
+    field("name." + language, "Название", "text", language === "ru"),
+    field("description." + language, "Описание", "area", language === "ru"),
+    field("duration." + language, "Продолжительность"),
+  );
+const article = [
+  addresses,
+  translated("ru", "Русский"),
+  translated("en", "English"),
+  translated("zh", "中文"),
+  panel("Материалы", field("image", "Обложка", "text", true), field("menu", "Ссылка на меню")),
+];
+const fee = (key: string, name: string) => field(key, name, "number", true);
+const hoursField = (key: string, label: string): Field => ({
+  ...field(key, label, "number", true),
+  range: [1, 24],
+});
+const multiplier = (key: string, name: string) => field(key, name, "decimal", true);
+const sections: Partial<Record<Resource, Section[]>> = {
+  vessels: [
+    addresses,
+    panel(
+      "Основное",
+      title,
+      select("section", "Категория", fleetChoices),
+      field("capacity", "Гостей на борту", "number", true),
+      field("length", "Длина, м"),
+      fee("price", "Тариф за час, ₽"),
+      field("priceOld", "Цена до скидки, ₽/ч", "number"),
+      description,
+      field("amenities", "Удобства, по одному в строке", "lines"),
+    ),
+    panel(
+      "Компоновка",
+      select("configuration.decks", "Палубы", { "": "Не указано", "1": "Одна", "2": "Две" }),
+      select("configuration.premium", "Премиум", { "": "Не указано", true: "Да", false: "Нет" }),
+      ...Object.entries({
+        banquet: "Мест на банкете",
+        buffet: "Мест на фуршете",
+        tables: "Столы",
+        chairs: "Стулья",
+      }).map(([k, v]) => field("configuration." + k, v, "number")),
+    ),
+    panel(
+      "Фото и видео",
+      field("photos", "Фотографии экстерьера, первая — обложка", "lines"),
+      field("interiorPhotos", "Фотографии интерьера", "lines"),
+      field("previewVideo", "Превью, MP4 или WebM"),
+      field("video", "Видеообзор, файл или ссылка VK/RuTube"),
+      field("tour", "3D-тур, ссылка HTTPS"),
+    ),
+    panel(
+      "Причал",
+      field("pier.name", "Название причала"),
+      field("pier.lat", "Широта", "decimal"),
+      field("pier.lon", "Долгота", "decimal"),
+      field("pierVideo", "Видеообзор причала"),
+    ),
+  ],
+  partners: [
+    addresses,
+    panel(
+      "Партнёр",
+      title,
+      description,
+      field("photos", "Фотографии, по одной в строке", "lines"),
+      field("video", "Видеообзор"),
+    ),
+    panel(
+      "Меню",
+      field("menus.banquet", "Банкетное меню"),
+      field("menus.reception", "Фуршетное меню"),
+      field("menus.lunch", "Обеды"),
+    ),
+  ],
+  sales: [
+    addresses,
+    panel(
+      "Предложение",
+      title,
+      field("meta", "Характеристики", "text", true),
+      field("price", "Цена", "text", true),
+      field("image", "Фотография", "text", true),
+      field("href", "Ссылка на предложение", "text", true),
+    ),
+  ],
+  routes: article,
+  events: article,
+  catering: article,
+  cruises: article,
+  site: [
+    panel(
+      "Первый экран",
+      field("city", "Город", "text", true),
+      field("heroTitle.0", "Верхняя строка заголовка", "text", true),
+      field("heroTitle.1", "Основная строка заголовка", "text", true),
+      field("heroText", "Подзаголовок", "area", true),
+      field("heroPhotos", "Фотографии слайдера, по одной в строке", "lines", true),
+    ),
+    panel(
+      "Контакты",
+      field("phone", "Телефон", "text", true),
+      field("email", "Электронная почта"),
+      field("socialLines", "Соцсети, название и ссылка через |", "lines"),
+    ),
+  ],
+  media: [
+    panel("Главная", field("social", "Видео на главной"), field("reviews", "Отзывы в Яндекс Картах")),
+    panel(
+      "Круизы",
+      field("cruisePhotos", "Фотографии круизов, по одной в строке", "lines"),
+      field("cruiseVideo", "Видео круизов"),
+    ),
+    panel("Документы", ...Object.entries(documents).map(([k, v]) => field("documents." + k, v))),
+  ],
+  landing: [
+    panel(
+      "Вступление",
+      field("introTitle", "Заголовок, две строки", "lines", true),
+      field("introText", "Текст", "area", true),
+      field("occasions", "Поводы, по одному в строке", "lines"),
+    ),
+    panel(
+      "Продажа яхт",
+      field("saleTitle", "Заголовок, две строки", "lines", true),
+      field("saleText", "Текст", "area", true),
+      field("saleImage", "Фотография", "text", true),
+    ),
+  ],
+  pricing: [
+    panel(
+      "Длительность аренды",
+      hoursField("minHours", "Минимум часов"),
+      hoursField("maxHours", "Максимум часов"),
+    ),
+    panel(
+      "Коэффициенты аренды",
+      multiplier("peak", "Высокий сезон · 10 июня — 5 июля"),
+      multiplier("season", "Сезон · 22 мая — 13 сентября"),
+      multiplier("weekend", "Пятница — воскресенье"),
+      multiplier("evening", "До 08:00 и с 18:00"),
+    ),
+    panel(
+      "Кейтеринг",
+      select("buffetEnabled", "Фуршет", { true: "Доступен", false: "Скрыт" }),
+      select("banquetEnabled", "Банкет", { true: "Доступен", false: "Скрыт" }),
+      fee("buffetPerGuest", "Фуршет, ₽ с гостя"),
+      fee("buffetMinimum", "Минимум за фуршет, ₽"),
+      fee("banquetPerGuest", "Банкет, ₽ с гостя"),
+      fee("banquetMinimum", "Минимум за банкет, ₽"),
+    ),
+  ],
+};
+
+type ObjectData = Record<string, unknown>;
+function child(value: unknown, key: string) {
+  return value && typeof value === "object" ? (value as ObjectData)[key] : undefined;
+}
+const read = (row: ObjectData, path: string) => path.split(".").reduce<unknown>(child, row);
+const lines = (raw: string) =>
+  raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+const strings = (raw: unknown) => (Array.isArray(raw) ? raw.map(String) : []);
+const stamp = (name: string, value: string) =>
+  '<input type="hidden" name="' + name + '" value="' + escape(value) + '">';
+
+const repeating = {
+  reasons: {
+    title: "Преимущества",
+    columns: {
+      kicker: "Надзаголовок",
+      first: "Первая строка",
+      second: "Вторая строка",
+      text: "Текст",
+      image: "Фотография",
+    },
+  },
+  vesselTypes: { title: "Категории флота", columns: { title: "Название", text: "Текст", href: "Ссылка" } },
+  reviews: { title: "Отзывы", columns: { name: "Имя гостя", text: "Отзыв" } },
+  saleSteps: { title: "Этапы покупки", columns: { title: "Название", text: "Описание" } },
+};
+function repeatValues(group: string, keys: string[], form: URLSearchParams) {
+  return form
+    .getAll(group + "." + keys[0])
+    .map((_, i) => Object.fromEntries(keys.map((k) => [k, form.getAll(group + "." + k)[i]?.trim() ?? ""])))
+    .filter((row) => Object.values(row).some(Boolean));
+}
+function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
+  return Object.entries(repeating)
+    .map(([group, spec]) => {
+      const row = (values: ObjectData) =>
+        "<div data-editor-row>" +
+        Object.entries(spec.columns)
+          .map(
+            ([k, label]) =>
+              "<label>" +
+              label +
+              (k === "text"
+                ? '<textarea name="' +
+                  group +
+                  "." +
+                  k +
+                  '">' +
+                  escape(String(values[k] ?? "")) +
+                  "</textarea>"
+                : '<input name="' + group + "." + k + '" value="' + escape(String(values[k] ?? "")) + '">') +
+              "</label>",
+          )
+          .join("") +
+        '<button type="button" data-editor-action="remove">Удалить строку</button></div>';
+      const values: ObjectData[] = draft
+        ? repeatValues(group, Object.keys(spec.columns), draft)
+        : (data[group] as ObjectData[]) || [];
+      return (
+        "<fieldset data-editor><legend>" +
+        spec.title +
+        "</legend><div data-editor-rows>" +
+        values.map(row).join("") +
+        "</div><template>" +
+        row({}) +
+        '</template><button type="button" data-editor-action="add">Добавить строку</button></fieldset>'
+      );
+    })
+    .join("");
+}
+export function renderFields(
+  group: Resource,
+  row: ObjectData,
+  draft?: URLSearchParams,
+  invalid?: InvalidInput,
+) {
+  const values = { ...row };
+  if (group === "vessels") {
+    const interior = new Set(strings(row.interiorImages).map(photoKey));
+    values.photos = strings(row.images).filter((p) => !interior.has(photoKey(p)));
+    values.interiorPhotos = row.interiorImages;
+    values.tour = row.tourUrl;
+  }
+  if (group === "site" && Array.isArray(row.socials))
+    values.socialLines = row.socials.map((s) => s.label + " | " + s.href);
+  function control(f: Field) {
+    const raw = read(values, f.key);
+    const value = draft?.get(f.key) ?? (Array.isArray(raw) ? raw.join("\n") : String(raw ?? ""));
+    const props =
+      ' name="' +
+      f.key +
+      '"' +
+      (f.required ? " required" : "") +
+      (f.range ? ` min="${f.range[0]}" max="${f.range[1]}"` : "") +
+      (f.key === "slug" && row.slug ? " readonly" : "");
+    const label = "<label>" + escape(f.label);
+    if (f.choices)
+      return (
+        label +
+        "<select" +
+        props +
+        ">" +
+        Object.entries(f.choices)
+          .map(
+            ([id, name]) =>
+              '<option value="' +
+              escape(id) +
+              '"' +
+              (id === value ? " selected" : "") +
+              ">" +
+              escape(name) +
+              "</option>",
+          )
+          .join("") +
+        "</select></label>"
+      );
+    if (f.kind === "area" || f.kind === "lines")
+      return label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea></label>";
+    const numeric = f.kind === "number" || f.kind === "decimal";
+    return (
+      label +
+      "<input" +
+      props +
+      (numeric ? ' type="number" step="' + (f.kind === "number" ? "1" : "any") + '"' : "") +
+      ' value="' +
+      escape(value) +
+      '"></label>'
+    );
+  }
+  const main = (sections[group] ?? [])
+    .map(
+      (s) =>
+        "<fieldset><legend>" +
+        escape(s.title) +
+        '</legend><div class="fields">' +
+        s.fields.map(control).join("") +
+        "</div></fieldset>",
+    )
+    .join("");
+  if (group === "pricing") return serviceEditor(row.extras as ExtraService[], draft) + main;
+  if (group === "landing") return main + repeatEditors(row, draft);
+  if (group !== "vessels") return main;
+  const tags = draft ? draft.getAll("tags") : strings(row.tags);
+  const selectedSection = draft?.get("section") ?? row.section ?? "arenda-yachty";
+  const filters = Object.entries(vesselFilters)
+    .map(([section, choices]) =>
+      choices.length
+        ? '<div data-tags="' +
+          section +
+          '"' +
+          (section === selectedSection ? "" : " hidden") +
+          ">" +
+          choices
+            .map(
+              (tag) =>
+                '<label><input type="checkbox" name="tags" value="' +
+                escape(tag.id) +
+                '"' +
+                (tags.includes(tag.id) ? " checked" : "") +
+                (section === selectedSection ? "" : " disabled") +
+                "> " +
+                escape(tag.text.ru) +
+                "</label>",
+            )
+            .join("") +
+          "</div>"
+        : "",
+    )
+    .join("");
+  return (
+    main +
+    '<fieldset class="tags"><legend>Фильтры каталога</legend>' +
+    filters +
+    "</fieldset>" +
+    vesselEditors(
+      {
+        descriptionBlocks: row.descriptionBlocks as VesselDescriptionBlock[],
+        deckPlans: row.deckPlans as VesselDeckPlan[],
+      },
+      draft,
+      invalid,
+    )
+  );
+}
+
+export function parseFields(group: Resource, form: URLSearchParams) {
+  if (group === "pricing" && form.get("inherit") === "1") return { inherit: true };
+  if (group === "pricing" && !form.has("calculatorEditor")) {
+    const oldKeys = [
+      "peak",
+      "season",
+      "weekend",
+      "evening",
+      "serving",
+      "decor",
+      "photographer",
+      "buffetPerGuest",
+      "buffetMinimum",
+      "banquetPerGuest",
+      "banquetMinimum",
+    ];
+    return Object.fromEntries(
+      oldKeys
+        .filter((key) => form.has(key))
+        .map((key) => [key, form.get(key)?.trim() ? Number(form.get(key)) : null]),
+    );
+  }
+  const output: ObjectData = {};
+  for (const section of sections[group] ?? [])
+    for (const f of section.fields) {
+      const raw = form.get(f.key)?.trim() ?? "";
+      let value: unknown = raw;
+      if (f.kind === "lines") value = lines(raw);
+      if (f.kind === "number" || f.kind === "decimal" || f.key === "configuration.decks")
+        value = raw === "" ? undefined : Number(raw);
+      if (
+        f.key === "published" ||
+        f.key === "configuration.premium" ||
+        f.key === "buffetEnabled" ||
+        f.key === "banquetEnabled"
+      )
+        value = raw === "" ? undefined : raw === "true";
+      const [parent, key] = f.key.split(".");
+      if (key) {
+        const nested = (output[parent] ??= {}) as ObjectData;
+        if (value !== "" && value !== undefined) nested[key] = value;
+      } else output[parent] = value;
+    }
+  if (group === "pricing") output.extras = parseServices(form);
+  if (group === "vessels") {
+    const { photos, interiorPhotos, tour } = output;
+    delete output.photos;
+    delete output.interiorPhotos;
+    delete output.tour;
+    output.priceOld ??= null;
+    const inside = new Map(strings(interiorPhotos).map((p) => [photoKey(p), p]));
+    const all = new Map([...strings(photos), ...inside.values()].map((p) => [photoKey(p), p]));
+    output.images = [...all.values()];
+    output.interiorImages = [...all].filter(([key]) => inside.has(key)).map(([, value]) => value);
+    output.tourUrl = tour;
+    output.tags = form.getAll("tags");
+    if (!Object.keys(output.pier as ObjectData).length) output.pier = null;
+    output.descriptionBlocks = form
+      .getAll("blockTitle")
+      .map((title, i) => ({
+        title: title.trim(),
+        text: form.getAll("blockText")[i]?.trim(),
+        photo: form.getAll("blockPhoto")[i]?.trim(),
+        table: blockTable(form.getAll("blockTable")[i] ?? "", i),
+      }))
+      .filter((b) => b.title || b.text || b.photo || b.table);
+    output.deckPlans = form
+      .getAll("planTitle")
+      .map((title, i) => ({ title: title.trim(), photo: form.getAll("planPhoto")[i]?.trim() }))
+      .filter((p) => p.title || p.photo);
+  } else if (group === "landing") {
+    for (const [key, spec] of Object.entries(repeating))
+      output[key] = repeatValues(key, Object.keys(spec.columns), form);
+  } else if (group === "site") {
+    output.heroTitle = [child(output.heroTitle, "0"), child(output.heroTitle, "1")];
+    output.socials = strings(output.socialLines).map((line) => {
+      const at = line.indexOf("|");
+      return { label: at < 0 ? "" : line.slice(0, at).trim(), href: line.slice(at + 1).trim() };
+    });
+    delete output.socialLines;
+  } else if (["routes", "catering", "events", "cruises"].includes(group)) {
+    for (const key of ["name", "description", "duration"]) {
+      const loc = output[key] as ObjectData;
+      if (key === "duration" && !Object.keys(loc).length) {
+        output.duration = undefined;
+        continue;
+      }
+      loc.en ??= loc.ru;
+      loc.zh ??= loc.ru;
+    }
+  }
+  return output;
+}
+export { stamp };

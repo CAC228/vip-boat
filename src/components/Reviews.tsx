@@ -1,10 +1,10 @@
-import { reviews, site } from "@/data/site";
-import { readMediaSettings } from "@/lib/content";
+import { readMediaSettings, readSite, readLanding } from "@/lib/content";
 import { Reveal } from "./Reveal";
 
 export async function Reviews() {
+  const { reviews } = await readLanding();
   const settings = await readMediaSettings();
-  const reviewsUrl = settings.reviews || "https://yandex.ru/maps/?text=" + encodeURIComponent("Vip Boat vip-boat.ru " + site.phone);
+  const reviewsUrl = settings.reviews || "https://yandex.ru/maps/?text=" + encodeURIComponent("Vip Boat vip-boat.ru " + (await readSite()).phone);
   return (
     <section className="reviews">
       <Reveal>

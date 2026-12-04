@@ -1,17 +1,77 @@
-export const rentalExtras = [
-  { id: "serving", label: "Сервировка", price: 5000 },
-  { id: "decor", label: "Оформление палубы", price: 10000 },
-  { id: "photographer", label: "Фотограф", price: 8000 },
-] as const;
+export type CateringOption = "none" | "buffet" | "banquet";
+export type ServiceUnit = "booking" | "hour" | "guest";
+export type ExtraService = {
+  id: string;
+  label: string;
+  en?: string;
+  zh?: string;
+  price: number;
+  unit: ServiceUnit;
+  enabled: boolean;
+};
 
-export const cateringOptions = [
-  { id: "none", label: "Без кейтеринга", perGuest: 0, minimum: 0 },
-  { id: "buffet", label: "Фуршет", perGuest: 2200, minimum: 20000 },
-  { id: "banquet", label: "Банкет", perGuest: 3200, minimum: 35000 },
-] as const;
+export type CalculatorConfig = {
+  minHours: number;
+  maxHours: number;
+  peak: number;
+  season: number;
+  weekend: number;
+  evening: number;
+  buffetEnabled: boolean;
+  buffetPerGuest: number;
+  buffetMinimum: number;
+  banquetEnabled: boolean;
+  banquetPerGuest: number;
+  banquetMinimum: number;
+  extras: ExtraService[];
+};
 
-export type CateringOption = typeof cateringOptions[number]["id"];
-export type ExtraId = typeof rentalExtras[number]["id"];
+export type PublishedCalculator = CalculatorConfig & { revision: number };
+
+export const defaultCalculator: CalculatorConfig = {
+  minHours: 1,
+  maxHours: 12,
+  peak: 1.5,
+  season: 1.25,
+  weekend: 1.1,
+  evening: 1.12,
+  buffetEnabled: true,
+  buffetPerGuest: 2200,
+  buffetMinimum: 20000,
+  banquetEnabled: true,
+  banquetPerGuest: 3200,
+  banquetMinimum: 35000,
+  extras: [
+    {
+      id: "serving",
+      label: "Сервировка",
+      en: "Table setup",
+      zh: "餐桌布置",
+      price: 5000,
+      unit: "booking",
+      enabled: true,
+    },
+    {
+      id: "decor",
+      label: "Оформление палубы",
+      en: "Deck décor",
+      zh: "甲板装饰",
+      price: 10000,
+      unit: "booking",
+      enabled: true,
+    },
+    {
+      id: "photographer",
+      label: "Фотограф",
+      en: "Photographer",
+      zh: "摄影师",
+      price: 8000,
+      unit: "booking",
+      enabled: true,
+    },
+  ],
+};
+
 export type RentalPricing = {
   price: number;
   capacity: number;
@@ -24,44 +84,89 @@ export type RentalSelection = {
   hours: number;
   guests: number;
   catering: CateringOption;
-  extras: ExtraId[];
+  extras: string[];
 };
+
+export function nextRentalStart(now: Date): Pick<RentalSelection, "date" | "hour"> {
+  const nextHour = new Date(now.getTime());
+  nextHour.setUTCMinutes(60, 0, 0);
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(nextHour);
+  const { year, month, day, hour } = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return { date: `${year}-${month}-${day}`, hour: Number(hour) };
+}
+
+export function serviceLabel(
+  service: Pick<ExtraService, "label" | "en" | "zh">,
+  language: "ru" | "en" | "zh",
+) {
+  return language === "ru" ? service.label : service[language] || service.label;
+}
+
+export function cateringOptions(config: CalculatorConfig) {
+  const options: { id: CateringOption; perGuest: number; minimum: number }[] = [
+    { id: "none", perGuest: 0, minimum: 0 },
+  ];
+  if (config.buffetEnabled)
+    options.push({ id: "buffet", perGuest: config.buffetPerGuest, minimum: config.buffetMinimum });
+  if (config.banquetEnabled)
+    options.push({ id: "banquet", perGuest: config.banquetPerGuest, minimum: config.banquetMinimum });
+  return options;
+}
 
 export function cateringCapacity(vessel: RentalPricing, format: CateringOption) {
   if (format === "none") return vessel.capacity;
   return Math.min(vessel.capacity, vessel.configuration?.[format] ?? vessel.capacity);
 }
 
-// Prototype coefficients inspired by the tariff table, separate from published base rates.
-function rate(base: number, hour: Date) {
+function rate(base: number, hour: Date, config: CalculatorConfig) {
   const monthDay = (hour.getUTCMonth() + 1) * 100 + hour.getUTCDate();
-  const season = monthDay >= 610 && monthDay <= 705 ? 1.5 : monthDay >= 522 && monthDay <= 913 ? 1.25 : 1;
-  const weekend = [0, 5, 6].includes(hour.getUTCDay()) ? 1.1 : 1;
-  const evening = hour.getUTCHours() < 8 || hour.getUTCHours() >= 18 ? 1.12 : 1;
+  const season =
+    monthDay >= 610 && monthDay <= 705 ? config.peak : monthDay >= 522 && monthDay <= 913 ? config.season : 1;
+  const weekend = [0, 5, 6].includes(hour.getUTCDay()) ? config.weekend : 1;
+  const evening = hour.getUTCHours() < 8 || hour.getUTCHours() >= 18 ? config.evening : 1;
   return Math.round(base * season * weekend * evening);
 }
 
-export function estimateRental(vessel: RentalPricing, selection: RentalSelection) {
+export function estimateRental(
+  vessel: RentalPricing,
+  selection: RentalSelection,
+  config = defaultCalculator,
+) {
   const { date, hour, hours, guests } = selection;
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !Number.isInteger(hour) || hour < 0 || hour > 23 ||
-    !Number.isInteger(hours) || hours < 1 || hours > 12 ||
-    !Number.isInteger(guests) || guests < 1 || guests > cateringCapacity(vessel, selection.catering)
-  ) return null;
+    !Number.isInteger(hour) ||
+    hour < 0 ||
+    hour > 23 ||
+    !Number.isInteger(hours) ||
+    hours < config.minHours ||
+    hours > config.maxHours ||
+    !Number.isInteger(guests) ||
+    guests < 1 ||
+    guests > cateringCapacity(vessel, selection.catering)
+  )
+    return null;
 
-  const firstHour = new Date(`${date}T00:00:00.000Z`);
+  const firstHour = new Date(date + "T00:00:00.000Z");
   if (!Number.isFinite(firstHour.getTime()) || firstHour.toISOString().slice(0, 10) !== date) return null;
-  const catering = cateringOptions.find(({ id }) => id === selection.catering);
+  const catering = cateringOptions(config).find((option) => option.id === selection.catering);
   if (!catering) return null;
 
+  const selected = new Set(selection.extras);
+  const services = config.extras.filter((service) => service.enabled && selected.has(service.id));
+  if (services.length !== selected.size) return null;
+  const extras = services.map(({ id, label, en, zh, unit, price: unitPrice }) => {
+    const quantity = unit === "hour" ? hours : unit === "guest" ? guests : 1;
+    return { id, label, en, zh, unit, unitPrice, quantity, price: unitPrice * quantity };
+  });
   firstHour.setUTCHours(hour);
   let hire = 0;
   for (let offset = 0; offset < hours; offset++) {
-    hire += rate(vessel.price, new Date(firstHour.getTime() + offset * 3600000));
+    hire += rate(vessel.price, new Date(firstHour.getTime() + offset * 3600000), config);
   }
   const food = Math.max(catering.minimum, catering.perGuest * guests);
-  const extras = rentalExtras.filter(({ id }) => selection.extras.includes(id));
-  const total = hire + food + extras.reduce((sum, { price }) => sum + price, 0);
-  return { hire, food, extras, total };
+  return { hire, food, extras, total: hire + food + extras.reduce((sum, item) => sum + item.price, 0) };
 }

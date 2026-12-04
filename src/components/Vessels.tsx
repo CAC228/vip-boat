@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { vessels } from "@/data/site";
+import { readLanding } from "@/lib/content";
 import { Reveal } from "./Reveal";
 
 /** «Три типа судов — любой повод на воде» */
-export function Vessels() {
+export async function Vessels() {
+  const { vesselTypes: vessels } = await readLanding();
+  if (!vessels.length) return null;
   return (
     <section className="vessels">
       <Reveal>

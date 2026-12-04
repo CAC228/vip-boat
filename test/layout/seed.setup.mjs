@@ -10,7 +10,7 @@ setup("save replacement media through the local admin", async ({ page, request }
       await form.locator(`[name="${name}"]`).fill(value);
     }
     await form.getByRole("button", { name: "Сохранить", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Изменения сохранены");
+    await expect(page.getByRole("status").filter({hasText:"Изменения сохранены"})).toContainText("Изменения сохранены");
   }
 
   const portrait = "/media/showcase/meridian-tour.mp4";
@@ -22,7 +22,7 @@ setup("save replacement media through the local admin", async ({ page, request }
   await save("?boat=kalifornia-62", "#boats", { previewVideo: square, video: "/layout-fixtures/square.webm" });
   await save("?partner=vi-group", "#partners", { video: portrait });
   await save("?partner=eva-catering", "#partners", { video: rutube });
-  await save("", "#media", { social: square, cruiseVideo: "/media/showcase/meridian-preview.mp4" });
+  await save("?section=media", "#media", { social: square, cruiseVideo: "/media/showcase/meridian-preview.mp4" });
   await save("?boat=moulin-rouge", "#boats", {
     photos: "/media/moulin-rouge-480.webp",
     interiorPhotos: "",

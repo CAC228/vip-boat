@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { manifesto } from "@/data/site";
-import { fleet } from "@/data/rental";
+import { fleetContent, readLanding } from "@/lib/content";
 import { Reveal } from "./Reveal";
 
 const stats = [
@@ -9,26 +8,28 @@ const stats = [
   { section: "arenda-teplohoda", label: "Теплоходы" },
 ] as const;
 
-export function Manifesto() {
+export async function Manifesto() {
+  const { introTitle, introText } = await readLanding();
+  const counts = await Promise.all(stats.map(async stat => (await fleetContent(stat.section)).length));
   return (
     <section className="manifesto" id="intro">
       <Reveal>
         <h2 className="manifesto__title">
-          {manifesto.title[0]}
+          {introTitle[0]}
           <br />
-          {manifesto.title[1]}
+          {introTitle[1]}
         </h2>
       </Reveal>
       <div className="manifesto__row">
         <Reveal delay={100}>
-          <p className="manifesto__text">{manifesto.text}</p>
+          <p className="manifesto__text">{introText}</p>
         </Reveal>
         <ul className="stats">
           {stats.map((s, i) => (
             <li key={s.label}>
               <Reveal delay={150 + i * 100}>
                 <Link href={"/" + s.section} prefetch={false}>
-                  <b>{fleet[s.section].length}</b><span>{s.label} →</span>
+                  <b>{counts[i]}</b><span>{s.label} →</span>
                 </Link>
               </Reveal>
             </li>

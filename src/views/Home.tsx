@@ -12,12 +12,12 @@ import { Reviews } from "@/components/Reviews";
 import { SocialVideos } from "@/components/SocialVideos";
 import { Photo } from "@/components/Photo";
 import { BoatCard } from "@/components/rental/BoatCard";
-import { editorial, isEditorialSection } from "@/data/editorial";
-import { fleet, isFleetSection } from "@/data/rental";
+import { isEditorialSection } from "@/data/editorial";
+import { isFleetSection } from "@/data/rental";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { categories, site } from "@/data/site";
 import { pageMetadata } from "@/lib/metadata";
-import { fleetContent, readSailing } from "@/lib/content";
+import { fleetContent, editorialContent } from "@/lib/content";
 
 const content = {
   ru: { title: site.fullName, description: site.description },
@@ -25,12 +25,6 @@ const content = {
   zh: { title: "圣彼得堡游艇与船只租赁 | Vip Boat", description: "在圣彼得堡租赁游艇、快艇或宴会船，开启专属水上之旅。" },
 };
 
-const catalogCategories = categories.map(category => {
-  const section = category.href.slice(1);
-  if (isFleetSection(section)) return { ...category, count: fleet[section].length };
-  if (isEditorialSection(section)) return { ...category, count: editorial[section].items.length };
-  return category;
-});
 
 export function homeMetadata(language: Language) {
   return pageMetadata(language, "/", content[language].title, content[language].description);
@@ -43,9 +37,9 @@ export default async function Home({ language }: { language: Language }) {
       fleetContent("arenda-yachty"), fleetContent("arenda-catera"), fleetContent("arenda-teplohoda"),
     ]);
     const fleets = [
-      { section: "/arenda-yachty", title: copy.yachts, vessel: yachts[5] },
+      { section: "/arenda-yachty", title: copy.yachts, vessel: yachts[5] ?? yachts[0] },
       { section: "/arenda-catera", title: copy.boats, vessel: motorboats[0] },
-      { section: "/arenda-teplohoda", title: copy.ships, vessel: ships[1] },
+      { section: "/arenda-teplohoda", title: copy.ships, vessel: ships[1] ?? ships[0] },
     ];
     return (
       <>
@@ -61,7 +55,7 @@ export default async function Home({ language }: { language: Language }) {
         <section className="interior-content" id="fleet">
           <h2 className="h2 fleet-preview">{copy.fleet}</h2>
           <div className="cards fleet-grid fleet-preview localized-home">
-            {fleets.map(({ section, vessel, title }) => (
+            {fleets.filter(item => item.vessel).map(({ section, vessel, title }) => (
               <div key={section}><Link className="link-arrow" href={localized(language, section)}>{title} →</Link><BoatCard vessel={vessel} language={language} /></div>
             ))}
           </div>
@@ -69,16 +63,23 @@ export default async function Home({ language }: { language: Language }) {
       </>
     );
   }
-  const [sailing, yachts] = await Promise.all([readSailing(), fleetContent("arenda-yachty")]);
-  const homeCategories = catalogCategories.map(category => category.href === "/arenda-parusnyh-yacht" ?
-    { ...category, count: sailing.length || undefined, image: sailing[0]?.images[0] ?? "" } : category);
+  const yachts = await fleetContent("arenda-yachty");
+  const homeCategories = await Promise.all(categories.map(async category => {
+    const section = category.href.slice(1);
+    if (isFleetSection(section)) {
+      const vessels = await fleetContent(section);
+      return { ...category, count: vessels.length, image: section === "arenda-parusnyh-yacht" ? vessels[0]?.images[0] ?? category.image : category.image };
+    }
+    if (isEditorialSection(section)) return { ...category, count: (await editorialContent(section)).items.length };
+    return category;
+  }));
   return (
     <>
       <Hero />
       <CategoryStrip categories={homeCategories} />
       <Manifesto />
       <Reasons />
-      <FeaturedBoats yachts={yachts} />
+      {yachts.length > 0 && <FeaturedBoats yachts={yachts} />}
       <Vessels />
       <CategoryTiles categories={homeCategories} />
       <BoatsCatalog yachts={yachts} />

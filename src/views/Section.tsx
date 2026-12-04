@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { site } from "@/data/site";
 import { editorial, documents, documentPreviews, isEditorialSection } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { pageMetadata } from "@/lib/metadata";
@@ -11,7 +10,7 @@ import { EnquireForm } from "@/components/EnquireForm";
 import { SaleSection } from "@/components/SaleSection";
 import { Photo } from "@/components/Photo";
 import { enquiryText } from "@/data/enquiries";
-import { fleetPaths, readMediaSettings } from "@/lib/content";
+import { fleetPaths, readMediaSettings, readSite } from "@/lib/content";
 import { FavoritesList } from "@/components/rental/Favorites";
 
 export type SectionProps = { params: Promise<{ section: string }> };
@@ -47,7 +46,7 @@ export async function sectionMetadata(language: Language, params: SectionProps["
     return pageMetadata(language, "/izbrannoe", copy.favorites, copy.favorites + " | Vip Boat", { draft: true });
   } else if (section === "contacts") {
     title = copy.contact;
-    description = `Vip Boat · ${site.phone}`;
+    description = `Vip Boat · ${(await readSite()).phone}`;
   } else if (language === "ru" && isSupplementary(section)) {
     ({ title, description } = supplementary[section]);
   } else if (language === "ru" && Object.hasOwn(documents, section)) {
@@ -78,11 +77,13 @@ export default async function Section({ language, params }: SectionProps & { lan
       </div>
     </>
   );
+  const site = await readSite();
   if (section === "contacts") return (
     <>
       <InteriorHeading home={home} title={copy.contact} />
       <div className="interior-content contact-page">
         <a href={site.phoneHref}>{site.phone}</a>
+        {site.email && <a href={"mailto:" + site.email}>{site.email}</a>}
         <p>{site.legal.owner}</p>
         <div className="editorial-actions">{site.socials.slice(0, 2).map(item => <a key={item.label} className="link-arrow" href={item.href}>{item.label} ↗</a>)}</div>
       </div>
@@ -109,7 +110,7 @@ export default async function Section({ language, params }: SectionProps & { lan
       <InteriorHeading title={documents[section]} />
       <div className="interior-content document-page">
         <p>{documentPreviews[section]}</p>
-        <p className="media-credit">Предварительная информация для прототипа. Утверждённая редакция появится здесь после согласования.</p>
+        <p className="media-credit">Здесь приведена краткая информация. <Link href="/contacts">Запросить полный текст документа</Link></p>
       </div>
     </>
     );
@@ -120,7 +121,7 @@ export default async function Section({ language, params }: SectionProps & { lan
     <>
       <InteriorHeading title={page.title} subtitle={page.description} />
       {section === "prodazha-yacht" ? <SaleSection /> : section === "news" ? (
-        <div className="interior-content"><p>Материалы для раздела готовятся.</p></div>
+        <div className="interior-content"><p>Публикаций пока нет.</p></div>
       ) : (
         <div className="interior-content">
           <article className="editorial-feature">

@@ -3,7 +3,7 @@ import { BoatDetail } from "@/components/rental/BoatDetail";
 import { EditorialPage } from "@/components/rental/EditorialPage";
 import { editorial, isEditorialSection } from "@/data/editorial";
 import { allVessels, isFleetSection, vesselDescription } from "@/data/rental";
-import { findVessel } from "@/lib/content";
+import { findVessel, editorialContent } from "@/lib/content";
 import type { Language } from "@/data/locale";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -31,7 +31,7 @@ export async function detailMetadata(language: Language, params: DetailProps["pa
     }
   }
   if (isEditorialSection(section)) {
-    const item = editorial[section].items.find(entry => entry.slug === slug);
+    const item = (await editorialContent(section)).items.find(entry => entry.slug === slug);
     if (item) {
       return pageMetadata(language, path, `${item.name[language]} | Vip Boat`, item.description[language], {
         image: { asset: item.image, alt: item.name[language] },
@@ -47,7 +47,7 @@ export default async function Detail({ language, params }: DetailProps & { langu
     const vessel = await findVessel(section, slug);
     if (vessel) return <BoatDetail vessel={vessel} language={language} />;
   }
-  if (isEditorialSection(section) && editorial[section].items.some(item => item.slug === slug)) {
+  if (isEditorialSection(section) && (await editorialContent(section)).items.some(item => item.slug === slug)) {
     return <EditorialPage section={section} language={language} slug={slug} />;
   }
   notFound();

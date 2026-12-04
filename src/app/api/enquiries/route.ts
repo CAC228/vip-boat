@@ -1,50 +1,51 @@
-import { randomUUID } from "node:crypto";
-import { consentDocuments, enquiryText } from "@/data/enquiries";
 import { isLanguage, localized } from "@/data/locale";
-import { writeJson } from "@/lib/store";
-import { readUrlEncoded } from "@/lib/urlencoded";
-import { campaignParams } from "@/lib/campaign";
-
-const maxBody = 24 * 1024;
-const ownerFields = [["boat", 100], ["type", 70], ["capacity", 7], ["pier", 150], ["rate", 80], ["photos", 800]] as const;
+import { enquiryText } from "@/data/enquiries";
+import { acceptEnquiry } from "@/lib/enquiry-service";
+import { Problem, fields, problem } from "@/lib/management";
+import { readBody, readUrlEncoded } from "@/lib/urlencoded";
 
 export async function POST(request: Request) {
+  const json = request.headers.get("content-type")?.split(";")[0] === "application/json";
+  const wantsJson = json || request.headers.get("accept")?.includes("application/json");
   if (request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403 });
-  const form = await readUrlEncoded(request, maxBody);
-  if (!form) return new Response(null, { status: 400 });
-  const locale = form.get("language") ?? "";
-  const language = isLanguage(locale) ? locale : "ru";
-  const wantsJson = request.headers.get("accept")?.includes("application/json");
-  const success = () => {
-    const location = localized(language, "/spasibo");
-    return wantsJson ? Response.json({ location }) : new Response(null, { status: 303, headers: { Location: location } });
-  };
-  if (form.get("website")?.trim()) return success();
-
-  const value = (key: string) => form.get(key)?.trim() ?? "";
-  const name = value("name"), contact = value("contact"), message = value("message"), estimate = value("estimate");
-  const owner = form.get("kind") === "owner";
-  const boat = Object.fromEntries(ownerFields.map(([key]) => [key, value(key)]));
-  const consent = consentDocuments.every(([key]) => form.get(key) === "1");
-  const invalidOwner = owner && (!boat.boat || !boat.type || !boat.pier || !/^[1-9]\d{0,6}$/.test(boat.capacity) ||
-    ownerFields.some(([key, limit]) => boat[key].length > limit));
-  if (!name || name.length > 80 || !contact || contact.length > 120 || message.length > 800 || estimate.length > 3000 ||
-    !consent || invalidOwner) {
-    return wantsJson ? Response.json({ error: enquiryText[language].failure }, { status: 400 }) :
-      new Response(enquiryText[language].failure, { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  }
-
-  const createdAt = new Date();
-  const id = String(createdAt.getTime()) + "-" + randomUUID();
-  const campaign = campaignParams(form);
+  let language: "ru" | "en" | "zh" = "ru";
   try {
-    await writeJson("leads/" + id, { id, createdAt: createdAt.toISOString(), language, name, contact, message, estimate,
-      consent: consentDocuments.map(([key]) => key), ...(owner ? { boat } : {}),
-      ...(campaign.size ? { campaign: Object.fromEntries(campaign) } : {}) });
+    let form: URLSearchParams | null;
+    if (json) {
+      const body = await readBody(request, 24 * 1024);
+      if (body === null) throw new Problem(413, "Слишком большая заявка.");
+      let input;
+      try {
+        input = JSON.parse(body);
+      } catch {
+        throw new Problem(400, "Некорректный JSON.");
+      }
+      form = new URLSearchParams();
+      for (const [k, v] of Object.entries(fields(input))) {
+        if (k === "estimate") form.set(k, JSON.stringify(v));
+        else if (typeof v === "string" || typeof v === "number") form.set(k, String(v));
+        else if (v === true) form.set(k, "1");
+      }
+    } else form = await readUrlEncoded(request, 24 * 1024);
+    if (!form) throw new Problem(400, "Проверьте формат заявки.");
+    const locale = form.get("language") ?? "";
+    language = isLanguage(locale) ? locale : "ru";
+    form.set("language", language);
+    const id = form.get("website")?.trim()
+      ? undefined
+      : await acceptEnquiry(form, request.headers.get("idempotency-key"));
+    const location = localized(language, "/spasibo");
+    return wantsJson
+      ? Response.json({ id, location }, { status: json ? 201 : 200, headers: { "Cache-Control": "no-store" } })
+      : new Response(null, { status: 303, headers: { Location: location } });
   } catch (error) {
-    console.error("Could not save an enquiry", (error as NodeJS.ErrnoException).code);
-    return wantsJson ? Response.json({ error: enquiryText[language].failure }, { status: 503 }) :
-      new Response(enquiryText[language].failure, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    const failure = problem(error);
+    const status = !json && failure.status === 422 ? 400 : failure.status;
+    return wantsJson
+      ? Response.json(
+          { error: enquiryText[language].failure, ...(json ? { detail: failure.message } : {}) },
+          { status },
+        )
+      : new Response(enquiryText[language].failure, { status });
   }
-  return success();
 }

@@ -4,9 +4,9 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import sharp from "sharp";
 import { isFleetSection, vesselDescription } from "@/data/rental";
-import { site } from "@/data/site";
-import { findVessel } from "@/lib/content";
+import { readSite, findVessel } from "@/lib/content";
 import { rub } from "@/lib/img";
+import { assetInfo, uploadDir } from "@/lib/uploads";
 import { responsivePhoto } from "@/lib/media";
 
 export const runtime = "nodejs";
@@ -56,12 +56,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sec
     y -= titleSize + 6;
   }
 
-  const asset = vessel.images[0];
+  const asset = vessel.images[0] ?? "";
   const variants = responsivePhoto(asset, "");
   const photo = variants?.srcSet.split(", ").at(-1)?.split(" ")[0] || asset;
-  if (/^\/media\/[\w.-]+\.(?:webp|jpe?g|png)$/i.test(photo)) {
+  const uploaded = photo.startsWith("/uploads/") ? photo.slice("/uploads/".length) : "";
+  const coverFile = uploaded && assetInfo(uploaded)?.type.startsWith("image/") ? join(uploadDir(), uploaded) :
+    /^\/media\/(?:showcase\/)?[\w.-]+\.(?:webp|jpe?g|png)$/i.test(photo) ? join(process.cwd(), "public", photo.slice(1)) : undefined;
+  if (coverFile) {
     try {
-      const converted = await sharp(join(process.cwd(), "public", photo.slice(1))).resize(1014, 480, { fit: "cover" }).jpeg({ quality: 84 }).toBuffer();
+      const converted = await sharp(coverFile).resize(1014, 480, { fit: "cover" }).jpeg({ quality: 84 }).toBuffer();
       const embedded = await doc.embedJpg(converted);
       page.drawImage(embedded, { x: left, y: y - 245, width, height: 240 });
       y -= 273;
@@ -91,7 +94,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sec
     draw(line + (index === availableLines - 1 && lines.length > availableLines ? "…" : ""), y - index * 17, 12);
   }
   page.drawLine({ start: { x: left, y: 93 }, end: { x: left + width, y: 93 }, thickness: 1, color: accent });
-  draw(site.phone + "  ·  vip-boat.ru", 65, 12, accent);
+  draw((await readSite()).phone + "  ·  vip-boat.ru", 65, 12, accent);
   const body = new Uint8Array(await doc.save());
   return new Response(body, {
     headers: {

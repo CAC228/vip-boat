@@ -1,0 +1,140 @@
+import { authorize, sameOrigin } from "./admin-auth";
+import { statuses, type Lead } from "./admin-schema";
+import {
+  change,
+  fields,
+  isResource,
+  isSetting,
+  item,
+  items,
+  lead,
+  problem,
+  Problem,
+  setting,
+  version,
+} from "./management";
+import { leadPage } from "./store";
+import { readBody } from "./urlencoded";
+import { quote } from "./enquiry-service";
+
+export type Context = { params: Promise<{ path: string[] }> };
+export function pages(params: URLSearchParams) {
+  function number(name: string, initial: number, max: number) {
+    const raw = params.get(name);
+    if (raw === null) return initial;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 1 || value > max)
+      throw new Problem(400, "Проверьте параметры списка.");
+    return value;
+  }
+  return { page: number("page", 1, 1000000), limit: number("limit", 30, 200) };
+}
+export function enquiries(params: URLSearchParams) {
+  const { page, limit } = pages(params);
+  const status = params.get("status") || "";
+  if (status && !Object.hasOwn(statuses, status)) throw new Problem(400, "Неизвестный статус.");
+  return leadPage<Lead>((params.get("q") || "").trim().slice(0, 160), status, page, limit);
+}
+async function json(request: Request) {
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
+    throw new Problem(415, "Нужен Content-Type application/json.");
+  const text = await readBody(request, 256 * 1024);
+  if (text === null) throw new Problem(413, "Слишком большой запрос.");
+  try {
+    return fields(JSON.parse(text));
+  } catch {
+    throw new Problem(400, "Проверьте формат JSON.");
+  }
+}
+
+export function endpoint(admin: boolean) {
+  return async (request: Request, context: Context) => {
+    const headers = {
+      "Cache-Control": admin ? "private, no-store" : "no-store",
+      "X-Content-Type-Options": "nosniff",
+    };
+    const send = (body: unknown, status = 200) =>
+      Response.json(body, {
+        status,
+        headers: {
+          ...headers,
+          ...(admin && body && typeof body === "object" && "revision" in body
+            ? { ETag: '"' + body.revision + '"' }
+            : {}),
+        },
+      });
+    try {
+      if (admin) {
+        const denied = authorize(request);
+        if (denied) return denied;
+        if (request.method !== "GET" && !sameOrigin(request))
+          throw new Problem(403, "Источник запроса недопустим.");
+      }
+      const path = (await context.params).path;
+      const [group, id] = path;
+      if (path.length > 2) throw new Problem(404, "Адрес не найден.");
+      if (!admin && group === "estimate" && !id && request.method === "POST")
+        return send(await quote(await json(request)));
+      if (!isResource(group) || (!admin && group === "enquiries")) throw new Problem(404, "Раздел не найден.");
+      const params = new URL(request.url).searchParams;
+      const single = isSetting(group);
+      if (single && id && group !== "pricing") throw new Problem(404, "Адрес не найден.");
+      if (request.method === "GET") {
+        if (group === "enquiries") return send(id ? lead(id) : enquiries(params));
+        if (single || id) {
+          const row = single ? await setting(group, id, !admin) : await item(group, id!);
+          if (!admin && "published" in row && !row.published) throw new Problem(404, "Карточка не найдена.");
+          const data = { ...row };
+          if (!admin) {
+            Reflect.deleteProperty(data, "revision");
+            Reflect.deleteProperty(data, "published");
+          }
+          return send(data);
+        }
+        const { page, limit } = pages(params);
+        const section = params.get("section"),
+          query = params.get("q")?.trim().toLowerCase();
+        const rows = (await items(group)).filter(
+          (row) =>
+            (admin || row.published) &&
+            (!section || ("section" in row && section === row.section)) &&
+            (!query ||
+              row.slug.includes(query) ||
+              (typeof row.name === "string" ? row.name : row.name.ru).toLowerCase().includes(query)),
+        );
+        return send({
+          page,
+          limit,
+          total: rows.length,
+          items: rows.slice((page - 1) * limit, page * limit).map((row) => {
+            if (admin) return row;
+            const { published, revision, ...data } = row;
+            void published;
+            void revision;
+            return data;
+          }),
+        });
+      }
+      if (!admin) throw new Problem(405, "Метод недоступен.");
+      const creating = request.method === "POST";
+      if (creating && (single || id || group === "enquiries"))
+        throw new Problem(405, "Этот раздел не поддерживает создание.");
+      if (request.method === "DELETE" && (single || !id || group === "enquiries"))
+        throw new Problem(405, "Архивирование недоступно.");
+      const revision = creating ? 0 : version(request.headers.get("if-match"));
+      return send(
+        await change(
+          group,
+          id,
+          request.method === "DELETE" ? { published: false } : await json(request),
+          revision,
+          creating,
+        ),
+        creating ? 201 : 200,
+      );
+    } catch (error) {
+      const failure = problem(error);
+      return send({ error: failure.message }, failure.status);
+    }
+  };
+}

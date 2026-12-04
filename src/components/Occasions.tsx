@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { extraNav, occasions } from "@/data/site";
+import { readLanding } from "@/lib/content";
+import { extraNav } from "@/data/site";
 import { Reveal } from "./Reveal";
 import { EnquireButton } from "./EnquireButton";
 
 /** «Для любого повода» + быстрые ссылки на события, круизы и кейтеринг */
-export function Occasions() {
+export async function Occasions() {
+  const { occasions } = await readLanding();
   return (
     <section id="events" className="build">
       <Reveal>

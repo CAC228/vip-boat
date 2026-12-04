@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { editorial, type EditorialSection } from "@/data/editorial";
+import { type EditorialSection } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
-import { readMediaSettings } from "@/lib/content";
+import { readMediaSettings, editorialContent } from "@/lib/content";
 import { EnquireButton } from "../EnquireButton";
 import { ExternalMedia } from "../ExternalMedia";
 import { MediaCarousel } from "../MediaCarousel";
@@ -10,13 +10,13 @@ import { CateringPartners } from "./CateringPartners";
 import { InteriorHeading } from "./InteriorHeading";
 
 const copy = {
-  ru: { details: "Подробнее", menu: "Скачать пример меню", choose: "Подобрать судно", format: "Обсудить формат" },
-  en: { details: "View details", menu: "Download sample menu (RU)", choose: "Explore the fleet", format: "Discuss the event" },
-  zh: { details: "查看详情", menu: "下载菜单样本（俄语）", choose: "选择船只", format: "咨询活动安排" },
+  ru: { details: "Подробнее", menu: "Скачать меню", choose: "Подобрать судно", format: "Обсудить формат" },
+  en: { details: "View details", menu: "Download menu (in Russian)", choose: "Explore the fleet", format: "Discuss the event" },
+  zh: { details: "查看详情", menu: "下载菜单（俄语）", choose: "选择船只", format: "咨询活动安排" },
 };
 
 export async function EditorialPage({ section, language, slug }: { section: EditorialSection; language: Language; slug?: string }) {
-  const collection = editorial[section];
+  const collection = await editorialContent(section);
   const labels = copy[language];
   const nav = interfaceText[language];
   const selected = collection.items.find(item => item.slug === slug);

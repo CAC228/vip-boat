@@ -6,6 +6,9 @@ const nextConfig = {
   output: 'standalone',
   // Each locale has its own root layout and document language.
   experimental: { globalNotFound: true },
+  async rewrites() {
+    return [{ source: "/uploads/:file", destination: "/api/media/:file" }];
+  },
   async redirects() {
     return [{
       source: "/product-category/routes/marshrut-petrovskaya-venetsiya",

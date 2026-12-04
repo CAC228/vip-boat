@@ -95,8 +95,7 @@ const motorboats = examples("arenda-catera", [
   { slug: "montferrand", name: "Катер «Монферран»", capacity: 10, price: 26000 },
 ]);
 
-// A fleet sample for review. Layout and banquet figures without operator confirmation
-// belong to the prototype and are labelled as such on ship cards.
+// The operator confirms seating capacity for each event layout.
 const ships = examples("arenda-teplohoda", [
   {
     slug: "siesta", name: "Теплоход «Сиеста»", capacity: 30, price: 14500,
