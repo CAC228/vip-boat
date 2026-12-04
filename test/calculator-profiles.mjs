@@ -103,11 +103,14 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
       ],
     );
 
-    const customer = await browser.newPage();
+    const customer = await browser.newPage({ timezoneId: "America/Los_Angeles" });
+    await customer.clock.setFixedTime(new Date("2026-12-31T20:45:00Z"));
     await customer.goto(base + "/arenda-catera/demo-boat#estimate");
     const calc = customer.locator("#estimate-drawer");
     const hours = calc.getByLabel("Часов", { exact: true });
     assert.equal(await hours.inputValue(), "3");
+    assert.equal(await calc.locator("[name=date]").inputValue(), "2027-01-01");
+    assert.equal(await calc.getByLabel("Начало", { exact: true }).inputValue(), "0");
     assert.doesNotMatch(await calc.locator(".estimate__header p").innerText(), /демонстрац|тестов|прототип/i);
     assert.deepEqual(await hours.locator("option").allTextContents(), ["3", "4", "5", "6"]);
     assert.equal(await calc.locator("[name=catering]").count(), 0);
@@ -180,11 +183,15 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
     try {
       const mobile = await phone.newPage({
         viewport: { width: 360, height: 800 },
+        timezoneId: "Asia/Shanghai",
         httpCredentials: { username: "admin", password },
       });
+      await mobile.clock.setFixedTime(new Date("2027-01-01T18:35:00Z"));
       await mobile.goto(base + "/en/arenda-catera/demo-boat#estimate");
       const mobileCalc = mobile.locator("#estimate-drawer");
       await mobileCalc.getByRole("checkbox", { name: /Onboard instructor/ }).waitFor();
+      assert.equal(await mobileCalc.locator("[name=date]").inputValue(), "2027-01-01");
+      assert.equal(await mobileCalc.getByLabel("Departure", { exact: true }).inputValue(), "22");
       assert.doesNotMatch(await mobileCalc.locator(".estimate__header p").innerText(), /\b(demo|test|sample)\b/i);
       assert.equal(await mobileCalc.getByRole("checkbox", { name: /Photographer/ }).count(), 0);
       assert.ok(await mobileCalc.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));

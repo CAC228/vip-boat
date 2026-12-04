@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { Language } from "@/data/locale";
-import { cateringCapacity, cateringOptions, estimateRental, serviceLabel, type PublishedCalculator, type RentalPricing, type RentalSelection } from "@/lib/estimate";
+import { cateringCapacity, cateringOptions, estimateRental, nextRentalStart, serviceLabel, type PublishedCalculator, type RentalPricing, type RentalSelection } from "@/lib/estimate";
 import { rub } from "@/lib/img";
 import type { EnquireQuote } from "../EnquireForm";
 
@@ -38,14 +38,13 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
 }) {
   const copy = text[language];
   const guestField = useRef<HTMLSelectElement>(null);
-  const [selection, setSelection] = useState<RentalSelection>({
-    date: "2027-06-17",
-    hour: 16,
+  const [selection, setSelection] = useState<RentalSelection>(() => ({
+    ...nextRentalStart(new Date()),
     hours: Math.max(config.minHours, Math.min(2, config.maxHours)),
     guests: Math.min(8, vessel.capacity),
     catering: "none",
     extras: [],
-  });
+  }));
   const meals = cateringOptions(config);
   const services = config.extras.filter(service => service.enabled);
   const estimate = estimateRental(vessel, selection, config);
