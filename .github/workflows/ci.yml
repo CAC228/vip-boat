@@ -17,6 +17,17 @@ jobs:
   ci:
     name: Lint Build Audit Docker
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vip_boat_checks
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      VIP_BOAT_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/vip_boat_checks
 
     steps:
       - name: Checkout repository
@@ -36,11 +47,17 @@ jobs:
       - name: ESLint
         run: npm run lint
 
+      - name: Test pricing and PostgreSQL migration
+        run: npm test
+
       - name: Build
         run: npm run build
 
       - name: Install layout audit browsers
         run: npx playwright install --with-deps chromium webkit
+
+      - name: Test admin, password rotation and API
+        run: npm run test:admin
 
       - name: Audit layout in Chromium and WebKit
         run: npm run audit:layout

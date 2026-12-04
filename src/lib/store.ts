@@ -1,214 +1,152 @@
 import { randomUUID } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
-import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
+import pg, { type Pool, type PoolClient } from "pg";
+import { migrate } from "./postgres-migration.ts";
 
 export class Conflict extends Error {
-  constructor(message = "Запись изменилась. Откройте свежую версию перед сохранением.") {
-    super(message);
-  }
+  constructor(message = "Запись изменилась. Откройте свежую версию перед сохранением.") { super(message); }
 }
 
-type Entry = { payload: string; revision: number };
-let connection: { root: string; db: DatabaseSync } | undefined;
+const shared = globalThis as typeof globalThis & { vipBoatPostgres?: { pool: Pool; ready: Promise<Pool> } };
 
-function migrate(db: DatabaseSync, root: string) {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    db.exec(
-      "CREATE TABLE IF NOT EXISTS records (key TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL)",
-    );
-    const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version === 0) {
-      const insert = db.prepare("INSERT INTO records VALUES (?, ?, 1)");
-      const importFile = (key: string) => {
-        const payload = readFileSync(join(root, key + ".json"), "utf8").replace(/^\uFEFF/, "");
-        JSON.parse(payload);
-        insert.run(key, payload);
-      };
-      if (existsSync(join(root, "media.json"))) importFile("media");
-      for (const group of ["vessels", "partners", "sailing", "leads"]) {
-        const directory = join(root, group);
-        if (!existsSync(directory)) continue;
-        for (const file of readdirSync(directory, { withFileTypes: true })) {
-          if (file.isFile() && file.name.endsWith(".json")) importFile(group + "/" + file.name.slice(0, -5));
-        }
-      }
-    }
-    if (version === 0 || version === 1) {
-      // Older editors could save a copy of the original listing along with a price change.
-      db.prepare(`UPDATE records SET payload=json_set(payload,'$.description',?), revision=revision+1
-        WHERE key IN ('sailing/pauline','catalog-vessels/pauline') AND json_extract(payload,'$.description')=?`).run(
-        "Pauline — парусная яхта Beason 31. Из кокпита открывается вид на залив, а в каюте есть стол и камбуз.",
-        "Пример парусной прогулки на Beason 31. В кокпите удобно смотреть на залив, а в каюте есть стол и камбуз.",
-      );
-      db.exec("PRAGMA user_version = 2");
-    }
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
+function database(): Promise<Pool> {
+  if (shared.vipBoatPostgres) return shared.vipBoatPostgres.ready;
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString && !process.env.PGHOST) throw new Error("Set DATABASE_URL or PGHOST for Vip Boat PostgreSQL");
+  const pool = new pg.Pool({ connectionString, max: 8, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
+  pool.on("error", (e: NodeJS.ErrnoException) => console.error("VIP Boat PostgreSQL connection error", e.code));
+  const ready = pool.connect().then(async client => {
+    try { await migrate(client, resolve(process.env.VIP_BOAT_DATA_DIR || "data")); }
+    finally { client.release(); }
+    return pool;
+  }).catch(async error => {
+    if (shared.vipBoatPostgres?.pool === pool) delete shared.vipBoatPostgres;
+    await pool.end();
     throw error;
-  }
+  });
+  shared.vipBoatPostgres = { pool, ready };
+  return ready;
 }
 
-export function closeStore() {
-  connection?.db.close();
-  connection = undefined;
+export async function closeStore() {
+  const store = shared.vipBoatPostgres;
+  if (!store) return;
+  delete shared.vipBoatPostgres;
+  const pool = await store.ready;
+  await pool.end();
 }
 
-function database() {
-  const root = resolve(process.env.VIP_BOAT_DATA_DIR || "data");
-  if (connection?.root === root) return connection.db;
-  mkdirSync(root, { recursive: true, mode: 0o700 });
-  const db = new DatabaseSync(join(root, "vip-boat.sqlite"));
-  try {
-    db.exec("PRAGMA busy_timeout=10000");
-    db.function("casefold", { deterministic: true }, (value) => String(value ?? "").toLowerCase());
-    if (Number(db.prepare("PRAGMA user_version").get()?.user_version) < 2) migrate(db, root);
-    db.exec("PRAGMA journal_mode=WAL");
-    db.exec(`CREATE TABLE IF NOT EXISTS deliveries (
-      lead TEXT NOT NULL, channel TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending',
-      attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0, token TEXT, PRIMARY KEY (lead, channel));
-      CREATE INDEX IF NOT EXISTS deliveries_due ON deliveries(state, due)`);
-  } catch (error) {
-    db.close();
-    throw error;
-  }
-  closeStore();
-  connection = { root, db };
-  return db;
+type Entry<T> = { value: T; revision: number };
+
+export async function record<T>(key: string): Promise<Entry<T> | undefined> {
+  if (process.env.NEXT_PHASE === "phase-production-build") return undefined;
+  const db = await database();
+  const result = await db.query<Entry<T>>("SELECT payload AS value, revision FROM vip_boat_records WHERE key=$1", [key]);
+  return result.rows[0];
 }
 
-export function record<T>(key: string): { value: T; revision: number } | undefined {
-  const row = database().prepare("SELECT payload, revision FROM records WHERE key=?").get(key) as
-    | Entry
-    | undefined;
-  if (row) return { value: JSON.parse(row.payload) as T, revision: row.revision };
-}
-
-export function saveRecord(key: string, value: unknown, revision: number) {
-  const db = database();
+export async function saveRecord(key: string, value: unknown, revision: number) {
+  const db = await database();
   const payload = JSON.stringify(value);
-  const result =
-    revision === 0
-      ? db.prepare("INSERT INTO records VALUES (?, ?, 1) ON CONFLICT(key) DO NOTHING").run(key, payload)
-      : db
-          .prepare("UPDATE records SET payload=?, revision=revision+1 WHERE key=? AND revision=?")
-          .run(payload, key, revision);
-  if (!result.changes) throw new Conflict();
+  const result = revision === 0
+    ? await db.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1) ON CONFLICT (key) DO NOTHING", [key, payload])
+    : await db.query("UPDATE vip_boat_records SET payload=$2,revision=revision+1 WHERE key=$1 AND revision=$3", [key, payload, revision]);
+  if (!result.rowCount) throw new Conflict();
   return revision + 1;
 }
 
-export function collection<T>(group: string, limit = 2147483647, offset = 0) {
-  return (
-    database()
-      .prepare("SELECT payload, revision FROM records WHERE key>=? AND key<? ORDER BY key DESC LIMIT ? OFFSET ?")
-      .all(group + "/", group + "0", limit, offset) as Entry[]
-  ).map((row) => ({ value: JSON.parse(row.payload) as T, revision: row.revision }));
+export async function collection<T>(group: string, limit = 2147483647, offset = 0): Promise<Entry<T>[]> {
+  if (process.env.NEXT_PHASE === "phase-production-build") return [];
+  const db = await database();
+  const result = await db.query<Entry<T>>("SELECT payload AS value,revision FROM vip_boat_records WHERE key >= $1 AND key < $2 ORDER BY key DESC LIMIT $3 OFFSET $4",
+    [group + "/", group + "0", limit, offset]);
+  return result.rows;
 }
 
 export async function readJson<T>(key: string, fallback: T): Promise<T> {
-  return record<T>(key)?.value ?? fallback;
+  return (await record<T>(key))?.value ?? fallback;
 }
 
 export async function listJson<T>(group: string, limit?: number): Promise<T[]> {
-  return collection<T>(group, limit).map((entry) => entry.value);
+  return (await collection<T>(group, limit)).map(entry => entry.value);
 }
 
-export function leadPage<T>(query: string, status: string, page: number, limit: number) {
-  const db = database();
-  const where = ["key >= 'leads/' AND key < 'leads0'"];
-  const args: string[] = [];
-  if (status) {
-    where.push("COALESCE(json_extract(payload,'$.status'),'new')=?");
-    args.push(status);
-  }
-  if (query) {
-    where.push(
-      "instr(casefold(coalesce(json_extract(payload,'$.name'),'') || ' ' || coalesce(json_extract(payload,'$.contact'),'') || ' ' || key), ?) > 0",
-    );
-    args.push(query.toLowerCase());
-  }
-  const filter = where.join(" AND ");
-  const total = Number(db.prepare("SELECT count(*) AS total FROM records WHERE " + filter).get(...args)?.total);
-  const rows = db
-    .prepare("SELECT payload,revision FROM records WHERE " + filter + " ORDER BY key DESC LIMIT ? OFFSET ?")
-    .all(...args, limit, (page - 1) * limit) as Entry[];
-  return {
-    total,
-    page,
-    limit,
-    items: rows.map((row) => ({
-      status: "new",
-      note: "",
-      ...(JSON.parse(row.payload) as T),
-      revision: row.revision,
-    })),
-  };
+export async function leadPage<T>(query: string, status: string, page: number, limit: number) {
+  const db = await database();
+  const result = await db.query<{ total: number; items: (T & { revision: number })[] }>(`
+    WITH filtered AS (
+      SELECT key,payload,revision FROM vip_boat_records WHERE key >= 'leads/' AND key < 'leads0'
+      AND ($1::text='' OR COALESCE(payload->>'status','new')=$1)
+      AND ($2::text='' OR strpos(lower(concat_ws(' ', payload->>'name',payload->>'contact',key) COLLATE "und-x-icu"),$2)>0)
+    ), paged AS (SELECT * FROM filtered ORDER BY key DESC LIMIT $3 OFFSET $4)
+    SELECT (SELECT count(*)::int FROM filtered) AS total,
+      COALESCE((SELECT jsonb_agg(payload || jsonb_build_object('revision',revision) ORDER BY key DESC) FROM paged),'[]'::jsonb) AS items`,
+    [status, query.toLowerCase(), limit, (page - 1) * limit]);
+  const { total, items } = result.rows[0];
+  return { total, page, limit, items: items.map(value => ({ status: "new", note: "", ...value })) };
 }
 
-export function priorEnquiry(key: string | null, fingerprint: string) {
-  const saved = key ? record<{ id: string; fingerprint: string }>("receipts/" + key) : undefined;
-  if (saved && saved.value.fingerprint !== fingerprint)
-    throw new Conflict("Ключ повторной отправки уже использован для другой заявки.");
-  return saved?.value.id;
+type Receipt = { id: string; fingerprint: string };
+function originalEnquiry(receipt: Receipt | undefined, fingerprint: string) {
+  if (receipt && receipt.fingerprint !== fingerprint) throw new Conflict("Ключ повторной отправки уже использован для другой заявки.");
+  return receipt?.id;
+}
+export async function priorEnquiry(key: string | null, fingerprint: string) {
+  if (key) return originalEnquiry((await record<Receipt>("receipts/" + key))?.value, fingerprint);
 }
 
-export function saveEnquiry(
-  value: { id: string },
-  key: string | null,
-  fingerprint: string,
-  channels: string[] = [],
-) {
-  const db = database();
-  db.exec("BEGIN IMMEDIATE");
+async function transaction<T>(operation: (client: PoolClient) => Promise<T>) {
+  const client = await (await database()).connect();
   try {
-    const saved = priorEnquiry(key, fingerprint);
-    if (!saved) {
-      saveRecord("leads/" + value.id, value, 0);
-      if (key) saveRecord("receipts/" + key, { id: value.id, fingerprint }, 0);
-      for (const channel of channels)
-        db.prepare("INSERT INTO deliveries (lead, channel) VALUES (?, ?)").run(value.id, channel);
-    }
-    db.exec("COMMIT");
-    return saved ?? value.id;
+    await client.query("BEGIN");
+    const result = await operation(client);
+    await client.query("COMMIT");
+    return result;
   } catch (error) {
-    db.exec("ROLLBACK");
+    await client.query("ROLLBACK");
     throw error;
-  }
+  } finally { client.release(); }
+}
+
+export function saveEnquiry(value: { id: string }, key: string | null, fingerprint: string, channels: string[] = []) {
+  return transaction(async client => {
+    if (key) {
+      const receiptKey = "receipts/" + key;
+      const inserted = await client.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1) ON CONFLICT (key) DO NOTHING",
+        [receiptKey, JSON.stringify({ id: value.id, fingerprint })]);
+      if (!inserted.rowCount) {
+        const original = await client.query<{ payload: Receipt }>("SELECT payload FROM vip_boat_records WHERE key=$1", [receiptKey]);
+        return originalEnquiry(original.rows[0].payload, fingerprint)!;
+      }
+    }
+    await client.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1)", ["leads/" + value.id, JSON.stringify(value)]);
+    if (channels.length) await client.query("INSERT INTO vip_boat_deliveries (lead,channel) SELECT $1,unnest($2::text[])", [value.id, channels]);
+    return value.id;
+  });
 }
 
 export type Delivery = { channel: string; state: "pending" | "sending" | "sent" | "failed"; attempts: number };
-export function deliveries(id: string) {
-  return database()
-    .prepare("SELECT channel,state,attempts FROM deliveries WHERE lead=? ORDER BY channel")
-    .all(id) as Delivery[];
+export async function deliveries(id: string) {
+  const db = await database();
+  return (await db.query<Delivery>("SELECT channel,state,attempts FROM vip_boat_deliveries WHERE lead=$1 ORDER BY channel", [id])).rows;
 }
-export function claimDelivery(channels: string[], now = Date.now()) {
+export async function claimDelivery(channels: string[], now = Date.now()) {
   if (!channels.length) return undefined;
-  const placeholders = channels.map(() => "?").join(",");
-  const token = randomUUID();
-  return database()
-    .prepare(
-      `UPDATE deliveries SET state='sending',token=?,due=?,attempts=attempts+1 WHERE rowid=(
-    SELECT rowid FROM deliveries WHERE state IN ('pending','sending') AND channel IN (${placeholders}) AND due<=? ORDER BY due,rowid LIMIT 1
-  ) RETURNING lead,channel,token,attempts`,
-    )
-    .get(token, now + 120000, ...channels, now) as
-    | { lead: string; channel: string; token: string; attempts: number }
-    | undefined;
+  const db = await database();
+  const result = await db.query<{ lead: string; channel: string; token: string; attempts: number }>(`
+    WITH next AS (SELECT lead,channel FROM vip_boat_deliveries WHERE state IN ('pending','sending')
+      AND channel=ANY($1::text[]) AND due <= $2 ORDER BY due, lead, channel LIMIT 1 FOR UPDATE SKIP LOCKED)
+    UPDATE vip_boat_deliveries d SET state='sending',token=$3,due=$4,attempts=d.attempts+1
+    FROM next WHERE d.lead=next.lead AND d.channel=next.channel RETURNING d.lead,d.channel,d.token,d.attempts`,
+    [channels, now, randomUUID(), now + 120000]);
+  return result.rows[0];
 }
-export function finishDelivery(token: string, success: boolean, attempts: number) {
-  database()
-    .prepare("UPDATE deliveries SET state=?, due=?, token=NULL WHERE state='sending' AND token=?")
-    .run(
-      success ? "sent" : attempts >= 8 ? "failed" : "pending",
-      Date.now() + Math.min(3600, 15 * 2 ** (attempts - 1)) * 1000,
-      token,
-    );
+export async function finishDelivery(token: string, success: boolean, attempts: number) {
+  const db = await database();
+  await db.query("UPDATE vip_boat_deliveries SET state=$1,due=$2,token=NULL WHERE state='sending' AND token=$3",
+    [success ? "sent" : attempts >= 8 ? "failed" : "pending", Date.now() + Math.min(3600, 15 * 2 ** (attempts - 1)) * 1000, token]);
 }
-export function retryDelivery(id: string) {
-  return database()
-    .prepare("UPDATE deliveries SET state='pending',attempts=0,due=0 WHERE lead=? AND state='failed'")
-    .run(id).changes;
+export async function retryDelivery(id: string) {
+  const db = await database();
+  return (await db.query("UPDATE vip_boat_deliveries SET state='pending',attempts=0,due=0 WHERE lead=$1 AND state='failed'", [id])).rowCount;
 }

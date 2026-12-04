@@ -101,7 +101,7 @@ export const vesselRows = cache(async () => {
   const sections = Object.keys(fleetSections) as FleetSection[];
   const seeds = (await Promise.all(sections.map(originalFleet))).flat();
   const metadata = new Map(seeds.map(item => [item.slug, item.seo]));
-  return managedRows("vessels", seeds).map(item => ({ ...item, seo: metadata.get(item.slug), href: "/" + item.section + "/" + item.slug }));
+  return (await managedRows("vessels", seeds)).map(item => ({ ...item, seo: metadata.get(item.slug), href: "/" + item.section + "/" + item.slug }));
 });
 
 export const fleetContent = cache(async (section: FleetSection) => (await vesselRows()).filter(v => v.published && v.section === section));
@@ -117,7 +117,7 @@ export const readLanding = cache(async () => settings("landing", {
   vesselTypes: vessels, reviews, saleTitle:sale.title, saleText:sale.text, saleImage:sale.image, saleSteps:sale.steps,
 }));
 export const readSite = cache(async () => {
-  const config = settings("site", {
+  const config = await settings("site", {
     phone: site.phone, email: site.email, city: site.city, socials: site.socials,
     heroTitle: site.heroTitle, heroText: "Прогулки с капитаном по Петербургу, Неве и Финскому заливу.",
     heroPhotos: ["hero", "meridian-381", "alta"],

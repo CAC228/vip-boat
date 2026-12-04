@@ -240,6 +240,12 @@ button[data-editor-action] {
   display: grid;
   gap: 13px;
 }
+.password-form {
+  max-width: 34rem;
+}
+.password-form code {
+  overflow-wrap: anywhere;
+}
 .edit fieldset {
   margin: 0;
 }

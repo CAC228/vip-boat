@@ -1,6 +1,6 @@
 import { uploadPanel, uploadScript } from "@/lib/admin-assets";
 import { createHash } from "node:crypto";
-import { authorize, sameOrigin } from "@/lib/admin-auth";
+import { authorize, changePassword, sameOrigin, setupFile } from "@/lib/admin-auth";
 import { channelLabels, type Channel } from "@/lib/notification-channels";
 import { retryDelivery } from "@/lib/store";
 import {
@@ -41,7 +41,9 @@ const headers = {
     createHash("sha256").update(script).digest("base64") +
     "'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
 };
-function url(section: Resource, params: Record<string, string> = {}) {
+const panelLabels = { ...groups, password: "Пароль" };
+type PanelSection = keyof typeof panelLabels;
+function url(section: PanelSection, params: Record<string, string> = {}) {
   return "/admin?" + new URLSearchParams({ section, ...params });
 }
 const link = (href: string, label: string, css = "") =>
@@ -50,8 +52,9 @@ const navSections = [
   ["Работа", ["enquiries", "vessels", "sales", "pricing"]],
   ["Программы", ["routes", "events", "cruises", "catering", "partners"]],
   ["Сайт", ["site", "landing", "media"]],
+  ["Учётная запись", ["password"]],
 ] as const;
-function page(group: Resource, title: string, content: string, status = 200) {
+function page(group: PanelSection, title: string, content: string, status = 200) {
   const links = navSections
     .map(
       ([label, keys]) =>
@@ -66,7 +69,7 @@ function page(group: Resource, title: string, content: string, status = 200) {
               '"' +
               (k === group ? ' aria-current="page"' : "") +
               ">" +
-              groups[k] +
+              panelLabels[k] +
               "</a>",
           )
           .join("") +
@@ -75,7 +78,7 @@ function page(group: Resource, title: string, content: string, status = 200) {
     .join("");
   const mobile =
     '<details class="mobile"><summary>Разделы панели · ' +
-    groups[group] +
+    panelLabels[group] +
     "</summary><nav>" +
     links +
     "</nav></details>";
@@ -154,8 +157,8 @@ function estimate(raw?: string) {
     return "<h3>Смета аренды</h3><p>" + escape(raw) + "</p>";
   }
 }
-function leadDetail(id: string, form?: URLSearchParams) {
-  const l = lead(id);
+async function leadDetail(id: string, form?: URLSearchParams) {
+  const l = await lead(id);
   const fields: Record<string, string> = {
     boat: "Судно",
     type: "Тип",
@@ -266,8 +269,8 @@ function pager(group: Resource, params: URLSearchParams, n: number, limit: numbe
         "</div>"
     : "";
 }
-function leadList(params: URLSearchParams) {
-  const list = enquiries(params);
+async function leadList(params: URLSearchParams) {
+  const list = await enquiries(params);
   const row = (l: Lead) =>
     "<li>" +
     link(url("enquiries", { id: l.id }), l.name) +
@@ -381,7 +384,7 @@ async function render(
   let title: string = groups[group];
   if (group === "enquiries") {
     title = id ? "Заявка" : title;
-    body = id ? leadDetail(id, submitted) : leadList(params);
+    body = id ? await leadDetail(id, submitted) : await leadList(params);
   } else if (isSetting(group) || id || create) {
     const single = isSetting(group);
     const row: Record<string, unknown> = single
@@ -419,7 +422,7 @@ async function render(
               ? "Сейчас действуют общие настройки. Сохраните изменения, чтобы настроить эту категорию отдельно."
               : "Для этой категории действуют свои настройки.") +
           "</p>"
-        : uploadPanel()) +
+        : await uploadPanel()) +
       '<section id="' +
       anchor +
       '"><form method="post" class="edit">' +
@@ -437,20 +440,51 @@ async function render(
   } else body = await catalog(group, params);
   return page(group, title, notice + body, failure?.status);
 }
+async function passwordPage(failure?: Problem) {
+  const file = await setupFile();
+  const notice = failure ? '<p class="error" role="alert">' + escape(failure.message) + '</p>' : "";
+  const setup = file
+    ? '<p>Задайте личный пароль, чтобы открыть панель. Одноразовый код находится в файле <code>' +
+      escape(file) + '</code> в каталоге данных на сервере.</p><label>Одноразовый код<input name="setupCode" autocomplete="one-time-code" required></label>'
+    : "";
+  return page("password", "Пароль администратора", notice + '<form class="edit password-form" method="post" action="/admin?section=password"><fieldset>' +
+    '<legend>Смена пароля</legend>' + setup +
+    '<label>Текущий пароль<input name="currentPassword" type="password" autocomplete="current-password" required></label>' +
+    '<label>Новый пароль<input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="password-length" required></label>' +
+    '<small id="password-length">От 8 до 128 символов.</small>' +
+    '<label>Повторите новый пароль<input name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>' +
+    '</fieldset><div class="actions"><button type="submit">Сохранить пароль</button></div></form>', failure?.status);
+}
+
 export async function GET(request: Request) {
-  const denied = authorize(request);
+  const params = new URL(request.url).searchParams;
+  const password = params.get("section") === "password";
+  const denied = await authorize(request, password);
   if (denied) return denied;
   try {
-    return await render(new URL(request.url).searchParams);
+    return password ? await passwordPage() : await render(params);
   } catch (error) {
     const f = problem(error);
     return page("enquiries", "Не удалось открыть", escape(f.message), f.status);
   }
 }
 export async function POST(request: Request) {
-  const denied = authorize(request);
+  const password = new URL(request.url).searchParams.get("section") === "password";
+  const denied = await authorize(request, password);
   if (denied) return denied;
   if (!sameOrigin(request)) return new Response(null, { status: 403, headers });
+  if (password) {
+    try {
+      const form = await readUrlEncoded(request, 4096);
+      if (!form) throw new Problem(400, "Проверьте форму смены пароля.");
+      await changePassword(form.get("currentPassword") ?? "", form.get("newPassword") ?? "", form.get("confirmation") ?? "", form.get("setupCode") ?? "");
+      return page("password", "Пароль изменён", '<p class="saved" role="status">Новый пароль сохранён.</p>' + link("/admin", "Войти с новым паролем", "primary"));
+    } catch (error) {
+      const failure = problem(error);
+      if (failure.status >= 500) return page("password", "Не удалось изменить пароль", escape(failure.message), failure.status);
+      return passwordPage(failure);
+    }
+  }
   const form = await readUrlEncoded(request, 256 * 1024);
   const group = form?.get("resource") ?? "";
   if (!form || !isResource(group))
@@ -464,8 +498,8 @@ export async function POST(request: Request) {
   });
   try {
     if (group === "enquiries" && id && form.get("retry") === "1") {
-      lead(id);
-      retryDelivery(id);
+      await lead(id);
+      await retryDelivery(id);
       return new Response(null, {
         status: 303,
         headers: { ...headers, Location: url(group, { id, saved: "1" }) },

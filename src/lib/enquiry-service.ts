@@ -20,7 +20,7 @@ export async function quote(input: unknown) {
   const values = quoteInput.parse(input);
   const vessel = (await fleetPaths()).find((v) => v.slug === values.slug);
   if (!vessel) throw new Problem(404, "Судно недоступно.");
-  const config = calculatorFor(vessel.section);
+  const config = await calculatorFor(vessel.section);
   const stale = () =>
     new Problem(409, "Условия аренды изменились. Откройте калькулятор и проверьте новую смету.");
   if (values.pricingRevision !== undefined && values.pricingRevision !== config.revision) throw stale();
@@ -119,7 +119,7 @@ export async function acceptEnquiry(form: URLSearchParams, idempotencyKey: strin
   const fingerprint = createHash("sha256")
     .update(JSON.stringify([v, campaign]))
     .digest("hex");
-  const existing = priorEnquiry(idempotencyKey, fingerprint);
+  const existing = await priorEnquiry(idempotencyKey, fingerprint);
   if (existing) return existing;
   const estimate =
     v.estimate && (await quote(v.estimate.selection ? v.estimate : await oldQuote(v.estimate)));

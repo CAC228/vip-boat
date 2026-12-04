@@ -50,7 +50,10 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
-            cd ${{ secrets.SERVER_DEPLOY_PATH }}
+            set -eu
+            cd "${{ secrets.SERVER_DEPLOY_PATH }}"
             docker compose pull
+            active_service=$(docker inspect vip-boat --format '{{ index .Config.Labels "com.docker.compose.service" }}' 2>/dev/null || true)
+            docker compose run --rm -T "${VIP_BOAT_APP_SERVICE:-${active_service:-app}}" node scripts/check-postgres.cjs
             docker compose up -d
             docker image prune -f

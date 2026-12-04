@@ -60,7 +60,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sec
   const variants = responsivePhoto(asset, "");
   const photo = variants?.srcSet.split(", ").at(-1)?.split(" ")[0] || asset;
   const uploaded = photo.startsWith("/uploads/") ? photo.slice("/uploads/".length) : "";
-  const coverFile = uploaded && assetInfo(uploaded)?.type.startsWith("image/") ? join(uploadDir(), uploaded) :
+  const coverFile = uploaded && (await assetInfo(uploaded))?.type.startsWith("image/") ? join(uploadDir(), uploaded) :
     /^\/media\/(?:showcase\/)?[\w.-]+\.(?:webp|jpe?g|png)$/i.test(photo) ? join(process.cwd(), "public", photo.slice(1)) : undefined;
   if (coverFile) {
     try {

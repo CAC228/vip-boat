@@ -83,7 +83,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         </div>
       </VesselGallery>
       <div className="vessel-actions">
-        <EstimateDrawer key={vessel.slug} config={calculatorFor(section)} vessel={{ name, slug: vessel.slug, price, capacity, configuration }} language={language} />
+        <EstimateDrawer key={vessel.slug} config={await calculatorFor(section)} vessel={{ name, slug: vessel.slug, price, capacity, configuration }} language={language} />
         <FavoriteButton href={vessel.href} language={language} />
         <a className="btn btn--ghost btn--sm" href={`/api/vessels/${section}/${vessel.slug}/pdf`}>{labels.pdf} ↓</a>
       </div>

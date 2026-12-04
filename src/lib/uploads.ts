@@ -15,13 +15,13 @@ const types: Record<string, string> = {
 const limit = 128 * 1024 * 1024;
 type Asset = { name: string; url: string; type: string; bytes: number; createdAt: string };
 export const uploadDir = () => join(resolve(process.env.VIP_BOAT_DATA_DIR || "data"), "uploads");
-export const listUploads = () =>
-  collection<Asset>("assets")
+export const listUploads = async () =>
+  (await collection<Asset>("assets"))
     .map((r) => r.value)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-export function assetInfo(name: string) {
+export async function assetInfo(name: string) {
   return /^[a-f0-9]{64}\.(jpg|png|webp|mp4|webm|pdf)$/.test(name)
-    ? record<Asset>("assets/" + name)?.value
+    ? (await record<Asset>("assets/" + name))?.value
     : undefined;
 }
 function format(b: Buffer) {
@@ -74,7 +74,7 @@ export async function upload(request: Request) {
     const ext = format(signature);
     if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");
     const id = digest.digest("hex") + "." + ext;
-    const existing = assetInfo(id);
+    const existing = await assetInfo(id);
     if (existing) return existing;
     try {
       await link(tmp, join(dir, id));
@@ -83,11 +83,11 @@ export async function upload(request: Request) {
     }
     const asset = { name, url: "/uploads/" + id, type: types[ext], bytes, createdAt: new Date().toISOString() };
     try {
-      saveRecord("assets/" + id, asset, 0);
+      await saveRecord("assets/" + id, asset, 0);
     } catch (error) {
       if (!(error instanceof Conflict)) throw error;
     }
-    return assetInfo(id)!;
+    return (await assetInfo(id))!;
   } finally {
     await unlink(tmp).catch((error) => {
       if (error.code !== "ENOENT") throw error;

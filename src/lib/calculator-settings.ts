@@ -33,8 +33,8 @@ function mergeConfig(current: CalculatorConfig, patch: Record<string, unknown>):
   return pricingSchema.parse({ ...current, ...values, extras });
 }
 
-function readBook() {
-  const saved = record<PricingBook | Record<string, unknown>>(key);
+async function readBook() {
+  const saved = await record<PricingBook | Record<string, unknown>>(key);
   const revision = saved?.revision ?? 0;
   let book: PricingBook;
   if (saved && "common" in saved.value) {
@@ -61,8 +61,8 @@ function active(config: CalculatorConfig) {
   return { ...config, extras: config.extras.filter((service) => service.enabled) };
 }
 
-export const calculatorFor = cache((section: FleetSection) => {
-  const { config, revision } = effective(readBook().book, section);
+export const calculatorFor = cache(async (section: FleetSection) => {
+  const { config, revision } = effective((await readBook()).book, section);
   return { ...active(config), revision };
 });
 
@@ -75,16 +75,16 @@ function view(book: PricingBook, section?: FleetSection, publicOnly = false) {
   return { ...profile, ...prices, ...(section ? { section, inherited } : {}), revision };
 }
 
-export function pricingSettings(section?: FleetSection, publicOnly = false) {
-  return view(readBook().book, section, publicOnly);
+export async function pricingSettings(section?: FleetSection, publicOnly = false) {
+  return view((await readBook()).book, section, publicOnly);
 }
 
-export function savePricing(
+export async function savePricing(
   section: FleetSection | undefined,
   patch: Record<string, unknown>,
   expected: number,
 ) {
-  const { book, revision: storedRevision } = readBook();
+  const { book, revision: storedRevision } = await readBook();
   const current = effective(book, section);
   if (expected !== current.revision) throw new Conflict();
   const revision = storedRevision + 1;
@@ -97,6 +97,6 @@ export function savePricing(
     else book.common = { config, revision };
   }
   // CAS also protects updates made by another server process between the read and write.
-  saveRecord(key, book, storedRevision);
+  await saveRecord(key, book, storedRevision);
   return view(book, section);
 }
