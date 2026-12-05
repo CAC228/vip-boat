@@ -1,9 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { escape } from "./admin-layout";
+import { editorGroup, escape } from "./admin-layout";
 import type { ExtraService } from "./estimate";
 
 const keys = ["id", "label", "price", "unit", "enabled", "en", "zh"] as const;
 type Row = Partial<Record<(typeof keys)[number], string | number | boolean>>;
+const units = { booking: "за аренду", hour: "за час", guest: "за гостя" };
+const number = new Intl.NumberFormat("ru-RU");
+export const serviceScript = `
+function updateService(event) {
+  const service = event.target.closest("details.calc-service");
+  if (!service) return;
+  const value = key => service.querySelector('[name="extra.' + key + '"]').value;
+  const price = value("price");
+  service.querySelector("[data-service-name]").textContent = value("label").trim() || "Новая услуга";
+  service.querySelector("[data-service-rate]").textContent = price === "" ? "Цена не указана" :
+    new Intl.NumberFormat("ru-RU").format(Number(price)) + " ₽ " + ${JSON.stringify(units)}[value("unit")];
+  service.querySelector("[data-service-hidden]").hidden = value("enabled") !== "false";
+}
+document.addEventListener("input", updateService);
+document.addEventListener("change", updateService);`;
 
 function formRows(form: URLSearchParams) {
   const values = Object.fromEntries(keys.map((key) => [key, form.getAll("extra." + key)]));
@@ -17,6 +32,8 @@ function formRows(form: URLSearchParams) {
 }
 
 function serviceRow(row: Row = {}) {
+  const unit = units[row.unit as keyof typeof units] ?? units.booking;
+  const rate = row.price == null || row.price === "" ? "Цена не указана" : number.format(Number(row.price)) + " ₽ " + unit;
   const input = (key: keyof Row, label: string, attrs: string) =>
     "<label>" +
     label +
@@ -47,7 +64,11 @@ function serviceRow(row: Row = {}) {
       .join("") +
     "</select></label>";
   return (
-    '<div class="calc-service" data-editor-row><input type="hidden" name="extra.id" value="' +
+    '<details class="calc-service" data-editor-row><summary><span class="service-summary"><strong data-service-name>' +
+    escape(String(row.label || "Новая услуга")) +
+    '</strong><span data-service-hidden' + (String(row.enabled) === "false" ? "" : " hidden") +
+    '>Скрыта</span><span data-service-rate>' + escape(rate) +
+    '</span></span></summary><div class="service-fields"><input type="hidden" name="extra.id" value="' +
     escape(String(row.id ?? "")) +
     '">' +
     '<div class="fields">' +
@@ -65,20 +86,20 @@ function serviceRow(row: Row = {}) {
     input("en", "English", 'lang="en" maxlength="120"') +
     input("zh", "中文", 'lang="zh" maxlength="120"') +
     "</div></details>" +
-    '<button type="button" data-editor-action="remove">Удалить услугу</button></div>'
+    '<button type="button" data-editor-action="remove">Удалить услугу</button></div></details>'
   );
 }
 
 export function serviceEditor(extras: ExtraService[], draft?: URLSearchParams) {
   const rows = draft?.has("calculatorEditor") ? formRows(draft) : extras;
-  return (
-    '<input type="hidden" name="calculatorEditor" value="1"><fieldset data-editor class="calc-services"><legend>Дополнительные услуги</legend>' +
+  return editorGroup("extras", "Дополнительные услуги",
+    '<input type="hidden" name="calculatorEditor" value="1">' +
     "<div data-editor-rows>" +
     rows.map(serviceRow).join("") +
     "</div><template>" +
     serviceRow() +
     "</template>" +
-    '<button type="button" data-editor-action="add">Добавить услугу</button></fieldset>'
+    '<button type="button" data-editor-action="add">Добавить услугу</button>', 'data-editor class="calc-services"'
   );
 }
 

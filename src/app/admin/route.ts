@@ -21,6 +21,7 @@ import { enquiries, pages } from "@/lib/api-handler";
 import { statuses, type Lead } from "@/lib/admin-schema";
 import { editorScript, escape, InvalidInput } from "@/lib/admin-layout";
 import { renderFields, parseFields, stamp } from "@/lib/admin-fields";
+import { serviceScript } from "@/lib/admin-calculators";
 import { fleetSections, fleetSectionCopy, type FleetSection } from "@/data/rental";
 import { readUrlEncoded } from "@/lib/urlencoded";
 
@@ -28,6 +29,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const script =
   editorScript +
+  serviceScript +
   uploadScript +
   '\ndocument.addEventListener("change", e => { if (e.target.name !== "section") return; document.querySelectorAll("[data-tags]").forEach(el => { el.hidden = el.dataset.tags !== e.target.value; el.querySelectorAll("input").forEach(i => { i.disabled = el.hidden; }); }); });';
 const headers = {
@@ -54,7 +56,7 @@ const navSections = [
   ["Сайт", ["site", "landing", "media"]],
   ["Учётная запись", ["password"]],
 ] as const;
-function page(group: PanelSection, title: string, content: string, status = 200) {
+function page(group: PanelSection, title: string, content: string, status = 200, beforeTitle = "") {
   const links = navSections
     .map(
       ([label, keys]) =>
@@ -79,19 +81,19 @@ function page(group: PanelSection, title: string, content: string, status = 200)
   const mobile =
     '<details class="mobile"><summary>Разделы панели · ' +
     panelLabels[group] +
-    "</summary><nav>" +
+    '</summary><nav aria-label="Управление">' +
     links +
     "</nav></details>";
   return new Response(
     '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
       escape(title) +
-      ' | Vip Boat</title><link rel="stylesheet" href="/admin-workspace.css"></head><body><header><a class="brand" href="/admin">VIP BOAT</a><span>Панель управления</span>' +
+      ' | Vip Boat</title><link rel="stylesheet" href="/admin-workspace.css"></head><body><a class="skip" href="#content" tabindex="0">Перейти к содержимому</a><header><a class="brand" href="/admin">VIP BOAT</a><span>Панель управления</span>' +
       link("/", "Открыть сайт ↗", "site-link") +
       "</header>" +
       mobile +
       '<div class="workspace"><aside><nav aria-label="Управление">' +
       links +
-      '</nav></aside><main id="content"><h1>' +
+      '</nav></aside><main id="content" tabindex="-1">' + beforeTitle + '<h1>' +
       escape(title) +
       "</h1>" +
       content +
@@ -109,13 +111,35 @@ const date = (stamp: string) => {
     ? "—"
     : time.toLocaleString("ru-RU", { timeZone: "Europe/Moscow", dateStyle: "short", timeStyle: "short" });
 };
-const dl = (pairs: [string, unknown][]) =>
-  "<dl>" +
-  pairs
-    .filter(([, v]) => v !== null && v !== undefined && v !== "")
-    .map(([k, v]) => "<dt>" + escape(k) + "</dt><dd>" + escape(String(v)) + "</dd>")
-    .join("") +
-  "</dl>";
+function tripDate(raw: unknown) {
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const day = new Date(raw + "T00:00:00Z");
+  return Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== raw
+    ? raw
+    : day.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+function statusMark(status: Lead["status"] = "new") {
+  return `<span class="badge" data-status="${escape(status)}">${escape(statuses[status] ?? status)}</span>`;
+}
+function contact(value: string) {
+  if (/^[^\s@?#,;:<>]+@[^\s@?#,;:<>]+\.[^\s@?#,;:<>]+$/.test(value)) {
+    const [user, domain] = value.split("@");
+    return link("mailto:" + encodeURIComponent(user) + "@" + encodeURIComponent(domain), value);
+  }
+  const digits = value.replace(/[ ()-]/g, "");
+  if (/^\+?\d{7,15}$/.test(digits)) return link("tel:" + digits, value);
+  return escape(value);
+}
+function dl(pairs: [string, unknown][]) {
+  const values = pairs
+    .filter(([, value]) => value !== null && value !== undefined && value !== "")
+    .map(([label, value]) => {
+      const term = escape(label).replace(/[\u00a0\u202f]/g, "$&<wbr>");
+      return `<dt>${term}</dt><dd>${escape(String(value))}</dd>`;
+    })
+    .join("");
+  return values ? "<dl>" + values + "</dl>" : "";
+}
 const statusOptions = (current: string) =>
   Object.entries(statuses)
     .map(([k, v]) => '<option value="' + k + '"' + (current === k ? " selected" : "") + ">" + v + "</option>")
@@ -124,7 +148,7 @@ function estimate(raw?: string) {
   if (!raw) return "";
   try {
     const q = JSON.parse(raw);
-    if (!q || typeof q !== "object") throw new Error();
+    if (!q || typeof q !== "object" || Array.isArray(q) || !["vessel", "date", "total", "hire", "extras", "options"].some((key) => key in q)) throw new Error();
     const services: [string, string][] = [];
     if (Array.isArray(q.extras))
       for (const service of q.extras) {
@@ -136,29 +160,30 @@ function estimate(raw?: string) {
             : cash(service.price);
         services.push([service.label, amount]);
       }
+    const breakdown = dl([
+      [services.length ? "Формат" : "Услуги", Array.isArray(q.options) ? (services.length ? q.options[0] : q.options.join(", ")) : ""],
+      ["Аренда", typeof q.hire === "number" ? cash(q.hire) : ""],
+      ["Кейтеринг", typeof q.food === "number" ? cash(q.food) : ""],
+      ...services,
+    ]);
     return (
-      "<h3>Смета аренды</h3>" +
+      '<section class="sheet quote"><div class="quote-heading"><h2>Смета аренды</h2>' +
+      (typeof q.total === "number" ? '<p class="quote-total"><span>Предварительно</span><strong>' + cash(q.total) + "</strong></p>" : "") +
+      "</div>" +
       dl([
         ["Судно", q.vessel],
-        ["Дата и начало", [q.date, q.start].filter(Boolean).join(" · ")],
+        ["Дата и начало", [tripDate(q.date), q.start].filter(Boolean).join(" · ")],
         ["Продолжительность", q.duration],
         ["Гостей", q.guests],
-        [
-          services.length ? "Формат" : "Услуги",
-          Array.isArray(q.options) ? (services.length ? q.options[0] : q.options.join(", ")) : "",
-        ],
-        ["Аренда", q.hire === undefined ? "" : cash(q.hire)],
-        ["Кейтеринг", q.food === undefined ? "" : cash(q.food)],
-        ...services,
-        ["Предварительно", cash(q.total)],
-      ])
+      ]) +
+      (breakdown ? '<details class="quote-breakdown"><summary>Из чего складывается стоимость</summary>' + breakdown + "</details>" : "") +
+      "</section>"
     );
   } catch {
-    return "<h3>Смета аренды</h3><p>" + escape(raw) + "</p>";
+    return '<section class="sheet quote"><h2>Смета аренды</h2><details><summary>Посмотреть исходный расчёт</summary><pre>' + escape(raw) + "</pre></details></section>";
   }
 }
-async function leadDetail(id: string, form?: URLSearchParams) {
-  const l = await lead(id);
+function leadDetail(id: string, l: Awaited<ReturnType<typeof lead>>, form?: URLSearchParams) {
   const fields: Record<string, string> = {
     boat: "Судно",
     type: "Тип",
@@ -167,26 +192,14 @@ async function leadDetail(id: string, form?: URLSearchParams) {
     rate: "Тариф",
     photos: "Фотографии",
   };
-  return (
-    link(url("enquiries"), "← Все заявки", "back") +
-    '<section class="sheet"><h2>' +
-    escape(l.name) +
-    "</h2>" +
-    dl([
-      ["Контакт", l.contact],
-      ["Получена, МСК", date(l.createdAt)],
-      ["Язык", l.language],
-      ["Сообщение", l.message],
-    ]) +
-    (l.boat
-      ? "<h3>От судовладельца</h3>" + dl(Object.entries(l.boat).map(([k, v]) => [fields[k] ?? k, v]))
-      : "") +
-    estimate(l.estimate) +
-    (l.campaign
-      ? "<details><summary>Источник заявки</summary>" + dl(Object.entries(l.campaign)) + "</details>"
+  const campaign: Record<string, string> = { utm_source: "Источник", utm_medium: "Канал", utm_campaign: "Кампания", utm_term: "Ключевое слово", utm_content: "Объявление" };
+  const languages: Record<string, string> = { ru: "Русский", en: "Английский", zh: "Китайский" };
+  const context =
+    (l.campaign && Object.keys(l.campaign).length
+      ? "<details><summary>Источник заявки</summary>" + dl(Object.entries(l.campaign).map(([k,v]) => [campaign[k] ?? k,v])) + "</details>"
       : "") +
     (l.deliveries.length
-      ? "<h3>Уведомления</h3>" +
+      ? "<h2>Уведомления</h2>" +
         dl(
           l.deliveries.map((d) => [
             channelLabels[d.channel as Channel],
@@ -216,8 +229,16 @@ async function leadDetail(id: string, form?: URLSearchParams) {
           )
           .join(" · ") +
         "</p></details>"
-      : "") +
-    '</section><form method="post" class="edit">' +
+      : "");
+  return (
+    '<section class="sheet lead-contact" aria-label="Обращение клиента"><div class="lead-meta">' +
+    statusMark(l.status) + "<span>" + (l.boat ? "От судовладельца" : "Аренда") + " · " + date(l.createdAt) + " МСК</span></div>" +
+    '<dl><dt>Контакт</dt><dd>' + contact(l.contact) + "</dd>" +
+    (l.message ? "<dt>Сообщение</dt><dd>" + escape(l.message) + "</dd>" : "") +
+    (l.language ? "<dt>Язык</dt><dd>" + escape(languages[l.language] ?? l.language) + "</dd>" : "") + "</dl>" +
+    (l.boat ? "<h2>Сведения о судне</h2>" + dl(Object.entries(l.boat).map(([k, v]) => [fields[k] ?? k, v])) : "") + "</section>" +
+    estimate(l.estimate) +
+    '<form method="post" class="edit"' + (form ? " data-unsaved" : "") + ">" +
     stamp("resource", "enquiries") +
     stamp("id", id) +
     stamp("revision", String(form?.get("revision") ?? l.revision)) +
@@ -225,111 +246,91 @@ async function leadDetail(id: string, form?: URLSearchParams) {
     statusOptions(form?.get("status") ?? l.status) +
     '</select></label><label>Заметка менеджера<textarea rows="4" name="note" maxlength="4000">' +
     escape(form?.get("note") ?? l.note) +
-    '</textarea></label></fieldset><button type="submit">Сохранить</button></form>'
+    '</textarea></label></fieldset><button type="submit">Сохранить</button></form>' +
+    (context ? '<section class="sheet lead-history" aria-label="Сведения о заявке">' + context + "</section>" : "")
   );
 }
-function filters(group: Resource, params: URLSearchParams, leads: boolean) {
-  const q = params.get("q") || "",
-    status = params.get("status") || "";
+type Collection = Exclude<Resource, "enquiries" | "site" | "media" | "landing" | "pricing">;
+const collectionCopy: Record<Collection, { add: string; create: string; empty: string }> = {
+  vessels: { add: "Добавить судно", create: "Новое судно", empty: "Во флоте пока нет судов" },
+  sales: { add: "Добавить предложение", create: "Новое предложение", empty: "Пока нет предложений о продаже" },
+  routes: { add: "Добавить маршрут", create: "Новый маршрут", empty: "Пока нет маршрутов" },
+  events: { add: "Добавить мероприятие", create: "Новое мероприятие", empty: "Пока нет мероприятий" },
+  cruises: { add: "Добавить круиз", create: "Новый круиз", empty: "Пока нет круизов" },
+  catering: { add: "Добавить формат", create: "Новый формат кейтеринга", empty: "Пока нет форматов кейтеринга" },
+  partners: { add: "Добавить партнёра", create: "Новый партнёр", empty: "Пока нет партнёров" },
+};
+function filters(group: Resource, params: URLSearchParams, total: number) {
+  const leads = group === "enquiries";
+  const q = params.get("q")?.trim() || "";
+  const status = leads ? params.get("status") || "" : "";
   return (
-    '<form method="get" class="filters">' +
-    stamp("section", group) +
-    '<label>Поиск<input type="search" name="q" value="' +
-    escape(q) +
-    '" placeholder="' +
-    (leads ? "Имя или контакт" : "Название или адрес") +
-    '"></label>' +
-    (leads
-      ? '<label>Статус<select name="status"><option value="">Все статусы</option>' +
-        statusOptions(status) +
-        "</select></label>"
-      : "") +
+    '<form method="get" class="filters">' + stamp("section", group) +
+    '<label>Поиск<input type="search" name="q" value="' + escape(q) + '" placeholder="' +
+    (leads ? "Имя или контакт" : "Название или адрес") + '"></label>' +
+    (leads ? '<label>Статус<select name="status"><option value="">Все статусы</option>' + statusOptions(status) + "</select></label>" : "") +
     "<button>Найти</button>" +
-    (q || status ? link(url(group), "Сбросить") : "") +
+    (total && (q || status) ? link(url(group), leads ? "Сбросить фильтры" : "Очистить поиск") : "") +
     "</form>"
   );
 }
-function pager(group: Resource, params: URLSearchParams, n: number, limit: number, total: number) {
-  const u = (p: number) =>
-    url(group, {
-      q: params.get("q") ?? "",
-      status: params.get("status") ?? "",
-      limit: String(limit),
-      page: String(p),
-    });
-  return total > limit
-    ? '<div class="pager">' +
-        (n > 1 ? link(u(n - 1), "← Назад") : "") +
-        "<span>Страница " +
-        n +
-        " из " +
-        Math.ceil(total / limit) +
-        "</span>" +
-        (n * limit < total ? link(u(n + 1), "Дальше →") : "") +
-        "</div>"
-    : "";
+function emptyList(group: Collection | "enquiries", params: URLSearchParams) {
+  const leads = group === "enquiries";
+  const filtered = params.get("q")?.trim() || (leads && params.get("status"));
+  const heading = filtered ? (leads ? "Заявки не найдены" : "Совпадений нет") : leads ? "Заявок пока нет" : collectionCopy[group].empty;
+  const action = filtered
+    ? link(url(group), leads ? "Показать все заявки" : "Очистить поиск")
+    : leads ? "Здесь появятся обращения, отправленные с сайта." : "";
+  return '<div class="empty-list"><h2>' + heading + "</h2>" + (action ? "<p>" + action + "</p>" : "") + "</div>";
+}
+function listFooter(group: Resource, params: URLSearchParams, page: number, limit: number, total: number) {
+  const last = Math.ceil(total / limit);
+  const u = (n: number) => url(group, { q: params.get("q") ?? "", status: params.get("status") ?? "", limit: String(limit), page: String(n) });
+  const count = params.get("q")?.trim() || (group === "enquiries" && params.get("status")) ? "Найдено" : "Всего";
+  if (last < 2) return '<p class="list-count">' + count + " — " + total + "</p>";
+  return '<nav class="pager" aria-label="Страницы списка">' +
+    (page > 1 ? link(u(page - 1), "← Назад") : "") + "<span>" +
+    ((page - 1) * limit + 1) + "–" + Math.min(page * limit, total) + " из " + total + "</span>" +
+    (page < last ? link(u(page + 1), "Дальше →") : "") + "</nav>";
+}
+function recordTable(caption: string, columns: string[], rows: string) {
+  return '<table class="records" role="table"><caption class="sr-only">' + escape(caption) +
+    "</caption><thead><tr>" + columns.map(c => '<th scope="col">' + c + "</th>").join("") +
+    "</tr></thead><tbody>" + rows + "</tbody></table>";
 }
 async function leadList(params: URLSearchParams) {
-  const list = await enquiries(params);
-  const row = (l: Lead) =>
-    "<li>" +
-    link(url("enquiries", { id: l.id }), l.name) +
-    "<span>" +
-    escape(l.contact) +
-    "</span><small>" +
-    (l.boat ? "Судовладелец" : "Аренда") +
-    " · " +
-    date(l.createdAt) +
-    '</small><span class="badge">' +
-    escape(statuses[l.status ?? "new"]) +
-    "</span></li>";
-  return (
-    filters("enquiries", params, true) +
-    '<section class="sheet"><h2>Заявки <span class="count">' +
-    list.total +
-    "</span></h2>" +
-    (list.items.length
-      ? '<ul class="rows leads">' + list.items.map(row).join("") + "</ul>"
-      : "<p>Заявок по этим условиям пока нет.</p>") +
-    pager("enquiries", params, list.page, list.limit, list.total) +
-    "</section>"
-  );
+  let list = await enquiries(params);
+  const last = Math.max(1, Math.ceil(list.total / list.limit));
+  if (list.total && list.page > last) {
+    const corrected = new URLSearchParams(params);
+    corrected.set("page", String(last));
+    list = await enquiries(corrected);
+  }
+  const rows = list.items.map((l: Lead) => "<tr><td>" + link(url("enquiries", { id: l.id }), l.name) +
+    "<small>" + escape(l.contact) + "</small></td><td>" + (l.boat ? "От судовладельца" : "Аренда") +
+    "<small>" + date(l.createdAt) + " МСК</small></td><td>" + statusMark(l.status) + "</td></tr>").join("");
+  return filters("enquiries", params, list.total) + '<div class="sheet list-sheet">' +
+    (rows ? recordTable("Заявки", ["Клиент", "Обращение", "Статус"], rows) +
+      listFooter("enquiries", params, list.page, list.limit, list.total) : emptyList("enquiries", params)) + "</div>";
 }
-async function catalog(group: Resource, params: URLSearchParams) {
-  const { page: n, limit } = pages(params);
+async function catalog(group: Collection, params: URLSearchParams) {
+  const { page: requested, limit } = pages(params);
   const query = params.get("q")?.trim().toLowerCase() || "";
-  const rows = (await items(group)).filter(
-    (row) =>
-      (typeof row.name === "string" ? row.name : row.name.ru).toLowerCase().includes(query) ||
-      row.slug.includes(query),
+  const rows = (await items(group)).filter((row) =>
+    (typeof row.name === "string" ? row.name : row.name.ru).toLowerCase().includes(query) || row.slug.includes(query),
   );
-  const entries = rows.slice((n - 1) * limit, n * limit).map((row) => {
+  const page = Math.min(requested, Math.max(1, Math.ceil(rows.length / limit)));
+  const entries = rows.slice((page - 1) * limit, page * limit).map((row) => {
     const title = typeof row.name === "string" ? row.name : row.name.ru;
-    return (
-      "<li>" +
-      link(url(group, { id: row.slug }), title) +
-      "<small>" +
-      ("section" in row
-        ? escape(fleetSections[row.section].title) + " · " + escape(cash(row.price)) + "/ч"
-        : escape(row.slug)) +
-      '</small><span class="badge' +
-      (row.published ? "" : " muted") +
-      '">' +
-      (row.published ? "Опубликовано" : "Скрыто") +
-      "</span></li>"
-    );
-  });
-  return (
-    '<div class="toolbar">' +
-    filters(group, params, false) +
-    link(url(group, { new: "1" }), "Добавить карточку", "primary") +
-    '</div><section class="sheet"><h2>Карточки <span class="count">' +
-    rows.length +
-    "</span></h2>" +
-    (entries.length ? '<ul class="rows">' + entries.join("") + "</ul>" : "<p>Карточек пока нет.</p>") +
-    pager(group, params, n, limit, rows.length) +
-    "</section>"
-  );
+    return "<tr><td>" + link(url(group, { id: row.slug }), title) + "</td><td>" +
+      ("section" in row ? escape(fleetSections[row.section].title) + "<small>" + escape(cash(row.price)) + "/ч</small>" : escape(row.slug)) +
+      '</td><td><span class="badge' + (row.published ? "" : " muted") + '">' +
+      (row.published ? "Опубликовано" : "Скрыто") + "</span></td></tr>";
+  }).join("");
+  return '<div class="toolbar">' + filters(group, params, rows.length) +
+    link(url(group, { new: "1" }), collectionCopy[group].add, "primary") + '</div><div class="sheet list-sheet">' +
+    (entries ? recordTable(groups[group], ["Название", group === "vessels" ? "Категория и тариф" : "Адрес карточки", "Публикация"], entries) +
+      listFooter(group, params, page, limit, rows.length) : emptyList(group, params)) + "</div>";
 }
 
 function pricingNav(id?: string) {
@@ -381,10 +382,15 @@ async function render(
       ? '<p class="saved" role="status">Изменения сохранены.</p>'
       : "";
   let body: string;
+  let beforeTitle = "";
   let title: string = groups[group];
   if (group === "enquiries") {
-    title = id ? "Заявка" : title;
-    body = id ? await leadDetail(id, submitted) : await leadList(params);
+    if (id) {
+      const current = await lead(id);
+      title = current.name;
+      beforeTitle = link(url(group), "← Все заявки", "back");
+      body = leadDetail(id, current, submitted);
+    } else body = await leadList(params);
   } else if (isSetting(group) || id || create) {
     const single = isSetting(group);
     const row: Record<string, unknown> = single
@@ -394,7 +400,7 @@ async function render(
         : { ...(await item(group, id!)) };
     if (!single)
       title = create
-        ? "Новая карточка"
+        ? collectionCopy[group].create
         : String(typeof row.name === "object" ? (row.name as { ru: string }).ru : row.name);
     if (group === "pricing" && id) title = "Калькулятор · " + fleetSectionCopy(id as FleetSection, "ru").name;
     const anchor = group === "vessels" ? "boats" : group;
@@ -406,13 +412,10 @@ async function render(
           : group === "partners"
             ? "/catering/partners/" + id
             : "/" + group + "/" + id;
+    if (!single)
+      beforeTitle = '<div class="record-links">' + link(url(group), "← " + groups[group], "back") +
+        (publicPath ? link(publicPath, "Открыть на сайте ↗") : "") + "</div>";
     body =
-      (single
-        ? ""
-        : '<div class="toolbar">' +
-          link(url(group), "← " + groups[group], "back") +
-          (publicPath ? link(publicPath, "Открыть на сайте ↗") : "") +
-          "</div>") +
       (group === "pricing"
         ? pricingNav(id) +
           '<p class="calc-inheritance">' +
@@ -425,7 +428,7 @@ async function render(
         : await uploadPanel()) +
       '<section id="' +
       anchor +
-      '"><form method="post" class="edit">' +
+      '"><form method="post" class="edit"' + (submitted ? " data-unsaved" : "") + ">" +
       stamp("resource", group) +
       stamp("id", id ?? "") +
       stamp("create", create ? "1" : "") +
@@ -438,7 +441,7 @@ async function render(
       (single ? "" : link(url(group), "К списку")) +
       "</div></form></section>";
   } else body = await catalog(group, params);
-  return page(group, title, notice + body, failure?.status);
+  return page(group, title, notice + body, failure?.status, beforeTitle);
 }
 async function passwordPage(failure?: Problem) {
   const file = await setupFile();

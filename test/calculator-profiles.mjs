@@ -32,8 +32,11 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
     const rows = editor.locator(".calc-service");
     const existing = (id) =>
       rows.filter({ has: manager.locator('input[name="extra.id"][value="' + id + '"]') });
+    await existing("serving").locator(":scope > summary").click();
     await existing("serving").getByRole("button", { name: "Удалить услугу" }).click();
+    await existing("decor").locator(":scope > summary").click();
     await existing("decor").getByLabel("Название услуги").fill("Палубный декор");
+    await existing("photographer").locator(":scope > summary").click();
     await existing("photographer").getByLabel("В калькуляторе").selectOption("false");
     for (const [label, translated, unit, price] of [
       ["Инструктор", "Onboard instructor", "hour", "1200"],
@@ -44,6 +47,7 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
       await row.getByLabel("Название услуги").fill(label);
       await row.getByLabel("Как считать").selectOption(unit);
       await row.getByLabel("Цена, ₽").fill(price);
+      assert.match(await row.locator(":scope > summary").innerText(), new RegExp(label + ".*" + (unit === "hour" ? "за час" : "за гостя"), "s"));
       await row.getByText("Перевод названия").click();
       await row.getByLabel("English").fill(translated);
     }
@@ -130,6 +134,7 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
     savedQuote = JSON.parse(proposal.estimate);
     assert.deepEqual(savedQuote, apiQuote);
     await manager.goto(base + "/admin?section=enquiries&id=" + proposal.id);
+    await manager.locator(".quote-breakdown > summary").click();
     assert.match(await manager.locator("main").innerText(), /3\s*ч\s*=\s*3\s*600/);
 
     const commonBefore = await json(common);

@@ -125,12 +125,14 @@ const legacy = {
   seo: { title: "Прежнее название для поиска", description: "Сохранённое описание" },
 };
 const leadId = "1780000000000-legacy";
+const serviceLabel = "Видеосъёмка\u00a0с\u00a0квадрокоптера";
 const legacyLead = {
   id: leadId,
   createdAt: "2026-06-01T10:00:00Z",
   name: "Тестовый судовладелец",
   contact: "Демо",
   message: "Тестовая запись",
+  estimate: JSON.stringify({ extras: [{ label: serviceLabel, price: 8000 }], total: 8000 }),
   consent: ["privacy", "terms", "data"],
 };
 const privateLead = "/api/admin/enquiries/";
@@ -283,9 +285,10 @@ try {
     assert.equal((await call("/api/v1/" + group + "/new")).status, 404);
   }
   const sample = await readFile(join(root, "public/media/showcase/meridian-preview.mp4"));
+  const videoFilename = "Видеообзор_яхты_Meridian_381_палуба_и_рубка_вид_со_стороны_трапа.mp4";
   const upload = await fetch(base + "/api/admin/uploads", {
     method: "POST",
-    headers: { ...auth, "X-File-Name": encodeURIComponent("Тест.mp4") },
+    headers: { ...auth, "X-File-Name": encodeURIComponent(videoFilename) },
     body: sample,
   });
   assert.equal(upload.status, 201);
@@ -329,6 +332,10 @@ try {
         viewport: { width, height: 900 },
       });
       const page = await context.newPage();
+      await page.goto(base + "/admin?section=vessels&q=absent-vessel");
+      assert.ok(await page.getByRole("heading", { name: "Совпадений нет" }).isVisible());
+      await page.getByRole("link", { name: "Очистить поиск" }).click();
+      assert.ok(await page.getByRole("link", { name: "Яхта Meridian 381" }).isVisible());
       await page.goto(base + "/admin?boat=meridian-381");
       assert.ok(await page.getByRole("heading", { name: "Яхта Meridian 381", exact: true }).isVisible());
       assert.equal(await page.locator('[name="seoTitle"],[name="seoDescription"]').count(), 0);
@@ -336,11 +343,23 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         "No horizontal overflow " + width,
       );
+      const filePanel = page.locator("details.assets");
+      await filePanel.locator("summary").click();
+      assert.equal(await filePanel.getByLabel(videoFilename, { exact: true }).inputValue(), file.url);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+        "A long filename must fit the open upload panel");
+      await filePanel.locator("summary").click();
       const galleryBefore = await json("/api/v1/vessels/meridian-381");
       const nextTour = "https://example.invalid/tour-" + width;
       await page.locator('[name="tour"]').fill(nextTour);
       await page.locator('[name="video"]').fill(file.url);
-      await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+      const dialog = page.waitForEvent("dialog").then(async (prompt) => {
+        assert.equal(prompt.type(), "beforeunload");
+        await prompt.dismiss();
+      });
+      await Promise.all([dialog, page.locator("main .back").click({ noWaitAfter: true })]);
+      assert.equal(await page.locator('[name="tour"]').inputValue(), nextTour);
+      await page.getByRole("button", { name: "Сохранить изменения", exact: true }).click();
       await page.locator(".saved").waitFor();
       const saved = await json("/api/v1/vessels/meridian-381");
       assert.equal(saved.tourUrl, nextTour);
@@ -367,6 +386,16 @@ try {
       const actual = await (await call("/arenda-yachty/meridian-381")).text();
       assert.ok(actual.includes(nextTour) && actual.includes(file.url));
       assert.ok(actual.includes(legacy.seo.title));
+      await page.goto(base + "/admin?section=enquiries&id=" + leadId);
+      await page.locator(".quote-breakdown > summary").click();
+      const term = page.locator("dt").filter({ hasText: serviceLabel });
+      assert.equal(await term.textContent(), serviceLabel);
+      assert.ok(await term.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const priceLeft = el.nextElementSibling.getBoundingClientRect().left;
+        return Array.from(range.getClientRects()).every(rect => rect.right <= priceLeft + 1);
+      }), "An extra service name must wrap inside its column");
       await page.goto(base + "/admin?section=enquiries&id=" + testId);
       assert.ok(await page.getByText("Смета аренды", { exact: true }).isVisible());
       assert.equal(await page.locator('[name="note"]').inputValue(), "Уточнить время");
@@ -375,6 +404,15 @@ try {
       await page.locator(".saved").waitFor();
       for (const group of ["media", "site", "pricing", "landing"]) {
         await page.goto(base + "/admin?section=" + group);
+        if (group === "pricing") {
+          await page.getByRole("button", { name: "Добавить услугу" }).click();
+          const service = page.locator(".calc-service").last();
+          await service.locator(":scope > summary").click();
+          await page.getByRole("button", { name: "Сохранить изменения" }).click();
+          await page.waitForFunction(() => document.activeElement?.getAttribute("name") === "extra.label");
+          assert.ok(await service.getByLabel("Название услуги").isVisible());
+          await service.getByRole("button", { name: "Удалить услугу" }).click();
+        }
         await page.getByRole("button", { name: "Сохранить", exact: true }).click();
         await page
           .locator(".saved")

@@ -3,7 +3,7 @@ import type { ExtraService } from "./estimate";
 import { documents } from "@/data/editorial";
 import { fleetSections } from "@/data/rental";
 import { vesselFilters } from "@/data/fleet-filters";
-import { blockTable, escape, vesselEditors, type InvalidInput } from "./admin-layout";
+import { blockTable, editorGroup, escape, vesselEditors, type InvalidInput } from "./admin-layout";
 import { photoKey } from "./media";
 import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { type Resource } from "./management";
@@ -256,17 +256,14 @@ function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
       const values: ObjectData[] = draft
         ? repeatValues(group, Object.keys(spec.columns), draft)
         : (data[group] as ObjectData[]) || [];
-      return (
-        "<fieldset data-editor><legend>" +
-        spec.title +
-        "</legend><div data-editor-rows>" +
+      return editorGroup(group, spec.title,
+        "<div data-editor-rows>" +
         values.map(row).join("") +
         "</div><template>" +
         row({}) +
-        '</template><button type="button" data-editor-action="add">Добавить строку</button></fieldset>'
+        '</template><button type="button" data-editor-action="add">Добавить строку</button>', "data-editor"
       );
-    })
-    .join("");
+    });
 }
 export function renderFields(
   group: Resource,
@@ -327,22 +324,34 @@ export function renderFields(
       '"></label>'
     );
   }
-  const main = (sections[group] ?? [])
-    .map(
-      (s) =>
-        "<fieldset><legend>" +
-        escape(s.title) +
-        '</legend><div class="fields">' +
-        s.fields.map(control).join("") +
-        "</div></fieldset>",
-    )
-    .join("");
-  if (group === "pricing") return serviceEditor(row.extras as ExtraService[], draft) + main;
-  if (group === "landing") return main + repeatEditors(row, draft);
-  if (group !== "vessels") return main;
+  const formSections = (sections[group] ?? []).map((s) => {
+    const body = '<div class="fields">' + s.fields.map(control).join("") + "</div>";
+    return editorGroup(s.fields[0].key.replaceAll(".", "-"), s.title, body);
+  });
+  if (group === "pricing") formSections.unshift(serviceEditor(row.extras as ExtraService[], draft));
+  if (group === "landing") formSections.push(...repeatEditors(row, draft));
+  if (group === "vessels") {
+    const vessel = {
+      descriptionBlocks: row.descriptionBlocks as VesselDescriptionBlock[],
+      deckPlans: row.deckPlans as VesselDeckPlan[],
+    };
+    formSections.push(
+      editorGroup("tags", "Фильтры каталога", vesselTags(row, draft), 'class="tags"'),
+      ...vesselEditors(vessel, draft, invalid),
+    );
+  }
+  const index = formSections.length >= 4
+    ? '<div class="edit-tools"><details class="section-jump"><summary>Разделы формы</summary><nav aria-label="Разделы формы">' +
+      formSections.map((s) => `<a href="#${s.target}">${escape(s.title)}</a>`).join("") +
+      '</nav></details><button type="submit" class="secondary">Сохранить изменения</button></div>'
+    : "";
+  return index + formSections.map((s) => s.html).join("");
+}
+
+function vesselTags(row: ObjectData, draft?: URLSearchParams) {
   const tags = draft ? draft.getAll("tags") : strings(row.tags);
   const selectedSection = draft?.get("section") ?? row.section ?? "arenda-yachty";
-  const filters = Object.entries(vesselFilters)
+  return Object.entries(vesselFilters)
     .map(([section, choices]) =>
       choices.length
         ? '<div data-tags="' +
@@ -367,20 +376,6 @@ export function renderFields(
         : "",
     )
     .join("");
-  return (
-    main +
-    '<fieldset class="tags"><legend>Фильтры каталога</legend>' +
-    filters +
-    "</fieldset>" +
-    vesselEditors(
-      {
-        descriptionBlocks: row.descriptionBlocks as VesselDescriptionBlock[],
-        deckPlans: row.deckPlans as VesselDeckPlan[],
-      },
-      draft,
-      invalid,
-    )
-  );
 }
 
 export function parseFields(group: Resource, form: URLSearchParams) {
