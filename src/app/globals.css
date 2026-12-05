@@ -215,25 +215,27 @@ button {
 }
 .burger span {
   position: absolute;
+  top: 50%;
   left: 7px;
   right: 7px;
   height: 1.5px;
   background: currentColor;
-  transition: transform 0.3s, top 0.3s;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .burger span:first-child {
-  top: calc(50% - 5px);
+  transform: translateY(-5px);
 }
 .burger span:last-child {
-  top: calc(50% + 4px);
+  transform: translateY(4px);
 }
 .burger--open span:first-child {
-  top: 50%;
   transform: rotate(45deg);
 }
 .burger--open span:last-child {
-  top: 50%;
   transform: rotate(-45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .burger span { transition: none; }
 }
 
 /* ---------- Fullscreen menu ---------- */

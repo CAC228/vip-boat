@@ -108,7 +108,24 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 
 .media-carousel { position: relative; min-width: 0; isolation: isolate; }
 .media-carousel__frame { height: 100%; touch-action: pan-y pinch-zoom; }
+.media-carousel__frame[data-pending] { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .media-carousel__frame :is(.photo, img) { height: 100%; }
+.media-carousel__feedback {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 62px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: calc(100% - 24px);
+  padding: 5px 10px;
+  background: #172e35ee;
+  color: #fff;
+  font-size: 13px;
+}
+.media-carousel__feedback button { min-height: 44px; padding: 0 3px; border: 0; color: inherit; background: none; text-decoration: underline; }
 .media-carousel__loading {
   position: absolute;
   z-index: 4;
@@ -195,6 +212,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .hero--carousel .hero__content a { pointer-events: auto; }
 .hero--carousel .hero__title { font-size: clamp(35px, 6.7vw, 95px); }
 .hero--carousel .media-carousel__controls { right: var(--pad); bottom: 18px; }
+.hero--carousel .media-carousel__feedback { right: var(--pad); bottom: 70px; }
 .manifesto { padding-block: clamp(36px, 7vw, 94px); }
 .manifesto .stats a b { text-shadow: 0 1px 5px #24737c30; }
 .manifesto .stats a:hover span { color: var(--accent-hover); text-decoration: underline; }
@@ -242,6 +260,11 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 }
 @media (max-width: 560px) {
   .hero--carousel .hero__content { padding-top: clamp(152px, 48vw, 231px); padding-bottom: 75px; }
+  .hero--carousel .media-carousel__feedback {
+    top: calc(var(--header-h) + 10px);
+    bottom: auto;
+    max-width: calc(100% - var(--pad) - var(--pad));
+  }
   .hero--carousel .hero__media .media-carousel__frame .photo { height: min(64%, 104vw); }
   .hero--carousel .media-carousel__frame::after { display: none; }
   .hero--carousel .hero__title { font-size: clamp(32px, 8.5vw, 45px); }

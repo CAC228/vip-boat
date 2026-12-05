@@ -188,8 +188,19 @@ for (const { name, url, selector, embed, carousel } of [
     await expectSameSize(frame, before);
     await expectPageFits(page);
     if (carousel) {
+      await page.evaluate(() => {
+        const decode = HTMLImageElement.prototype.decode;
+        HTMLImageElement.prototype.decode = async function () {
+          await decode.call(this);
+          if (this.closest(".media-carousel__frame[data-pending]"))
+            await new Promise(resolve => { window.finishPhotoAfterVideo = resolve; });
+        };
+      });
       await frame.getByRole("button", { name: "Следующий кадр" }).click();
+      await page.waitForFunction(() => typeof window.finishPhotoAfterVideo === "function");
       await expect(frame.locator("iframe")).toHaveCount(0);
+      await page.evaluate(() => window.finishPhotoAfterVideo());
+      await expect(frame.locator(".carousel-position > span").first()).toHaveText(/^1 \//);
     }
   });
 }
