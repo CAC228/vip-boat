@@ -71,7 +71,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
       <VesselGallery name={name} language={language} photos={photos}
         cover={cover && <Photo src={cover} sizes="(max-width: 680px) calc(100vw - max(40px, 10vw)), 57vw" priority />}
         galleryPreview={galleryPreview && <Photo src={galleryPreview} sizes={tileSizes} />}
-        previewVideo={previewVideo && previewVideo.direct ? <VesselPreview url={previewVideo.src} language={language} /> : undefined}
+        previewVideo={previewVideo && previewVideo.direct ? <VesselPreview key={previewVideo.src} url={previewVideo.src} language={language} /> : undefined}
         tour={vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={showTourModel ? "AZIMUT 62" : name} showModel={showTourModel} language={language}
           preview={tourPreview && <Photo src={showTourModel ? "azimut-62-salon" : tourPreview} sizes={tileSizes} />} />}>
         <div className="vessel-panorama__info">

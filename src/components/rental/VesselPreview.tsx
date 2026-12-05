@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Language } from "@/data/locale";
 
 const labels = {
@@ -8,6 +9,12 @@ const labels = {
   en: { play: "Play preview", pause: "Pause preview" },
   zh: { play: "播放预览", pause: "暂停预览" },
 };
+type Connection = EventTarget & { saveData?: boolean; effectiveType?: string };
+
+function play(video: HTMLVideoElement | null) {
+  // A browser can decline autoplay. The visitor can still use the play button.
+  if (video?.paused) void video.play().catch(() => undefined);
+}
 
 export function VesselPreview({ url, language }: { url: string; language: Language }) {
   const element = useRef<HTMLDivElement>(null);
@@ -16,60 +23,81 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
   const [playing, setPlaying] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [mode, setMode] = useState<"auto" | "play" | "pause">("auto");
+  const [automatic, setAutomatic] = useState(false);
+  const [view, setView] = useState<"off" | "partial" | "full">("off");
   const copy = labels[language];
+  const shouldPlay = view !== "off" && (mode === "play" || (mode === "auto" && automatic && view === "full"));
 
   useEffect(() => {
-    const network = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    const slowNetwork = ["slow-2g", "2g", "3g"].includes(network?.effectiveType ?? "");
-    if (!element.current || matchMedia("(prefers-reduced-motion: reduce)").matches || network?.saveData || slowNetwork) return;
-    const cover = element.current.parentElement?.querySelector("img");
-    let active = true;
-    let visible = false;
-    let cancelStart: (() => void) | undefined;
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.intersectionRatio >= 0.4;
-      cancelStart?.();
-      if (!visible) return;
-      const painted = cover?.decode().catch(() => undefined) ?? Promise.resolve();
-      void painted.then(() => {
-        if (!active || !visible) return;
-        cancelStart?.();
-        const start = () => {
-          observer.disconnect();
-          setStarted(true);
-        };
-        if (typeof window.requestIdleCallback === "function") {
-          const handle = window.requestIdleCallback(start, { timeout: 1500 });
-          cancelStart = () => window.cancelIdleCallback(handle);
-        } else {
-          const handle = window.setTimeout(start, 150);
-          cancelStart = () => window.clearTimeout(handle);
-        }
-      });
-    }, { threshold: 0.4 });
-    observer.observe(element.current);
-    return () => {
-      active = false;
-      observer.disconnect();
-      cancelStart?.();
+    const el = element.current;
+    if (!el) return;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const network = (navigator as Navigator & { connection?: Connection }).connection;
+    const connectionChanged = () => {
+      const constrained = network?.saveData || ["slow-2g", "2g", "3g"].includes(network?.effectiveType ?? "");
+      setAutomatic(!motion.matches && !constrained);
     };
-  }, []);
+    const motionChanged = () => {
+      if (motion.matches) setMode(value => value === "play" ? "pause" : value);
+      connectionChanged();
+    };
+    let ratio = 0;
+    const visibilityChanged = () => setView(document.hidden || ratio === 0 ? "off" : ratio >= 0.4 ? "full" : "partial");
+    const observer = new IntersectionObserver(([entry]) => {
+      ratio = entry.isIntersecting ? entry.intersectionRatio : 0;
+      visibilityChanged();
+    }, { threshold: [0, 0.4] });
+    observer.observe(el);
+    connectionChanged();
+    motion.addEventListener("change", motionChanged);
+    network?.addEventListener?.("change", connectionChanged);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", motionChanged);
+      network?.removeEventListener?.("change", connectionChanged);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
+  }, [failed]);
+
+  useEffect(() => {
+    if (!shouldPlay) { player.current?.pause(); return; }
+    if (started) { play(player.current); return; }
+
+    const cover = element.current?.parentElement?.querySelector("img");
+    let active = true;
+    let cancelStart: (() => void) | undefined;
+    void (cover?.decode().catch(() => undefined) ?? Promise.resolve()).then(() => {
+      if (!active) return;
+      const start = () => { if (active) setStarted(true); };
+      if (typeof window.requestIdleCallback === "function") {
+        const handle = window.requestIdleCallback(start, { timeout: 1500 });
+        cancelStart = () => window.cancelIdleCallback(handle);
+      } else {
+        const handle = window.setTimeout(start, 150);
+        cancelStart = () => window.clearTimeout(handle);
+      }
+    });
+    return () => { active = false; cancelStart?.(); };
+  }, [shouldPlay, started]);
 
   function toggle() {
-    if (!started) {
-      setStarted(true);
-    } else if (player.current?.paused) {
-      void player.current.play().catch(() => undefined);
+    if (player.current && !player.current.paused) {
+      setMode("pause");
+      player.current.pause();
     } else {
-      player.current?.pause();
+      // Keep the first manual play inside the user gesture on iOS.
+      flushSync(() => { setMode("play"); setStarted(true); });
+      play(player.current);
     }
   }
 
   if (failed) return null;
   return (
     <>
-      <div ref={element} className="vessel-preview" data-ready={hasFrame}>
-        {started && <video ref={player} src={url} muted loop playsInline autoPlay preload="none" aria-hidden="true"
+      <div ref={element} className="vessel-preview" data-ready={hasFrame && (automatic || mode !== "auto")}>
+        {started && <video ref={player} src={url} muted loop playsInline preload="none" aria-hidden="true"
           onPlaying={() => { setHasFrame(true); setPlaying(true); }}
           onPause={() => setPlaying(false)} onError={() => setFailed(true)} />}
       </div>

@@ -6,13 +6,58 @@ export const editorScript = `document.addEventListener("click", event => {
   if (!editor) return;
   if (control.dataset.editorAction === "add") {
     const row = editor.querySelector("template").content.cloneNode(true);
+    const service = row.querySelector("details.calc-service");
+    if (service) service.open = true;
     const input = row.querySelector("input:not([type=hidden]), textarea, select");
     editor.querySelector("[data-editor-rows]").append(row);
     input.focus();
   } else {
-    control.closest("[data-editor-row]").remove();
-    editor.querySelector("button[data-editor-action='add']").focus();
+    const row = control.closest("[data-editor-row]");
+    const next = row.nextElementSibling || row.previousElementSibling;
+    row.remove();
+    (next?.querySelector("summary, input:not([type=hidden]), textarea") || editor.querySelector("button[data-editor-action='add']")).focus();
   }
+});
+let firstInvalid = null;
+document.addEventListener("invalid", event => {
+  if (firstInvalid) {
+    event.preventDefault();
+    return;
+  }
+  const field = event.target;
+  firstInvalid = field;
+  const closed = field.closest("details:not([open])");
+  if (closed) {
+    event.preventDefault();
+    for (let section = closed; section; section = section.parentElement) {
+      if (section instanceof HTMLDetailsElement) section.open = true;
+    }
+  }
+  requestAnimationFrame(() => {
+    firstInvalid = null;
+    if (closed && field.isConnected) {
+      field.focus();
+      field.reportValidity();
+    }
+  });
+}, true);
+document.querySelectorAll("form.edit:not(.password-form)").forEach(form => {
+  const snapshot = () => new URLSearchParams(new FormData(form)).toString();
+  const initial = snapshot();
+  const warn = event => { event.preventDefault(); event.returnValue = true; };
+  const sync = () => {
+    if (snapshot() !== initial || form.hasAttribute("data-unsaved")) window.addEventListener("beforeunload", warn);
+    else window.removeEventListener("beforeunload", warn);
+  };
+  sync();
+  form.addEventListener("input", sync);
+  form.addEventListener("change", () => queueMicrotask(sync));
+  form.addEventListener("click", event => {
+    if (event.target.closest("[data-editor-action]")) queueMicrotask(sync);
+    if (event.target.closest(".section-jump a")) form.querySelector(".section-jump").open = false;
+  });
+  form.addEventListener("submit", () => window.removeEventListener("beforeunload", warn));
+  window.addEventListener("pageshow", sync);
 });
 const invalidTable = document.querySelector("textarea[data-error-line]");
 if (invalidTable) {
@@ -43,6 +88,12 @@ const input = (name: string, label: string, value?: string | number, attributes 
   `<label>${escape(label)}<input name="${name}" value="${escape(value)}" ${attributes}></label>`;
 const textArea = (name: string, label: string, value?: string, maxLength = 4000, attributes = "") =>
   `<label>${escape(label)}<textarea name="${name}" maxlength="${maxLength}" ${attributes}>\n${escape(value)}</textarea></label>`;
+
+export function editorGroup(id: string, title: string, body: string, attributes = "") {
+  const target = "edit-" + id;
+  const html = `<fieldset id="${target}" tabindex="-1" ${attributes}><legend>${escape(title)}</legend>${body}</fieldset>`;
+  return { target, title, html };
+}
 function blockRow(block: BlockInput = {}, error?: InvalidInput) {
   const line = error?.table?.line;
   const invalid = error
@@ -97,16 +148,14 @@ export function vesselEditors(
     .map((block, index) => blockRow(block, index === error?.table?.blockIndex ? error : undefined))
     .join("");
   const plans = deckPlans.map(planRow).join("");
-  return `<input type="hidden" name="layoutEditor" value="1">
-    <fieldset data-editor><legend>Блоки описания</legend>
+  return [
+    editorGroup("description", "Блоки описания", `<input type="hidden" name="layoutEditor" value="1">
       <p>Разделяйте абзацы пустой строкой. Для таблицы укажите заголовки в первой строке и разделите столбцы знаком |. Можно вставить ячейки из электронной таблицы.</p>
       <div data-editor-rows>${submitted ? blocks : blocks || blockRow()}</div><template>${blockRow()}</template>
-      <button type="button" data-editor-action="add">Добавить блок</button>
-    </fieldset>
-    <fieldset data-editor><legend>Планировка судна</legend>
-      <div data-editor-rows>${submitted ? plans : plans || planRow()}</div><template>${planRow()}</template>
-      <button type="button" data-editor-action="add">Добавить схему</button>
-    </fieldset>`;
+      <button type="button" data-editor-action="add">Добавить блок</button>`, "data-editor"),
+    editorGroup("deck-plans", "Планировка судна", `<div data-editor-rows>${submitted ? plans : plans || planRow()}</div><template>${planRow()}</template>
+      <button type="button" data-editor-action="add">Добавить схему</button>`, "data-editor"),
+  ];
 }
 
 export function blockTable(source: string, blockIndex: number) {
