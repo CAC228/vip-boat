@@ -4,6 +4,7 @@ import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 
 import { flushSync } from "react-dom";
 import type { Language } from "@/data/locale";
 import { videoSource } from "@/lib/media-urls";
+import { InlineVideo } from "./InlineVideo";
 
 const labels = {
   ru: { play: "Смотреть видео", loading: "Загрузка видео…", unavailable: "Не удалось загрузить видео.", retry: "Повторить" },
@@ -45,8 +46,8 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
       {status !== "ready" && poster && <div className="external-media__poster">{poster}</div>}
       {status === "loading" && <span className="media-carousel__loading" role="status">{copy.loading}</span>}
       {active ? (
-        source.direct ? <video ref={video} src={source.src} aria-label={title} controls playsInline preload="none"
-          onLoadedData={() => setStatus("ready")} onPlaying={() => setStatus("ready")} onError={() => setStatus("failed")} /> :
+        source.direct ? <InlineVideo player={video} src={source.src} title={title} language={language}
+          onReady={() => setStatus("ready")} onError={() => setStatus("failed")} /> :
           <iframe src={source.src} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen onLoad={() => setStatus("ready")} />
       ) : <div className="external-media__action">
         {status === "failed" && <p role="alert">{copy.unavailable}</p>}

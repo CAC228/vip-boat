@@ -115,6 +115,84 @@ for (const placement of placements) {
   });
 }
 
+test("compact review controls leave room for touch, seek and survive rotation", async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await open(page, meridian);
+  const frame = page.locator(overview);
+  const video = frame.locator("video");
+  const bar = frame.locator(".video-controls");
+  const seek = bar.getByRole("slider", { name: "Перемотка" });
+  const activate = (item, options) => hasTouch ? item.tap(options) : item.click(options);
+  await activate(frame.getByRole("button", { name: "Смотреть видео" }));
+  await expectPlaying(video);
+  await activate(bar.getByRole("button", { name: "Пауза" }));
+  await expect(video).toHaveJSProperty("paused", true);
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(video).toHaveJSProperty("controls", false);
+    const box = await video.boundingBox();
+    const targets = await bar.locator("button, input, a").evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()));
+    expect(targets).toHaveLength(4);
+    let right = box.x;
+    for (const target of targets) {
+      expect(target.left - right).toBeGreaterThanOrEqual(4);
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.bottom).toBeLessThanOrEqual(box.y + box.height - 6);
+      right = target.right;
+    }
+    expect(box.x + box.width - right).toBeGreaterThanOrEqual(8);
+  }
+  await activate(bar.getByRole("button", { name: "Выключить звук" }));
+  await expect(video).toHaveJSProperty("muted", true);
+  await activate(bar.getByRole("button", { name: "Включить звук" }));
+  await expect(video).toHaveJSProperty("muted", false);
+  const track = await seek.boundingBox();
+  await activate(seek, { position: { x: track.width * .6, y: track.height * .65 } });
+  const duration = await video.evaluate(el => el.duration);
+  await expect.poll(() => video.evaluate(el => el.currentTime)).toBeGreaterThan(duration * .5);
+  const at = await video.evaluate(el => el.currentTime);
+  await seek.press("ArrowRight");
+  await expect.poll(() => video.evaluate(el => el.seeking ? 0 : el.currentTime)).toBeGreaterThan(at);
+  await activate(bar.getByRole("button", { name: "Воспроизвести" }));
+  await expect.poll(() => video.evaluate(el => el.paused ? 0 : el.currentTime)).toBeGreaterThan(at + 1.3);
+  await expect(bar).toHaveCSS("opacity", "0", { timeout: 6500 });
+  await activate(video);
+  await expect(bar).toHaveCSS("opacity", "1");
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(video).toHaveJSProperty("controls", true);
+  await expect(bar).toHaveCount(0);
+  await expect.poll(() => video.evaluate(el => el.paused ? 0 : el.currentTime)).toBeGreaterThan(at);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(video).toHaveJSProperty("controls", false);
+  await expectPlayerFits(frame);
+});
+
+test("compact reviews can open in the system player", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, meridian);
+  const frame = page.locator(overview);
+  await frame.getByRole("button", { name: "Смотреть видео" }).click();
+  const video = frame.locator("video");
+  await expectPlaying(video);
+  const canExpand = await video.evaluate(el => document.fullscreenEnabled || Boolean(el.webkitSupportsFullscreen && el.webkitEnterFullscreen));
+  if (canExpand) {
+    await frame.getByRole("button", { name: "На весь экран" }).click();
+    await expect.poll(() => video.evaluate(el => document.fullscreenElement === el || Boolean(el.webkitDisplayingFullscreen))).toBe(true);
+    await expect(video).toHaveJSProperty("controls", true);
+    await video.evaluate(el => document.fullscreenElement ? document.exitFullscreen() : el.webkitExitFullscreen());
+    await expect(video).toHaveJSProperty("controls", false);
+  } else {
+    const link = frame.getByRole("link", { name: "Открыть видео отдельно" });
+    await video.evaluate(el => { el.currentTime = 8; });
+    await expect(link).toHaveAttribute("href", /#t=8$/);
+    const [separate] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+    await expect(separate).toHaveURL(url => url.pathname === portrait && Number(url.hash.slice(3)) >= 8);
+    await expect(video).toHaveJSProperty("paused", true);
+  }
+});
+
 test("a replacement WebM plays inside the review frame", async ({ page, browserName }) => {
   // The Windows WebKit test shell lacks a working VP8 decoder. Linux CI runs this in both engines.
   test.fixme(process.platform === "win32" && browserName === "webkit", "VP8 decoding unavailable in Windows Playwright WebKit");
@@ -275,6 +353,11 @@ test("touch drags keep a playing video selected and still advance photos", async
   }
   await swipeLeft(video);
   await expect(video).toBeVisible();
+  const seek = carousel.getByRole("slider", { name: "Перемотка" });
+  if (await seek.count()) {
+    await swipeLeft(seek);
+    await expect(video).toBeVisible();
+  }
   await carousel.getByRole("button", { name: "Следующий кадр" }).click();
   await expect(video).toHaveCount(0);
   const position = carousel.locator(".carousel-position");
