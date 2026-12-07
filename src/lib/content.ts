@@ -106,7 +106,16 @@ export const vesselRows = cache(async () => {
 
 export const fleetContent = cache(async (section: FleetSection) => (await vesselRows()).filter(v => v.published && v.section === section));
 export const readSailing = cache(() => fleetContent("arenda-parusnyh-yacht"));
-export const editorialRows = cache(async (section: EditorialSection) => managedRows(section, editorial[section].items));
+export const editorialRows = cache(async (section: EditorialSection) => {
+  const seeds = editorial[section].items;
+  const rows = await managedRows(section, seeds);
+  return rows.map(row => {
+    if (section === "cruises" && row.mediaMode === undefined && row.revision > 0) return { ...row, mediaMode: "shared" as const };
+    if (section !== "routes") return row;
+    const seed = seeds.find(item => item.slug === row.slug);
+    return { ...row, video: row.video ?? seed?.video, routeMap: row.routeMap ?? seed?.routeMap };
+  });
+});
 export const editorialContent = cache(async (section: EditorialSection) => ({
   ...editorial[section], items: (await editorialRows(section)).filter(item => item.published),
 }));

@@ -1,4 +1,5 @@
 import { expect, test as setup } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 setup.use({ httpCredentials: { username: "admin", password: process.env.VIP_BOAT_ADMIN_PASSWORD } });
 
@@ -23,10 +24,34 @@ setup("save replacement media through the local admin", async ({ page, request }
   await save("?partner=vi-group", "#partners", { video: portrait });
   await save("?partner=eva-catering", "#partners", { video: rutube });
   await save("?section=media", "#media", { social: square, cruiseVideo: "/media/showcase/meridian-preview.mp4" });
+  for (const path of ["/cruises/sankt-peterburg-moskva", "/routes/finskiy-zaliv"])
+    expect((await request.get(path)).ok()).toBe(true);
+  await save("?section=routes&id=finskiy-zaliv", "#routes", { video: square, routeMap: "venice" });
+  await save("?section=cruises&id=sankt-peterburg-moskva", "#cruises", {
+    placePhotos: "routes\ncruise-moscow", galleryPhotos: "reason-marina\nazimut-62",
+    "galleryTitle.ru": "Яхты программы", cabinTour: "https://example.invalid/cabin-tour",
+    "cabinDescription.ru": "На борту две гостевые каюты.", cabinPhoto: "reason-salon",
+    "included.ru": "Размещение в каюте\nРабота экипажа", video: square,
+    "pier.name": "Речной причал", "pier.lat": "59.965", "pier.lon": "30.255", pierVideo: portrait,
+    deckPlan: "/media/showcase/petersburg-moscow-route.svg", routeMap: "venice",
+  });
   await save("?boat=moulin-rouge", "#boats", {
     photos: "/media/moulin-rouge-480.webp",
     interiorPhotos: "",
     video: "https://vkvideo.ru/video-100000000_1000",
     pierVideo: rutube,
   });
+});
+
+setup("prepare two pages of real photographs in the local library", async ({ request }) => {
+  for (const name of ["alta", "alta-salon", "ameli", "ameli-salon", "azimut-62", "azimut-62-salon", "fairline-65",
+    "fairline-65-salon", "galeon-440", "galeon-440-salon", "cruise-moscow", "cruise-valaam", "hero"]) {
+    const data = await readFile(new URL("../../public/media/" + name + "-480.webp", import.meta.url));
+    const response = await request.post("/api/admin/uploads", { data, headers: { "X-File-Name": name + ".webp" } });
+    expect(response.status()).toBe(201);
+  }
+  const first = await (await request.get("/api/admin/uploads?page=1")).json();
+  const last = await (await request.get("/api/admin/uploads?page=999")).json();
+  expect([first.total, first.items.length, last.page, last.items.length]).toEqual([13, 12, 2, 1]);
+  expect(new Set([...first.items, ...last.items].map(row => row.url)).size).toBe(13);
 });

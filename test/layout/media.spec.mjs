@@ -18,7 +18,7 @@ const placements = [
   { name: "fleet catalog", url: "/arenda-yachty", frame: boatCard, source: wide, carousel: true, boatCard: true },
   { name: "related vessels", url: "/arenda-yachty/kalifornia-62", frame: boatCard, source: wide, carousel: true, boatCard: true },
   { name: "cruise list", url: "/cruises", frame: ".editorial-carousel", source: wide, carousel: true },
-  { name: "cruise detail", url: "/cruises/ladoga", frame: ".editorial-carousel", source: wide, carousel: true },
+  { name: "cruise detail", url: "/cruises/ladoga", frame: "#cruise-video .vessel-video__player", source: wide },
   { name: "catering partner", url: "/catering/partners/vi-group", frame: ".editorial-carousel", source: portrait, carousel: true },
 ];
 

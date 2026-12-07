@@ -16,6 +16,8 @@ import {
 import { Conflict, record, saveRecord, deliveries } from "./store";
 import {
   editorialSchema,
+  cruiseSchema,
+  routeSchema,
   partnerSchema,
   vesselSchema,
   mediaSchema,
@@ -71,9 +73,9 @@ const schema = {
   vessels: vesselSchema,
   partners: partnerSchema,
   sales: saleSchema,
-  routes: editorialSchema,
+  routes: routeSchema,
   events: editorialSchema,
-  cruises: editorialSchema,
+  cruises: cruiseSchema,
   catering: editorialSchema,
   media: mediaSchema,
   site: siteSchema,
@@ -204,7 +206,7 @@ export async function change(
     candidate.rentalRates = editable.rentalRates;
   }
   if (!replace) {
-    for (const key of ["configuration", "pier", "menus", "documents", "name", "description", "duration"]) {
+    for (const key of ["configuration", "pier", "menus", "documents", "name", "description", "duration", "galleryTitle", "cabinDescription", "included"]) {
       const previous = editable[key],
         next = patch[key];
       if (

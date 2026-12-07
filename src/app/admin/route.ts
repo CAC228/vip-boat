@@ -1,4 +1,4 @@
-import { uploadPanel, uploadScript } from "@/lib/admin-assets";
+import { assetLibrary, uploadPanel, uploadScript } from "@/lib/admin-assets";
 import { createHash } from "node:crypto";
 import { authorize, changePassword, sameOrigin, setupFile } from "@/lib/admin-auth";
 import { channelLabels, type Channel } from "@/lib/notification-channels";
@@ -44,7 +44,7 @@ const headers = {
   "Content-Security-Policy":
     "default-src 'none'; script-src 'sha256-" +
     createHash("sha256").update(script).digest("base64") +
-    "'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+    "'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
 };
 const panelLabels = { ...groups, password: "Пароль" };
 type PanelSection = keyof typeof panelLabels;
@@ -430,7 +430,7 @@ async function render(
               ? "Сейчас действуют общие настройки. Сохраните изменения, чтобы настроить эту категорию отдельно."
               : "Для этой категории действуют свои настройки.") +
           ' Индивидуальные сезоны и цены на события задаются в ' + link(url("vessels"), "карточке судна") + ' в разделе «Коэффициенты аренды».</p>'
-        : await uploadPanel()) +
+        : await uploadPanel(params)) +
       '<section id="' +
       anchor +
       '"><form method="post" class="edit"' + (submitted ? " data-unsaved" : "") + ">" +
@@ -470,6 +470,7 @@ export async function GET(request: Request) {
   const denied = await authorize(request, password);
   if (denied) return denied;
   try {
+    if (!password && request.headers.get("X-Asset-Page") === "1") return new Response(await assetLibrary(params), { headers });
     return password ? await passwordPage() : await render(params);
   } catch (error) {
     const f = problem(error);

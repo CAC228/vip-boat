@@ -11,6 +11,7 @@ import { publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { ExternalMedia } from "../ExternalMedia";
 import { Photo } from "../Photo";
 import { BoatCard } from "./BoatCard";
+import { RelatedVessels } from "./RelatedVessels";
 import { EstimateDrawer } from "./EstimateDrawer";
 import { FavoriteButton } from "./Favorites";
 import { PierMap } from "./PierMap";
@@ -40,12 +41,14 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const photos: VesselGalleryPhoto[] = assets.map(asset => {
     const area = inside.has(asset) ? "interior" : "exterior";
     return {
-      asset, area,
+      asset, areas: [area],
       frame: <Photo key={asset} src={asset} label={labels[area] + " · " + name}
         sizes="(max-width: 680px) 100vw, (max-width: 1152px) calc(100vw - 32px), 1120px" />,
-      thumbnail: thumbnails.has(asset) ? <Photo src={asset} sizes={tileSizes} /> : undefined,
     };
   });
+  const previews = photos.filter(photo => thumbnails.has(photo.asset)).map(photo => ({
+    asset: photo.asset, area: photo.areas[0], image: <Photo src={photo.asset} sizes={tileSizes} />,
+  }));
   const galleryPreview = [...interior, ...exterior].find(asset => asset !== cover && !thumbnails.has(asset))
     ?? interior.at(-1) ?? assets.at(-1);
   const tourPreview = interior.find(asset => asset !== galleryPreview) ?? cover;
@@ -56,7 +59,9 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
     photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 1066px) 90vw, 960px" />,
     href: plan.photo,
   }));
-  const related = (await fleetContent(section)).filter(item => item.slug !== vessel.slug).slice(0, 3);
+  const fleet = await fleetContent(section);
+  const current = fleet.findIndex(item => item.slug === vessel.slug);
+  const related = current < 0 ? fleet : [...fleet.slice(current + 1), ...fleet.slice(0, current)];
   const description = language === "ru" ? vesselDescription(vessel) : language === "en" ?
     "A private charter with a skipper in St Petersburg." : "配备船长的圣彼得堡私人包船。";
   const specs = [configuration?.buffet, configuration?.banquet, configuration?.tables, configuration?.chairs];
@@ -68,7 +73,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         <span aria-hidden="true">/</span>
         <Link href={localized(language, "/" + section)}>{fleetSectionCopy(section, language).name}</Link>
       </nav>
-      <VesselGallery name={name} language={language} photos={photos}
+      <VesselGallery name={name} language={language} photos={photos} previews={previews}
         cover={cover && <Photo src={cover} sizes="(max-width: 680px) calc(100vw - max(40px, 10vw)), 57vw" priority />}
         galleryPreview={galleryPreview && <Photo src={galleryPreview} sizes={tileSizes} />}
         previewVideo={previewVideo && previewVideo.direct ? <VesselPreview key={previewVideo.src} url={previewVideo.src} language={language} /> : undefined}
@@ -111,12 +116,9 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
           </div>
         </section>
       )}
-      {related.length > 0 && <section className="related-vessels fleet-preview">
-        <h2 className="vessel-section-title">{labels.similar}</h2>
-        <ul className="cards fleet-grid">
-          {related.map(item => <li key={item.slug}><BoatCard vessel={item} language={language} /></li>)}
-        </ul>
-      </section>}
+      {related.length > 0 && <RelatedVessels title={labels.similar} language={language} count={related.length}>
+        {related.map(item => <li key={item.slug}><BoatCard vessel={item} language={language} /></li>)}
+      </RelatedVessels>}
     </div>
   );
 }

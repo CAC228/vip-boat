@@ -9,7 +9,7 @@ const labels = {
   zh: { open: "3D 导览", caption: "虚拟导览", external: "在新标签页打开" },
 };
 
-export function VirtualTour({ url, name, language, preview, showModel }: { url: string; name: string; language: Language; preview?: ReactNode; showModel?: boolean }) {
+export function VirtualTour({ url, name, language, preview, showModel, caption }: { url: string; name: string; language: Language; preview?: ReactNode; showModel?: boolean; caption?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const text = labels[language];
@@ -20,7 +20,7 @@ export function VirtualTour({ url, name, language, preview, showModel }: { url: 
         setOpen(true);
       }}>
         {preview}
-        <span><strong>3D</strong>{" "}{text.caption}{showModel && " · " + name}</span>
+        <span><strong>3D</strong>{" "}{caption ?? text.caption}{showModel && " · " + name}</span>
       </button>
       <dialog ref={dialog} className="vessel-tour" id="vessel-tour" aria-label={text.open + " · " + name}
         onClose={() => setOpen(false)}>

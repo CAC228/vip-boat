@@ -156,6 +156,17 @@ export const editorialSchema = z.strictObject({
   duration: localized.optional(),
   menu: optionalLink,
 });
+const optionalPhoto = z.union([z.literal(""), photo]).optional();
+export const routeSchema = editorialSchema.extend({ video: optionalVideo, routeMap: optionalPhoto });
+export const cruiseSchema = routeSchema.extend({
+  mediaMode: z.enum(["own", "shared"]).default("own"),
+  placePhotos: photos.optional(), galleryPhotos: photos.optional(), galleryTitle: localized.optional(),
+  cabinDescription: localized.optional(), included: localized.optional(),
+  cabinTour: text(1500).refine(v => !v || !!httpsUrl(v), "Для 3D-тура нужна ссылка HTTPS.").optional(),
+  deckPlan: optionalPhoto, cabinPhoto: optionalPhoto, pierVideo: optionalVideo,
+  pier: z.strictObject({ name: required(200), lat: z.number().min(-90).max(90).optional(), lon: z.number().min(-180).max(180).optional() })
+    .refine(pier => (pier.lat === undefined) === (pier.lon === undefined), "Введите обе координаты причала.").optional(),
+});
 export const saleSchema = z.strictObject({
   slug,
   published,

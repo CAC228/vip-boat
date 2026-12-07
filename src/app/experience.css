@@ -512,7 +512,42 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .vessel-detail__body .fleet-card__specs { max-width: 500px; }
 .vessel-section-title { font: 400 clamp(26px, 3.7vw, 47px)/1.08 var(--serif); text-wrap: balance; text-transform: uppercase; }
 .related-vessels { margin-top: clamp(34px, 5vw, 72px); }
+.vessel-gallery[data-cover-only] { grid-template-columns: minmax(0, 1fr); }
+.cruise-detail__body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: clamp(24px, 5vw, 68px); align-items: start; margin-top: clamp(28px, 4vw, 64px); }
+.cruise-detail__story { display: grid; min-width: 0; gap: clamp(24px, 4vw, 52px); }
+.cruise-detail__story section { min-width: 0; scroll-margin-top: calc(var(--header-h) + 18px); }
+.cruise-detail__story :is(p, ul) { max-width: 68ch; margin-top: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.cruise-detail__story ul { padding-inline-start: 1.25em; }
+.cruise-detail__story li + li { margin-top: 4px; }
+.cruise-detail__story .vessel-story__body h2 { font-size: clamp(26px, 2.4vw, 38px); }
+.cruise-detail__story .vessel-story__body h3 { margin-top: 20px; font-size: 18px; }
+.cruise-detail .vessel-plans { margin-top: clamp(32px, 5vw, 70px); }
+.route-media { min-width: 0; align-self: start; }
+.route-media__frame { aspect-ratio: 16 / 9; background: #e6eceb; }
+.route-media__frame > a, .editorial-feature .route-media__frame .photo { display: block; width: 100%; height: 100%; aspect-ratio: auto; }
+.route-media__frame img { object-fit: contain; }
+.route-media__choices { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: var(--paper); }
+.route-media__choices button { min-height: 44px; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-soft); }
+.route-media__choices [aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+@media (max-width: 860px) {
+  .cruise-detail__body { grid-template-columns: minmax(0, 1fr); }
+  .cruise-detail__body .vessel-pier { width: 100%; max-width: none; }
+}
 .related-vessels > h2 { margin-bottom: clamp(16px, 2vw, 24px); }
+.cards.related-rail {
+  --slots: 3;
+  --card-gap: clamp(16px, 2vw, 26px);
+  display: flex;
+  overflow-x: auto;
+  gap: 25px var(--card-gap);
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.related-rail > li { flex: 0 0 calc((100% + var(--card-gap)) / var(--slots) - var(--card-gap)); min-width: 0; scroll-snap-align: start; }
+.related-pager { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.related-pager button { width: 44px; height: 44px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 24px; }
+.related-pager button:disabled { opacity: .35; cursor: default; }
 .vessel-story, .vessel-plans, .vessel-video { margin-top: clamp(34px, 5.6vw, 78px); }
 .vessel-story { display: grid; gap: clamp(22px, 4vw, 52px); }
 .vessel-detail__body > .vessel-story { margin-top: 0; }
@@ -600,6 +635,7 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .catalog-filters details[open] { grid-column: 1 / -1; }
   .fleet-preview { width: 100%; }
+  .cards.related-rail { --slots: 2; }
   .fleet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fleet-card .card__media { padding-top: 56%; }
   .vessel-detail__body { grid-template-columns: minmax(0, 1fr); }
@@ -610,8 +646,9 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .vessel-gallery { grid-template-columns: minmax(0, 1fr); }
   .vessel-gallery__cover { min-height: 0; aspect-ratio: 1.28; }
   .vessel-gallery__rail { grid-auto-rows: clamp(92px, 25vw, 145px); }
-  .vessel-gallery__thumbnail[data-mobile="false"], .vessel-gallery[data-has-tour="true"] .vessel-gallery__thumbnail { display: none; }
+  .vessel-gallery__thumbnail[data-mobile="false"], .vessel-detail:not(.cruise-detail) .vessel-gallery[data-has-tour="true"] .vessel-gallery__thumbnail { display: none; }
   .vessel-gallery__tile:last-of-type:nth-of-type(odd) { grid-column: auto; }
+  .cruise-detail .vessel-gallery__all:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
   .vessel-gallery__all:only-of-type { grid-column: 1 / -1; }
   .vessel-lightbox { height: 100dvh; width: 100%; max-height: none; max-width: none; margin: 0; }
   .vessel-lightbox__media { display: none; }
@@ -627,6 +664,7 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .vessel-tour > a { flex: none; padding-bottom: env(safe-area-inset-bottom); }
 }
 @media (max-width: 550px) {
+  .cards.related-rail { --slots: 1; }
   .fleet-grid { grid-template-columns: minmax(0, 1fr); }
   .fleet-card .card__body :is(h2,h3) { font-size: clamp(22px, 5.6vw, 28px); }
   .card__carousel .carousel-arrow { width: 44px; height: 44px; flex-basis: 44px; }

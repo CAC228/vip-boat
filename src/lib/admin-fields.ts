@@ -55,6 +55,9 @@ const article = [
   translated("zh", "中文"),
   panel("Материалы", field("image", "Обложка", "text", true), field("menu", "Ссылка на меню")),
 ];
+const cruiseCopy = (key: string, label: string, kind: Kind = "area") => [
+  field(key + ".ru", label, kind), field(key + ".en", label + " · EN", kind), field(key + ".zh", label + " · 中文", kind),
+];
 const fee = (key: string, name: string) => field(key, name, "number", true);
 const hoursField = (key: string, label: string): Field => ({
   ...field(key, label, "number", true),
@@ -129,10 +132,24 @@ const sections: Partial<Record<Resource, Section[]>> = {
       field("href", "Ссылка на предложение", "text", true),
     ),
   ],
-  routes: article,
+  routes: [...article, panel("Видео и схема маршрута",
+    field("video", "Видеообзор маршрута, MP4/WebM или ссылка VK/RuTube"), field("routeMap", "Схема маршрута, изображение"))],
   events: article,
   catering: article,
-  cruises: article,
+  cruises: [...article,
+    panel("Галерея круиза",
+      select("mediaMode", "Если фото второй галереи или видео не заданы", { own: "Использовать только материалы этого круиза", shared: "Взять недостающие из раздела «Медиа и документы»" }),
+      field("placePhotos", "Посещаемые места, по одной фотографии в строке", "lines"),
+      ...cruiseCopy("galleryTitle", "Название второй галереи", "text"),
+      field("galleryPhotos", "Фотографии второй галереи, по одной в строке", "lines"),
+      field("cabinTour", "3D-тур каюты, ссылка HTTPS")),
+    panel("Программа и каюта", ...cruiseCopy("cabinDescription", "Описание каюты"), field("cabinPhoto", "Фотография каюты"),
+      ...cruiseCopy("included", "Что входит, по одному пункту в строке"),
+      field("video", "Видеообзор круиза, MP4/WebM или ссылка VK/RuTube")),
+    panel("Причал отправления", field("pier.name", "Название или адрес причала"),
+      field("pier.lat", "Широта", "decimal"), field("pier.lon", "Долгота", "decimal"), field("pierVideo", "Видеообзор причала")),
+    panel("Схемы", field("routeMap", "Схема маршрута, изображение"), field("deckPlan", "Планировка судна, изображение")),
+  ],
   site: [
     panel(
       "Первый экран",
@@ -464,10 +481,12 @@ export function parseFields(group: Resource, form: URLSearchParams) {
     });
     delete output.socialLines;
   } else if (["routes", "catering", "events", "cruises"].includes(group)) {
-    for (const key of ["name", "description", "duration"]) {
+    if (group === "cruises" && !Object.keys(output.pier as ObjectData).length) delete output.pier;
+    const localizedKeys = group === "cruises" ? ["name", "description", "duration", "galleryTitle", "cabinDescription", "included"] : ["name", "description", "duration"];
+    for (const key of localizedKeys) {
       const loc = output[key] as ObjectData;
-      if (key === "duration" && !Object.keys(loc).length) {
-        output.duration = undefined;
+      if (key !== "name" && key !== "description" && !Object.keys(loc).length) {
+        delete output[key];
         continue;
       }
       loc.en ??= loc.ru;

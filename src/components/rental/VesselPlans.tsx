@@ -10,9 +10,10 @@ const copy = {
   zh: { title: "甲板平面图", open: "查看完整图纸", credit: "CHARISMA II 游艇甲板平面图" },
 };
 
-export function VesselPlans({ plans, language }: {
+export function VesselPlans({ plans, language, title }: {
   plans: { title: string; photo: ReactNode; href: string }[];
   language: Language;
+  title?: string;
 }) {
   const [active, setActive] = useState(0);
   const selected = plans[active];
@@ -20,13 +21,13 @@ export function VesselPlans({ plans, language }: {
   const labels = copy[language];
   return (
     <section className="vessel-plans">
-      <h2 className="vessel-section-title">{labels.title}</h2>
-      <div className="vessel-plans__choices" role="group" aria-label={labels.title}>
+      <h2 className="vessel-section-title">{title ?? labels.title}</h2>
+      {(!title || plans.length > 1) && <div className="vessel-plans__choices" role="group" aria-label={title ?? labels.title}>
         {plans.map((plan, index) => (
           <button type="button" key={plan.title + index} aria-pressed={index === active}
             onClick={() => setActive(index)}>{plan.title}</button>
         ))}
-      </div>
+      </div>}
       <a className="vessel-plans__image" aria-label={labels.open + " · " + selected.title}
         href={selected.href} target="_blank" rel="noreferrer">
         {selected.photo}
