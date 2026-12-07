@@ -45,6 +45,7 @@ export function trackWordmarkContrast(logo: HTMLElement) {
   if (!CSS.supports("background-clip", "text") && !CSS.supports("-webkit-background-clip", "text")) return;
   const relativeColors = CSS.supports("color", "rgb(from white calc(255 - r) g b)");
   const roots = document.querySelectorAll<HTMLElement>("main, footer");
+  const footer = document.querySelector("footer.footer");
   const active = new Set<HTMLElement>();
   let frame = 0;
 
@@ -58,6 +59,16 @@ export function trackWordmarkContrast(logo: HTMLElement) {
   function paint() {
     frame = 0;
     const plate = logo.getBoundingClientRect();
+    const footerBox = footer?.getBoundingClientRect();
+    const onFooter = !!footerBox && footerBox.top < plate.bottom && footerBox.bottom > plate.top;
+    logo.toggleAttribute("data-footer-contrast", onFooter);
+    if (onFooter) {
+      // The compositor can scroll the footer while JS is idle. Keep all ink on the fixed plate.
+      active.forEach(clear);
+      active.clear();
+      logo.toggleAttribute("data-cutout-ready", true);
+      return;
+    }
     // Keep the entire paint window behind the opaque rim, including at fractional zoom.
     const inset = 5;
     const area = new DOMRect(plate.left + inset, plate.top + inset, plate.width - 2 * inset, plate.height - 2 * inset);
@@ -127,5 +138,6 @@ export function trackWordmarkContrast(logo: HTMLElement) {
     cancelAnimationFrame(frame);
     active.forEach(clear);
     logo.removeAttribute("data-cutout-ready");
+    logo.removeAttribute("data-footer-contrast");
   };
 }

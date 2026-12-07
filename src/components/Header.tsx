@@ -104,6 +104,7 @@ export function Header({ language, site }: { language: Language; site: Pick<type
                   <text x="50%" y="50%" dy=".33em" textAnchor="middle" fill="black">{site.name.toUpperCase()}</text>
                 </mask>
               </defs>
+              <rect className="header-logo__ink" x="3%" y="8%" width="94%" height="84%" fill="currentColor" opacity=".68" />
               <rect width="100%" height="100%" fill="white" mask="url(#vip-boat-cutout)" />
             </svg>
           </Link>

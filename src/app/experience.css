@@ -63,11 +63,22 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   white-space: nowrap;
 }
 .header-logo__label { visibility: hidden; }
+.header-logo__ink { display: none; }
 .header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @media screen and (forced-colors: none) {
   /* The first server-rendered frame already has open letters over the hero photo. */
   body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo,
   .header-logo[data-cutout-ready] { background-color: transparent; }
+  .header-logo[data-footer-contrast]::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    -webkit-backdrop-filter: invert(1);
+    backdrop-filter: invert(1);
+    pointer-events: none;
+  }
+  /* The ink stays on the SVG even when a mobile browser skips a backdrop frame. */
+  .header-logo[data-footer-contrast] .header-logo__ink { display: inline; }
   :is(#main-content, footer) [data-wordmark-paint], :is(body, #main-content, footer)[data-wordmark-paint] {
     background-image: var(--wm-images);
     -webkit-background-clip: var(--wm-clips);

@@ -3,6 +3,67 @@ import sharp from "sharp";
 
 test.use({ deviceScaleFactor: 2 });
 
+test("the footer keeps the wordmark legible during compositor scrolling without a strip outside the plate", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    window.addEventListener("scroll", event => {
+      if (window.holdWordmarkScroll) event.stopImmediatePropagation();
+    }, { capture: true, passive: true });
+  });
+  await page.goto("/arenda-yachty", { waitUntil: "networkidle" });
+  const logo = page.locator(".header-logo");
+  await expect(logo).toHaveAttribute("data-cutout-ready", "");
+  const plate = await logo.boundingBox();
+  // Give short desktop footers enough scroll range to pass under the fixed header.
+  await page.addStyleTag({ content: "body::after{content:'';display:block;height:100vh;flex:none}" });
+  await page.locator(".footer__phone").evaluate((phone, top) =>
+    scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" }), plate.y);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(logo).toHaveAttribute("data-footer-contrast", "");
+  // Touch scrolling can move the page before the main thread gets its next frame.
+  await page.evaluate(() => { window.holdWordmarkScroll = true; });
+  const crop = { x: Math.ceil(plate.x + 5), y: 0, width: Math.floor(plate.width - 10), height: Math.ceil(plate.y + plate.height + 80) };
+  const captured = async () => {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const full = await page.screenshot({ scale: "css" });
+    return sharp(full).extract({ left: crop.x, top: crop.y, width: crop.width, height: crop.height }).removeAlpha().raw().toBuffer();
+  };
+  const frames = [];
+  for (const delta of [-55, 96]) {
+    await page.evaluate(dy => scrollBy({ top: dy, behavior: "instant" }), delta);
+    const actual = await captured();
+    frames.push({ actual, top: await page.evaluate(() => scrollY) });
+    const ink = [];
+    for (let x = 0; x < crop.width; x++) {
+      for (let y = Math.floor(plate.y + plate.height * .25); y < plate.y + plate.height * .75; y++) {
+        const i = (crop.width * y + x) * 3;
+        if (Math.max(...actual.subarray(i, i + 3)) < 145) ink.push(x);
+      }
+    }
+    expect(ink.length, "visible letter strokes").toBeGreaterThan(crop.width * .6);
+    expect(Math.max(...ink) - Math.min(...ink), "letters span the plate").toBeGreaterThan(crop.width * .6);
+  }
+  await info.attach("footer-scroll", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await expect(page.locator("[data-wordmark-paint]")).toHaveCount(0);
+  await page.addStyleTag({ content: ".header-logo{visibility:hidden} [data-wordmark-paint]{background-image:none!important;-webkit-text-fill-color:currentColor!important}" });
+  for (const { top, actual } of frames) {
+    await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
+    const reference = await captured();
+    let longestStrip = 0;
+    for (let y = 0; y < crop.height; y++) {
+      if (y >= plate.y - 1 && y <= plate.y + plate.height + 1) continue;
+      let run = 0;
+      for (let x = 0; x < crop.width; x++) {
+        const i = (crop.width * y + x) * 3;
+        const changed = [0, 1, 2].some(channel => Math.abs(actual[i + channel] - reference[i + channel]) > 16);
+        run = changed ? run + 1 : 0;
+        longestStrip = Math.max(longestStrip, run);
+      }
+    }
+    // Text antialiasing can differ around individual strokes. A leaked brush spans the plate.
+    expect(longestStrip, "no visible strip above or below the logo").toBeLessThan(crop.width / 8);
+  }
+});
+
 test("overlapping text changes color when the browser only supports legacy RGB colors", async ({ page }) => {
   await page.addInitScript(() => {
     const supports = CSS.supports.bind(CSS);
