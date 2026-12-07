@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
+import { verifyVesselRates } from "./vessel-rates.mjs";
 import { testDatabase } from "./postgres.mjs";
 import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
 import { spawn } from "node:child_process";
@@ -285,6 +286,9 @@ try {
     assert.equal((await call("/api/v1/" + group + "/new")).status, 404);
   }
   const sample = await readFile(join(root, "public/media/showcase/meridian-preview.mp4"));
+  const cameraVideo = Buffer.from(sample);
+  assert.equal(cameraVideo.toString("latin1", 4, 8), "ftyp");
+  cameraVideo.write("MSNV", 8, 4, "latin1");
   const videoFilename = "Видеообзор_яхты_Meridian_381_палуба_и_рубка_вид_со_стороны_трапа.mp4";
   const upload = await fetch(base + "/api/admin/uploads", {
     method: "POST",
@@ -304,6 +308,16 @@ try {
     (await fetch(base + "/api/admin/uploads", { method: "POST", headers: auth, body: "not a media file" })).status,
     415,
   );
+  const incompleteVideo = await fetch(base + "/api/admin/uploads", {
+    method: "POST", headers: { ...auth, "X-File-Name": "camera.mp4" },
+    body: sample.subarray(0, sample.readUInt32BE(0)),
+  });
+  assert.equal(incompleteVideo.status, 415);
+  assert.match((await incompleteVideo.json()).error, /видеодорожку MP4/);
+  const emptyFile = await fetch(base + "/api/admin/uploads", {
+    method: "POST", headers: auth, body: Buffer.alloc(0),
+  });
+  assert.equal(emptyFile.status, 400);
   const picture = await fetch(base + "/api/admin/uploads", {
     method: "POST", headers: auth, body: await readFile(join(root,"public/media/showcase/pauline.webp")),
   });
@@ -332,6 +346,19 @@ try {
         viewport: { width, height: 900 },
       });
       const page = await context.newPage();
+      await page.goto(base + "/admin?section=site");
+      const uploads = page.locator("details.assets");
+      await uploads.locator("summary").click();
+      await uploads.locator('input[type="file"]').setInputFiles({
+        name: "atlantis oblozhka.mp4", mimeType: "video/mp4", buffer: cameraVideo,
+      });
+      await uploads.getByRole("button", { name: "Загрузить файл" }).click();
+      const address = uploads.getByLabel("Ссылка на файл", { exact: true });
+      await address.waitFor({ state: "visible" });
+      const uploadedVideo = await address.inputValue();
+      const publicVideo = await fetch(base + uploadedVideo);
+      assert.equal(publicVideo.headers.get("content-type"), "video/mp4");
+      assert.ok(Buffer.from(await publicVideo.arrayBuffer()).equals(cameraVideo));
       await page.goto(base + "/admin?section=vessels&q=absent-vessel");
       assert.ok(await page.getByRole("heading", { name: "Совпадений нет" }).isVisible());
       await page.getByRole("link", { name: "Очистить поиск" }).click();
@@ -352,7 +379,7 @@ try {
       const galleryBefore = await json("/api/v1/vessels/meridian-381");
       const nextTour = "https://example.invalid/tour-" + width;
       await page.locator('[name="tour"]').fill(nextTour);
-      await page.locator('[name="video"]').fill(file.url);
+      await page.locator('[name="video"]').fill(uploadedVideo);
       const dialog = page.waitForEvent("dialog").then(async (prompt) => {
         assert.equal(prompt.type(), "beforeunload");
         await prompt.dismiss();
@@ -363,7 +390,7 @@ try {
       await page.locator(".saved").waitFor();
       const saved = await json("/api/v1/vessels/meridian-381");
       assert.equal(saved.tourUrl, nextTour);
-      assert.equal(saved.video, file.url);
+      assert.equal(saved.video, uploadedVideo);
       assert.deepEqual(saved.images, galleryBefore.images, "Editing a video must retain the full gallery order");
       assert.deepEqual(saved.interiorImages, galleryBefore.interiorImages);
       if (engine === chromium) {
@@ -384,8 +411,21 @@ try {
         assert.equal(edited.images.filter((photo) => photo === cover).length, 1);
       }
       const actual = await (await call("/arenda-yachty/meridian-381")).text();
-      assert.ok(actual.includes(nextTour) && actual.includes(file.url));
+      assert.ok(actual.includes(nextTour) && actual.includes(uploadedVideo));
       assert.ok(actual.includes(legacy.seo.title));
+      const visitor = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+      try {
+        await visitor.goto(base + "/arenda-yachty/meridian-381");
+        const overview = visitor.locator(".vessel-video__player");
+        await overview.getByRole("button", { name: "Смотреть видео" }).click();
+        await visitor.waitForFunction(() => {
+          const video = document.querySelector(".vessel-video__player video");
+          return video && video.videoWidth > 0 && video.currentTime > 0.1;
+        });
+        assert.equal(await overview.locator("video").getAttribute("src"), uploadedVideo);
+      } finally {
+        await visitor.close();
+      }
       await page.goto(base + "/admin?section=enquiries&id=" + leadId);
       await page.locator(".quote-breakdown > summary").click();
       const term = page.locator("dt").filter({ hasText: serviceLabel });
@@ -502,6 +542,7 @@ try {
   }
   const restart = async () => { await stop(); await start(); };
   await verifyCalculatorProfiles({base,password,call,json,version,restart});
+  await verifyVesselRates({base,password,call,json,version,restart});
   initialPassword = randomUUID();
   await verifyPasswordRotation({base,password,restart});
   console.log(

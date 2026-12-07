@@ -24,6 +24,38 @@ test("each rental hour uses the day and time it falls in", () => {
   assert.equal(evening.hire, 34_500 + 38_640);
 });
 
+test("vessel seasons recur, peak wins, and every hour uses its own date and time band", () => {
+  const rates = {
+    seasons: {
+      spring: { from: "03-01", to: "05-20", factor: .8 },
+      summer: { from: "05-21", to: "09-10", factor: 1.2 },
+      peak: { from: "06-18", to: "06-24", factor: 1.6 },
+      autumn: { from: "09-11", to: "11-20", factor: .9 },
+    },
+    weekend: 1, timeBand: { startHour: 21, endHour: 7, factor: 1.3 },
+    specialDates: [{ label: "Праздник", from: "2027-05-09", to: "2027-05-10", price: 18000 }],
+  };
+  const config = { ...defaultCalculator, rentalRates: rates };
+  const hire = (date, hour = 12, hours = 1) =>
+    estimateRental({ price: 10000, capacity: 10 }, { ...selection, date, hour, hours }, config).hire;
+  for (const [date, expected] of [
+    ["2027-03-01",8000], ["2027-05-20",8000], ["2027-05-21",12000],
+    ["2027-06-18",16000], ["2028-06-24",16000], ["2028-06-25",12000],
+    ["2027-09-11",9000], ["2027-11-20",9000], ["2027-11-21",10000],
+    ["2027-05-09",18000], ["2028-05-09",8000],
+  ]) assert.equal(hire(date), expected, date);
+  assert.equal(hire("2027-05-08", 23, 2), 10400 + 18000);
+  assert.equal(hire("2027-05-10", 23, 2), 18000 + 10400);
+  assert.equal(hire("2027-05-11", 6, 2), 10400 + 8000);
+  assert.equal(hire("2027-05-11", 20, 2), 8000 + 10400);
+  rates.seasons.spring = { from: "12-20", to: "02-29", factor: .7 };
+  rates.timeBand = { startHour: 10, endHour: 16, factor: 1.5 };
+  assert.equal(hire("2027-12-31", 23, 2), 14000);
+  assert.equal(hire("2028-02-29", 15, 2), 10500 + 7000);
+  rates.weekend = 2;
+  assert.equal(hire("2027-05-09", 12), 18000);
+});
+
 test("minimum catering charge and optional service appear once in the total", () => {
   const quote = estimateRental(vessel, { ...selection, catering: "buffet", extras: ["serving", "serving"] });
   assert.equal(quote.food, 20_000);

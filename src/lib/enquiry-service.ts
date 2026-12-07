@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { consentDocuments } from "@/data/enquiries";
-import { calculatorFor } from "./calculator-settings";
+import { calculatorForVessel } from "./calculator-settings";
 import { fleetPaths } from "./content";
 import { estimateRental } from "./estimate";
 import { selectionSchema, slug } from "./admin-schema";
@@ -20,7 +20,7 @@ export async function quote(input: unknown) {
   const values = quoteInput.parse(input);
   const vessel = (await fleetPaths()).find((v) => v.slug === values.slug);
   if (!vessel) throw new Problem(404, "Судно недоступно.");
-  const config = await calculatorFor(vessel.section);
+  const config = await calculatorForVessel(vessel);
   const stale = () =>
     new Problem(409, "Условия аренды изменились. Откройте калькулятор и проверьте новую смету.");
   if (values.pricingRevision !== undefined && values.pricingRevision !== config.revision) throw stale();

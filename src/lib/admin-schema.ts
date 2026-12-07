@@ -3,6 +3,7 @@ import { documents } from "@/data/editorial";
 import { vesselFilters } from "@/data/fleet-filters";
 import { publicMediaUrl, httpsUrl, videoSource } from "./media-urls";
 import { responsivePhoto } from "./media";
+import { inSeason, seasonNames } from "./vessel-rates";
 
 z.config(z.locales.ru());
 
@@ -35,6 +36,38 @@ const configuration = z.strictObject({
   tables: integer(0, 1000).optional(),
   chairs: integer(0, 1000).optional(),
 });
+const factor = z.number().positive().max(20);
+const monthDay = z.string().refine(value => z.iso.date().safeParse("2000-" + value).success, "Укажите существующие день и месяц.");
+const seasonRange = z.strictObject({ from: monthDay, to: monthDay, factor }).nullable();
+const rentalRates = z.strictObject({
+  seasons: z.strictObject({ spring: seasonRange, summer: seasonRange, peak: seasonRange, autumn: seasonRange }),
+  weekend: factor,
+  timeBand: z.strictObject({ startHour: integer(0, 23), endHour: integer(0, 24), factor })
+    .refine(range => range.startHour !== range.endHour, "Начало и конец интервала должны отличаться."),
+  specialDates: z.array(z.strictObject({
+    label: required(120), from: z.iso.date(), to: z.iso.date(), price: integer(1, 10000000),
+  })).max(366),
+}).superRefine(({ seasons, specialDates }, ctx) => {
+  const regular = ["spring", "summer", "autumn"] as const;
+  for (const [index, key] of regular.entries()) {
+    const range = seasons[key];
+    if (!range) continue;
+    for (const other of regular.slice(0, index)) {
+      const previous = seasons[other];
+      if (previous && (inSeason(range.from, previous) || inSeason(previous.from, range))) {
+        ctx.addIssue({ code: "custom", path: ["seasons", key], message: "Пересекаются сезоны «" + seasonNames[other] + "» и «" + seasonNames[key] + "»." });
+      }
+    }
+  }
+  const byStart = specialDates.map((row, index) => ({ ...row, index })).sort((a, b) => a.from.localeCompare(b.from));
+  let latestEnd = "";
+  for (const row of byStart) {
+    if (row.from > row.to || row.from <= latestEnd) {
+      ctx.addIssue({ code: "custom", path: ["specialDates", row.index], message: "Проверьте даты «" + row.label + "». Конец должен быть не раньше начала, а особые периоды не должны пересекаться." });
+    }
+    if (row.to > latestEnd) latestEnd = row.to;
+  }
+});
 export const vesselSchema = z
   .strictObject({
     slug,
@@ -43,6 +76,7 @@ export const vesselSchema = z
     name: required(160),
     capacity: integer(1, 1000),
     price: integer(1, 10000000),
+    rentalRates: rentalRates.nullable().optional(),
     priceOld: fee.nullable().default(null),
     length: text(20)
       .regex(/^$|^\d{1,3}([.,]\d{1,2})?$/)

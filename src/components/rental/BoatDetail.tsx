@@ -3,7 +3,7 @@ import { fleetSectionCopy, vesselDescription, type RentalVessel } from "@/data/r
 import { azimutTour } from "@/data/showcase";
 import { showcaseText } from "@/data/showcase-copy";
 import { interfaceText, localized, type Language } from "@/data/locale";
-import { calculatorFor } from "@/lib/calculator-settings";
+import { calculatorForVessel } from "@/lib/calculator-settings";
 import { fleetContent } from "@/lib/content";
 import { rub } from "@/lib/img";
 import { responsivePhoto } from "@/lib/media";
@@ -83,7 +83,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         </div>
       </VesselGallery>
       <div className="vessel-actions">
-        <EstimateDrawer key={vessel.slug} config={await calculatorFor(section)} vessel={{ name, slug: vessel.slug, price, capacity, configuration }} language={language} />
+        <EstimateDrawer key={vessel.slug} config={await calculatorForVessel(vessel)} vessel={{ name, slug: vessel.slug, price, capacity, configuration }} language={language} />
         <FavoriteButton href={vessel.href} language={language} />
         <a className="btn btn--ghost btn--sm" href={`/api/vessels/${section}/${vessel.slug}/pdf`}>{labels.pdf} ↓</a>
       </div>

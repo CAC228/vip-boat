@@ -1,6 +1,7 @@
 import { cache } from "react";
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { FleetSection } from "@/data/rental";
+import type { FleetSection, RentalVessel } from "@/data/rental";
 import { defaultCalculator, type CalculatorConfig } from "./estimate";
 import { legacyServiceFees, pricingSchema } from "./admin-schema";
 import { Conflict, record, saveRecord } from "./store";
@@ -65,6 +66,15 @@ export const calculatorFor = cache(async (section: FleetSection) => {
   const { config, revision } = effective((await readBook()).book, section);
   return { ...active(config), revision };
 });
+
+export async function calculatorForVessel(vessel: Pick<RentalVessel, "section" | "price" | "rentalRates">) {
+  const config = await calculatorFor(vessel.section);
+  if (!vessel.rentalRates) return config;
+  // Keep the numeric API token stable across edits unrelated to the quote.
+  const signature = JSON.stringify([vessel.section, config.revision, vessel.price, vessel.rentalRates]);
+  const revision = 2 ** 48 + createHash("sha256").update(signature).digest().readUIntBE(0, 6);
+  return { ...config, rentalRates: vessel.rentalRates, revision };
+}
 
 function view(book: PricingBook, section?: FleetSection, publicOnly = false) {
   const { config, revision, inherited } = effective(book, section);
