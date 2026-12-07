@@ -3,6 +3,7 @@ import { link, mkdir, open, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { collection, record, saveRecord, Conflict } from "./store";
 import { Problem } from "./management";
+import { hasMp4Video } from "./mp4";
 
 const types: Record<string, string> = {
   jpg: "image/jpeg",
@@ -28,14 +29,13 @@ function format(b: Buffer) {
   if (b[0] === 255 && b[1] === 216 && b[2] === 255) return "jpg";
   if (b.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return "png";
   if (b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return "webp";
-  if (b.toString("ascii", 4, 8) === "ftyp" && /^(iso|mp4|avc|M4V|dash)/.test(b.toString("ascii", 8, 12)))
-    return "mp4";
   if (b.subarray(0, 4).equals(Buffer.from("1a45dfa3", "hex")) && b.includes(Buffer.from("webm"))) return "webm";
   if (b.toString("ascii", 0, 5) === "%PDF-") return "pdf";
 }
 export async function upload(request: Request) {
-  if (!request.body || Number(request.headers.get("content-length")) > limit)
+  if (Number(request.headers.get("content-length")) > limit)
     throw new Problem(413, "Предел файла — 128 МБ.");
+  if (!request.body) throw new Problem(400, "Файл пуст. Выберите файл с содержимым.");
   let name = "Материал";
   try {
     name = decodeURIComponent(request.headers.get("x-file-name") || name)
@@ -47,10 +47,11 @@ export async function upload(request: Request) {
   const dir = uploadDir();
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const tmp = join(dir, randomUUID() + ".part");
-  const file = await open(tmp, "wx", 0o600);
+  const file = await open(tmp, "wx+", 0o600);
   try {
     let bytes = 0;
     let signature = Buffer.alloc(0);
+    let ext: string | undefined;
     const digest = createHash("sha256");
     const reader = request.body.getReader();
     try {
@@ -67,11 +68,14 @@ export async function upload(request: Request) {
         digest.update(value);
         await file.writeFile(value);
       }
+      if (!bytes) throw new Problem(400, "Файл пуст. Выберите файл с содержимым.");
+      ext = format(signature) ?? ((await hasMp4Video(file, bytes)) ? "mp4" : undefined);
     } finally {
       reader.releaseLock();
       await file.close();
     }
-    const ext = format(signature);
+    if (!ext && /\.mp4$/i.test(name))
+      throw new Problem(415, "Не удалось прочитать видеодорожку MP4. Проверьте исходный ролик или экспортируйте его в MP4 (H.264).");
     if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");
     const id = digest.digest("hex") + "." + ext;
     const existing = await assetInfo(id);
