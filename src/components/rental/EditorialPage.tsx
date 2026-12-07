@@ -10,7 +10,7 @@ import { CateringPartners } from "./CateringPartners";
 import { InteriorHeading } from "./InteriorHeading";
 import { CruiseDetail, cruiseMaterials } from "./CruiseDetail";
 import { RouteMedia } from "./RouteMedia";
-import { responsivePhoto } from "@/lib/media";
+import { fullSizePhoto } from "@/lib/media";
 
 const copy = {
   ru: { details: "Подробнее", menu: "Скачать меню", choose: "Подобрать судно", format: "Обсудить формат" },
@@ -50,7 +50,7 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
           <article className="editorial-feature">
             {section === "routes" && (selected.video || selected.routeMap) ? <RouteMedia video={selected.video} name={selected.name[language]} language={language}
               image={selected.routeMap || selected.image} isMap={Boolean(selected.routeMap)}
-              href={responsivePhoto(selected.routeMap || selected.image, "")?.src ?? (selected.routeMap || selected.image)} />
+              href={fullSizePhoto(selected.routeMap || selected.image)} />
               : <Photo src={selected.image} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority />}
             <div className="editorial-feature__body">
               {selected.duration && <p className="kicker">{selected.duration[language]}</p>}

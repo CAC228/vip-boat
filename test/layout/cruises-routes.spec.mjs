@@ -11,7 +11,13 @@ test("a route plays the saved video, then opens its scheme and stops the video",
   await expect.poll(() => video.evaluate(el => el.currentTime)).toBeGreaterThan(0.08);
   await media.getByRole("button", { name: "Схема маршрута" }).click();
   await expect(video).toHaveCount(0);
-  await expect(media.getByRole("link")).toHaveAttribute("href", /venice-\d+\.webp/);
+  const fullMap = media.getByRole("link");
+  await expect(fullMap).toHaveAttribute("href", "/media/venice-1600.webp");
+  const popup = page.waitForEvent("popup");
+  await fullMap.click();
+  const map = await popup;
+  await expect.poll(() => map.locator("img").evaluate(img => img.naturalWidth)).toBe(1600);
+  await map.close();
   await media.getByRole("button", { name: "Видеообзор маршрута" }).click();
   await expect(media.getByRole("button", { name: "Смотреть видео", exact: true })).toBeVisible();
 });
@@ -20,11 +26,16 @@ test("a cruise keeps its own galleries, cabin tour, boarding details, video and 
   await page.route("https://example.invalid/cabin-tour", route => route.fulfill({ contentType: "text/html", body: "<title>Cabin</title>" }));
   await page.goto("/cruises/sankt-peterburg-moskva");
   const gallery = page.locator(".vessel-gallery");
+  const albumName = "Достопримечательности Петербурга";
+  const tile = gallery.getByRole("button", { name: albumName, exact: true });
+  expect(await tile.evaluate(el => el.querySelector("span").getBoundingClientRect().right <= el.getBoundingClientRect().right + 1)).toBe(true);
   await gallery.getByRole("button", { name: "Посещаемые места", exact: true }).click();
   const photos = page.locator("dialog.vessel-lightbox");
   await expect(photos.getByRole("button", { name: /Посещаемые места 2/ })).toHaveAttribute("aria-pressed", "true");
-  await photos.getByRole("button", { name: /Яхты программы 2/ }).click();
-  await expect(photos.getByRole("button", { name: /Яхты программы 2/ })).toHaveAttribute("aria-pressed", "true");
+  const album = photos.getByRole("button", { name: albumName + " 2" });
+  await album.click();
+  await expect(album).toHaveAttribute("aria-pressed", "true");
+  expect(await album.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1)).toBe(true);
   await photos.getByRole("button", { name: "Закрыть" }).click();
   await gallery.getByRole("button", { name: /4 фото/ }).click();
   await expect(photos.getByRole("button", { name: /Все фото 4/ })).toHaveAttribute("aria-pressed", "true");
@@ -38,7 +49,7 @@ test("a cruise keeps its own galleries, cabin tour, boarding details, video and 
   await expect(page.getByText("Речной причал", { exact: true })).toBeVisible();
   await expect(page.locator(".pier-film").getByRole("button", { name: "Смотреть видео" })).toBeVisible();
   const plans = page.locator(".vessel-plans");
-  await expect(plans.getByRole("link")).toHaveAttribute("href", /venice-\d+\.webp/);
+  await expect(plans.getByRole("link")).toHaveAttribute("href", "/media/venice-1600.webp");
   await plans.getByRole("button", { name: "Планировка судна" }).click();
   await expect(plans.getByRole("link")).toHaveAttribute("href", "/media/showcase/petersburg-moscow-route.svg");
   const film = page.locator("#cruise-video");
@@ -47,7 +58,7 @@ test("a cruise keeps its own galleries, cabin tour, boarding details, video and 
   await expect.poll(() => film.locator("video").evaluate(el => el.currentTime)).toBeGreaterThan(0.08);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.goto("/cruises/ladoga");
-  await expect(page.getByRole("button", { name: /Тур по каюте|Яхты программы/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Тур по каюте|Достопримечательности Петербурга/ })).toHaveCount(0);
   await expect(page.getByText("Речной причал", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Описание каюты" })).toBeVisible();
 });
@@ -66,6 +77,15 @@ test("the other vessels rail reaches every yacht independently of card photograp
   const next = section.getByRole("button", { name: "Следующие суда" });
   await expect(back).toBeDisabled();
   const range = section.locator(".related-pager span");
+  await next.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - (innerHeight - 12)));
+  const point = await next.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+  expect(await next.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point)).toBe(true);
+  const firstRange = await range.textContent();
+  await page.mouse.click(point.x, point.y);
+  await expect(range).not.toHaveText(firstRange);
   for (let n = 0; n < ids.length && await next.isEnabled(); n++) {
     const before = await range.textContent();
     await next.click();
@@ -80,6 +100,18 @@ test("the other vessels rail reaches every yacht independently of card photograp
 
 test.describe("media library", () => {
   test.use({ httpCredentials: { username: "admin", password: process.env.VIP_BOAT_ADMIN_PASSWORD } });
+  test("invalid route video focuses the field and retains the unsaved title", async ({ page }) => {
+    await page.goto("/admin?section=routes&id=finskiy-zaliv&assetPage=2#media-library");
+    const form = page.locator("#routes form");
+    const video = form.getByRole("textbox", { name: /Видеообзор маршрута/ });
+    await form.locator('[name="name.ru"]').fill("Маршрут вдоль берега");
+    await video.fill("https://example.invalid/ordinary-page");
+    await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(video).toBeFocused();
+    await expect(video).toBeInViewport();
+    await expect(video).toHaveAccessibleDescription(/Нужен файл MP4\/WebM/);
+    await expect(form.locator('[name="name.ru"]')).toHaveValue("Маршрут вдоль берега");
+  });
   test("opens every page and previews an existing image without discarding the draft or duplicating the file", async ({ page, request }) => {
     await page.goto("/admin?section=routes&id=finskiy-zaliv&assetPage=1");
     const form = page.locator("#routes form");
@@ -88,7 +120,13 @@ test.describe("media library", () => {
     await expect(library.locator("li")).toHaveCount(12);
     await library.getByRole("link", { name: /Смотреть дальше/ }).click();
     await expect(library.locator("li")).toHaveCount(1);
+    await expect(page).toHaveURL(/assetPage=2/);
     await expect(library.locator(".pager")).toContainText("Страница 2 из 2");
+    await page.goBack();
+    await expect(library.locator("li")).toHaveCount(12);
+    await page.goForward();
+    await expect(library.locator("li")).toHaveCount(1);
+    await expect(form.locator('[name="name.ru"]')).toHaveValue("Несохранённое название");
     const thumb = library.locator("[data-preview]");
     await thumb.scrollIntoViewIfNeeded();
     await expect.poll(() => thumb.locator("img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
@@ -105,6 +143,27 @@ test.describe("media library", () => {
     await expect.poll(() => upload.locator("[data-local-preview] img").evaluate(img => img.naturalWidth)).toBe(480);
     await upload.getByRole("button", { name: "Загрузить файл" }).click();
     await expect(upload.locator("[data-upload-status]")).toContainText("уже есть в медиатеке");
+    const picker = upload.locator('input[type="file"]');
+    const link = upload.locator("[data-address]");
+    await expect(link).toBeVisible();
+    await picker.setInputFiles(fileURLToPath(new URL("../../public/media/cruise-moscow-480.webp", import.meta.url)));
+    await expect(link).toBeHidden();
+    await expect(upload.locator("[data-upload-status]")).toBeEmpty();
+    let release, started;
+    const wait = new Promise(resolve => { release = resolve; });
+    const pending = new Promise(resolve => { started = resolve; });
+    await page.route("**/api/admin/uploads", async route => { started(); await wait; await route.continue(); }, { times: 1 });
+    const completed = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/admin/uploads"));
+    await upload.getByRole("button", { name: "Загрузить файл" }).click();
+    await pending;
+    try {
+      await picker.setInputFiles(fileURLToPath(new URL("../../public/media/cruise-valaam-480.webp", import.meta.url)));
+    } finally { release(); }
+    await (await completed).finished();
+    await expect(link).toBeHidden();
+    await upload.getByRole("button", { name: "Загрузить файл" }).click();
+    const { items } = await (await request.get("/api/admin/uploads?page=1")).json();
+    await expect(link.locator("input")).toHaveValue(items.find(asset => asset.name === "cruise-valaam.webp").url);
     expect((await (await request.get("/api/admin/uploads?page=1")).json()).total).toBe(13);
     await expect(form.locator('[name="name.ru"]')).toHaveValue("Несохранённое название");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);

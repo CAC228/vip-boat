@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { EditorialCard } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import type { MediaSettings } from "@/lib/content";
-import { photoKey, responsivePhoto } from "@/lib/media";
+import { fullSizePhoto, photoKey } from "@/lib/media";
 import { EnquireButton } from "../EnquireButton";
 import { ExternalMedia } from "../ExternalMedia";
 import { Photo } from "../Photo";
@@ -51,7 +51,7 @@ export function CruiseDetail({ item, sectionName, media, language }: {
     return photo ? [{ asset: photo.asset, area, image: <Photo src={photo.asset} sizes="(max-width: 680px) 44vw, 18vw" /> }] : [];
   });
   const plans = [[l.map, item.routeMap], [l.plan, item.deckPlan]].flatMap(([title, asset]) => asset && title
-    ? [{ title, href: responsivePhoto(asset, "")?.src ?? asset, photo: <Photo src={asset} label={title} sizes="(max-width: 1066px) 90vw, 960px" /> }] : []);
+    ? [{ title, href: fullSizePhoto(asset), photo: <Photo src={asset} label={title} sizes="(max-width: 1066px) 90vw, 960px" /> }] : []);
   const paragraphs = (value?: string) => value?.split(/\r?\n/).map(line => line.trim()).filter(Boolean) ?? [];
   const included = paragraphs(item.included?.[language]);
   const programPhoto = item.cabinPhoto || media.onboard.find(asset => photoKey(asset) !== photoKey(item.image));

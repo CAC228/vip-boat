@@ -29,7 +29,7 @@ setup("save replacement media through the local admin", async ({ page, request }
   await save("?section=routes&id=finskiy-zaliv", "#routes", { video: square, routeMap: "venice" });
   await save("?section=cruises&id=sankt-peterburg-moskva", "#cruises", {
     placePhotos: "routes\ncruise-moscow", galleryPhotos: "reason-marina\nazimut-62",
-    "galleryTitle.ru": "Яхты программы", cabinTour: "https://example.invalid/cabin-tour",
+    "galleryTitle.ru": "Достопримечательности Петербурга", cabinTour: "https://example.invalid/cabin-tour",
     "cabinDescription.ru": "На борту две гостевые каюты.", cabinPhoto: "reason-salon",
     "included.ru": "Размещение в каюте\nРабота экипажа", video: square,
     "pier.name": "Речной причал", "pier.lat": "59.965", "pier.lon": "30.255", pierVideo: portrait,

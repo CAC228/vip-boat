@@ -6,7 +6,7 @@ import { interfaceText, localized, type Language } from "@/data/locale";
 import { calculatorForVessel } from "@/lib/calculator-settings";
 import { fleetContent } from "@/lib/content";
 import { rub } from "@/lib/img";
-import { responsivePhoto } from "@/lib/media";
+import { fullSizePhoto, responsivePhoto } from "@/lib/media";
 import { publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { ExternalMedia } from "../ExternalMedia";
 import { Photo } from "../Photo";
@@ -57,7 +57,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const plans = (vessel.deckPlans ?? []).map(plan => ({
     title: showcaseText(plan.title, language),
     photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 1066px) 90vw, 960px" />,
-    href: plan.photo,
+    href: fullSizePhoto(plan.photo),
   }));
   const fleet = await fleetContent(section);
   const current = fleet.findIndex(item => item.slug === vessel.slug);

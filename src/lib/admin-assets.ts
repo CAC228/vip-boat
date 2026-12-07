@@ -5,7 +5,7 @@ import { escape } from "./admin-layout";
 export const uploadScript = `
 document.querySelectorAll("[data-upload], [data-copy-link]").forEach(el => { el.hidden = false; });
 let libraryRequest;
-async function loadAssetPage(href, focus) {
+async function loadAssetPage(href, navigation) {
   const library = document.querySelector("[data-asset-list]");
   if (!library) return;
   libraryRequest?.abort();
@@ -16,17 +16,38 @@ async function loadAssetPage(href, focus) {
     if (!response.ok) throw Error();
     const next = new DOMParser().parseFromString(await response.text(), "text/html").querySelector("[data-asset-list]");
     if (!next) throw Error();
+    if (request.signal.aborted || !library.isConnected) return;
     next.querySelectorAll("[data-copy-link]").forEach(button => { button.hidden = false; });
     library.replaceWith(next);
-    if (focus) next.querySelector("h2").focus();
+    if (navigation === "push") history.pushState(history.state, "", href);
+    if (navigation === "upload" && new URL(location.href).searchParams.has("assetPage")) history.replaceState(history.state, "", href);
+    if (navigation === "push" || navigation === "back") next.querySelector("h2").focus();
   } catch (error) {
-    if (error.name !== "AbortError") library.querySelector("[data-library-status]").textContent = "Не удалось обновить список файлов. Попробуйте ещё раз.";
-  }
+    if (error.name === "AbortError") return;
+    if (navigation === "back") history.replaceState(history.state, "", library.dataset.currentPage);
+    library.querySelector("[data-library-status]").textContent = "Не удалось обновить список файлов. Попробуйте ещё раз.";
+  } finally { if (libraryRequest === request) libraryRequest = null; }
 }
+window.addEventListener("popstate", () => {
+  const library = document.querySelector("[data-asset-list]");
+  if (!library) return;
+  libraryRequest?.abort();
+  const page = new URL(location.href).searchParams.get("assetPage") || "1";
+  if (page !== library.dataset.page) loadAssetPage(location.href, "back");
+});
 let localPreview;
+let selectionVersion = 0;
 document.addEventListener("change", event => {
   if (!event.target.matches("[data-upload] input[type=file]")) return;
-  const figure = event.target.form.querySelector("[data-local-preview]");
+  selectionVersion++;
+  const form = event.target.form;
+  const address = form.querySelector("[data-address]");
+  address.hidden = true;
+  address.querySelector("input").value = "";
+  address.querySelector("[role=status]").textContent = "";
+  form.querySelector("[data-upload-status]").textContent = "";
+  form.querySelector("button[type=submit]").disabled = false;
+  const figure = form.querySelector("[data-local-preview]");
   const file = event.target.files[0];
   if (localPreview) URL.revokeObjectURL(localPreview);
   const extension = file?.name.split(".").pop().toLowerCase();
@@ -42,7 +63,7 @@ document.addEventListener("click", event => {
   if (!control || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   if (control.hasAttribute("data-asset-page")) {
     event.preventDefault();
-    loadAssetPage(control.href, true);
+    loadAssetPage(control.href, "push");
     return;
   }
   const dialog = document.querySelector("[data-preview-dialog]");
@@ -77,6 +98,8 @@ document.addEventListener("submit", async event => {
   const status = form.querySelector("[data-upload-status]");
   const address = form.querySelector("[data-address]");
   if (!file || button.disabled) return;
+  const version = selectionVersion;
+  const libraryAtStart = document.querySelector("[data-asset-list]");
   button.disabled = true;
   address.hidden = true;
   address.querySelector("[role=status]").textContent = "";
@@ -84,6 +107,11 @@ document.addEventListener("submit", async event => {
   try {
     const response = await fetch("/api/admin/uploads", { method:"POST", headers:{"X-File-Name":encodeURIComponent(file.name)}, body:file });
     const data = await response.json().catch(() => null);
+    const library = document.querySelector("[data-asset-list]");
+    if (version !== selectionVersion) {
+      if (response.ok && data?.url && library && !libraryRequest) await loadAssetPage(library.dataset.currentPage);
+      return;
+    }
     if (!response.ok || !data?.url) {
       status.textContent = data?.error || "Не удалось загрузить файл. Повторите загрузку.";
       return;
@@ -92,12 +120,14 @@ document.addEventListener("submit", async event => {
     address.hidden = false;
     const input = address.querySelector("input");
     input.value = data.url;
-    input.focus();
-    input.select();
-    const library = document.querySelector("[data-asset-list]");
-    if (library) await loadAssetPage(library.dataset.firstPage, false);
-  } catch { status.textContent = "Загрузка прервалась. Проверьте соединение и попробуйте ещё раз."; }
-  finally { button.disabled = false; }
+    if (form.contains(document.activeElement)) { input.focus(); input.select(); }
+    if (library && !libraryRequest) {
+      if (library === libraryAtStart) await loadAssetPage(library.dataset.firstPage, "upload");
+      else await loadAssetPage(library.dataset.currentPage);
+    }
+  } catch {
+    if (version === selectionVersion) status.textContent = "Загрузка прервалась. Проверьте соединение и попробуйте ещё раз.";
+  } finally { if (version === selectionVersion) button.disabled = false; }
 });`;
 function fileLink(name: string, value: string, fresh = false) {
   const label = escape(name).replaceAll("_", "_<wbr>");
@@ -121,7 +151,7 @@ export async function assetLibrary(params: URLSearchParams) {
     return escape("/admin?" + query + "#media-library");
   }
   const link = (n: number, label: string) => `<a data-asset-page href="${href(n)}">${label}</a>`;
-  return `<section id="media-library" data-asset-list data-first-page="${href(1)}"><h2 tabindex="-1">Медиатека</h2>
+  return `<section id="media-library" data-asset-list data-page="${page}" data-current-page="${href(page)}" data-first-page="${href(1)}"><h2 tabindex="-1">Медиатека</h2>
     ${total ? `<ul class="asset-list">${items.map(assetRow).join("")}</ul>` : "<p>Загруженных файлов пока нет.</p>"}
     ${pages > 1 ? `<nav class="pager" aria-label="Страницы медиатеки">${page > 1 ? link(page - 1, "← Назад") : ""}
       <span>Страница ${page} из ${pages}</span>${page < pages ? link(page + 1, "Смотреть дальше →") : ""}</nav>` : ""}

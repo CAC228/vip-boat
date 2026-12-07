@@ -266,9 +266,13 @@ input::placeholder, textarea::placeholder { color: #60736f; opacity: 1; }
   align-items: end;
   gap: 15px 20px;
 }
-.fields > label:has(textarea) {
+.fields > label:has(textarea),
+.fields > .invalid-field:has(textarea) {
   grid-column: 1/-1;
 }
+.invalid-field { display: grid; gap: 4px; min-width: 0; color: #892f23; }
+.invalid-field small { font-size: 14px; }
+.invalid-field [aria-invalid] { border-color: #892f23; }
 .edit,
 .edit > fieldset,
 [data-editor-rows],

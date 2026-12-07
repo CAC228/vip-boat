@@ -20,7 +20,7 @@ import {
 import { enquiries, pages } from "@/lib/api-handler";
 import { statuses, type Lead } from "@/lib/admin-schema";
 import { editorScript, escape, InvalidInput } from "@/lib/admin-layout";
-import { renderFields, parseFields, stamp } from "@/lib/admin-fields";
+import { editorValidation, renderFields, parseFields, stamp } from "@/lib/admin-fields";
 import { serviceScript } from "@/lib/admin-calculators";
 import { vesselRatesScript } from "@/lib/admin-vessel-rates";
 import { calculatorFor } from "@/lib/calculator-settings";
@@ -420,6 +420,7 @@ async function render(
         (publicPath ? link(publicPath, "Открыть на сайте ↗") : "") + "</div>";
     const category = String(submitted?.get("section") ?? row.section ?? "arenda-yachty");
     const categoryCalculator = group === "vessels" && isFleetSection(category) ? await calculatorFor(category) : undefined;
+    const formUrl = url(group, id ? { id } : create ? { new: "1" } : {});
     body =
       (group === "pricing"
         ? pricingNav(id) +
@@ -433,7 +434,7 @@ async function render(
         : await uploadPanel(params)) +
       '<section id="' +
       anchor +
-      '"><form method="post" class="edit"' + (submitted ? " data-unsaved" : "") + ">" +
+      '"><form method="post" class="edit" action="' + escape(formUrl) + '"' + (submitted ? " data-unsaved" : "") + ">" +
       stamp("resource", group) +
       stamp("id", id ?? "") +
       stamp("create", create ? "1" : "") +
@@ -525,9 +526,10 @@ export async function POST(request: Request) {
       headers: { ...headers, Location: url(group, { saved: "1", ...(next ? { id: next } : {}) }) },
     });
   } catch (error) {
-    const f = error instanceof InvalidInput ? new Problem(422, error.message) : problem(error);
+    const invalid = editorValidation(group, error);
+    const f = invalid ? new Problem(422, invalid.message) : problem(error);
     try {
-      return await render(query, form, f, error instanceof InvalidInput ? error : undefined);
+      return await render(query, form, f, invalid);
     } catch {
       return page(group, "Не удалось сохранить", escape(f.message), f.status);
     }

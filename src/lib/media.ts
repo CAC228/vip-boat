@@ -16,6 +16,11 @@ export function photoKey(asset: string) {
   return Object.hasOwn(aliases, name) ? aliases[name] : imageKeys.get(name) ?? name;
 }
 
+export function fullSizePhoto(asset: string) {
+  const key = photoKey(asset);
+  return Object.hasOwn(images, key) ? Object.values(images[key].variants).at(-1)![0] : asset;
+}
+
 export function responsivePhoto(asset: string, sizes: string) {
   const key = photoKey(asset);
   if (!Object.hasOwn(images, key)) return null;

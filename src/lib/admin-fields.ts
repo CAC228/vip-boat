@@ -5,7 +5,8 @@ import { parseVesselRates, vesselRatesEditor } from "./admin-vessel-rates";
 import { documents } from "@/data/editorial";
 import { fleetSections } from "@/data/rental";
 import { vesselFilters } from "@/data/fleet-filters";
-import { blockTable, editorGroup, escape, vesselEditors, type InvalidInput } from "./admin-layout";
+import { blockTable, editorGroup, escape, vesselEditors, InvalidInput } from "./admin-layout";
+import { ZodError } from "zod";
 import { photoKey } from "./media";
 import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { type Resource } from "./management";
@@ -214,6 +215,19 @@ const sections: Partial<Record<Resource, Section[]>> = {
   ],
 };
 
+export function editorValidation(group: Resource, error: unknown) {
+  if (error instanceof InvalidInput) return error;
+  if (!(error instanceof ZodError) || (group !== "routes" && group !== "cruises")) return;
+  const keys = new Set(sections[group]?.flatMap(section => section.fields.map(f => f.key)));
+  const fields = new Map<string, string>();
+  for (const issue of error.issues) {
+    const key = issue.path.filter(part => typeof part !== "number").join(".");
+    if (!keys.has(key)) return;
+    if (!fields.has(key)) fields.set(key, issue.message);
+  }
+  if (fields.size) return new InvalidInput("Исправьте отмеченные поля и сохраните ещё раз.", undefined, fields);
+}
+
 type ObjectData = Record<string, unknown>;
 function child(value: unknown, key: string) {
   return value && typeof value === "object" ? (value as ObjectData)[key] : undefined;
@@ -300,17 +314,24 @@ export function renderFields(
   }
   if (group === "site" && Array.isArray(row.socials))
     values.socialLines = row.socials.map((s) => s.label + " | " + s.href);
+  let firstError = true;
   function control(f: Field) {
     const raw = read(values, f.key);
     const value = draft?.get(f.key) ?? (Array.isArray(raw) ? raw.join("\n") : String(raw ?? ""));
+    const message = invalid?.fields?.get(f.key);
+    const errorId = "error-" + f.key;
+    const invalidProps = message ? ` aria-invalid="true" aria-describedby="${errorId}"${firstError ? " autofocus" : ""}` : "";
+    if (message) firstError = false;
     const props =
       ' name="' +
       f.key +
       '"' +
+      invalidProps +
       (f.required ? " required" : "") +
       (f.range ? ` min="${f.range[0]}" max="${f.range[1]}"` : "") +
       (f.key === "slug" && row.slug ? " readonly" : "");
-    const label = "<label>" + escape(f.label);
+    const label = (message ? '<div class="invalid-field">' : "") + "<label>" + escape(f.label);
+    const end = message ? `</label><small id="${errorId}">${escape(message)}</small></div>` : "</label>";
     if (f.choices)
       return (
         label +
@@ -329,10 +350,10 @@ export function renderFields(
               "</option>",
           )
           .join("") +
-        "</select></label>"
+        "</select>" + end
       );
     if (f.kind === "area" || f.kind === "lines")
-      return label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea></label>";
+      return label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea>" + end;
     const numeric = f.kind === "number" || f.kind === "decimal";
     return (
       label +
@@ -341,7 +362,7 @@ export function renderFields(
       (numeric ? ' type="number" step="' + (f.kind === "number" ? "1" : "any") + '"' : "") +
       ' value="' +
       escape(value) +
-      '"></label>'
+      '">' + end
     );
   }
   const formSections = (sections[group] ?? []).map((s) => {

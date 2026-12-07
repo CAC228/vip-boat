@@ -165,7 +165,11 @@ export const cruiseSchema = routeSchema.extend({
   cabinTour: text(1500).refine(v => !v || !!httpsUrl(v), "Для 3D-тура нужна ссылка HTTPS.").optional(),
   deckPlan: optionalPhoto, cabinPhoto: optionalPhoto, pierVideo: optionalVideo,
   pier: z.strictObject({ name: required(200), lat: z.number().min(-90).max(90).optional(), lon: z.number().min(-180).max(180).optional() })
-    .refine(pier => (pier.lat === undefined) === (pier.lon === undefined), "Введите обе координаты причала.").optional(),
+    .superRefine((pier, ctx) => {
+      if ((pier.lat === undefined) !== (pier.lon === undefined)) {
+        ctx.addIssue({ code: "custom", path: [pier.lat === undefined ? "lat" : "lon"], message: "Введите обе координаты причала." });
+      }
+    }).optional(),
 });
 export const saleSchema = z.strictObject({
   slug,
