@@ -558,6 +558,15 @@ details + details {
 .calc-scopes a { display:inline-flex; align-items:center; min-height:44px; padding:7px 13px; border:1px solid var(--rule); border-radius:3px; background:white; text-decoration:none; }
 .calc-scopes a[aria-current] { color:white; background:var(--teal); border-color:var(--teal); }
 .calc-inheritance { color:#435b58; margin-bottom:22px; }
+.vessel-rates:not([hidden]), .vessel-rates > fieldset { display: grid; gap: 12px; }
+.edit .vessel-rates, .vessel-rates > fieldset { border-bottom: 0; padding-bottom: 0; }
+.vessel-rates p { margin: 0; color: #435b58; }
+.vessel-rates > fieldset { margin-top: 16px; }
+.rate-season { border-bottom: 1px solid var(--rule); }
+.rate-season summary { padding: 10px 0; color: var(--teal); }
+.rate-season summary small { display: inline-block; color: #435b58; margin-inline-start: .5em; }
+.rate-season[open] .fields { padding-block: 4px 16px; }
+.vessel-rates [data-editor-action] { justify-self: start; }
 .calc-services [data-editor-rows] { gap: 0; }
 .calc-service, .calc-service + .calc-service { display: block; padding: 0; margin: 0; }
 .calc-service > summary { padding: 12px 0; color: var(--teal); }

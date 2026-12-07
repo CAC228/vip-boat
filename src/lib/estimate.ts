@@ -1,3 +1,5 @@
+import { categoryRates, hourlyRate, type VesselRates } from "./vessel-rates.ts";
+
 export type CateringOption = "none" | "buffet" | "banquet";
 export type ServiceUnit = "booking" | "hour" | "guest";
 export type ExtraService = {
@@ -26,7 +28,8 @@ export type CalculatorConfig = {
   extras: ExtraService[];
 };
 
-export type PublishedCalculator = CalculatorConfig & { revision: number };
+type RentalCalculator = CalculatorConfig & { rentalRates?: VesselRates };
+export type PublishedCalculator = RentalCalculator & { revision: number };
 
 export const defaultCalculator: CalculatorConfig = {
   minHours: 1,
@@ -121,19 +124,10 @@ export function cateringCapacity(vessel: RentalPricing, format: CateringOption) 
   return Math.min(vessel.capacity, vessel.configuration?.[format] ?? vessel.capacity);
 }
 
-function rate(base: number, hour: Date, config: CalculatorConfig) {
-  const monthDay = (hour.getUTCMonth() + 1) * 100 + hour.getUTCDate();
-  const season =
-    monthDay >= 610 && monthDay <= 705 ? config.peak : monthDay >= 522 && monthDay <= 913 ? config.season : 1;
-  const weekend = [0, 5, 6].includes(hour.getUTCDay()) ? config.weekend : 1;
-  const evening = hour.getUTCHours() < 8 || hour.getUTCHours() >= 18 ? config.evening : 1;
-  return Math.round(base * season * weekend * evening);
-}
-
 export function estimateRental(
   vessel: RentalPricing,
   selection: RentalSelection,
-  config = defaultCalculator,
+  config: RentalCalculator = defaultCalculator,
 ) {
   const { date, hour, hours, guests } = selection;
   if (
@@ -163,9 +157,10 @@ export function estimateRental(
     return { id, label, en, zh, unit, unitPrice, quantity, price: unitPrice * quantity };
   });
   firstHour.setUTCHours(hour);
+  const rates = config.rentalRates ?? categoryRates(config);
   let hire = 0;
   for (let offset = 0; offset < hours; offset++) {
-    hire += rate(vessel.price, new Date(firstHour.getTime() + offset * 3600000), config);
+    hire += hourlyRate(vessel.price, new Date(firstHour.getTime() + offset * 3600000), rates);
   }
   const food = Math.max(catering.minimum, catering.perGuest * guests);
   return { hire, food, extras, total: hire + food + extras.reduce((sum, item) => sum + item.price, 0) };

@@ -1,6 +1,7 @@
 import { boats } from "./boats";
 import { interfaceText, type Language } from "./locale";
 import type { Boat, VesselDeckPlan, VesselDescriptionBlock } from "./types";
+import type { VesselRates } from "@/lib/vessel-rates";
 
 export const fleetSections = {
   "arenda-yachty": {
@@ -44,6 +45,7 @@ export const fleetSections = {
 export type FleetSection = keyof typeof fleetSections;
 export type RentalVessel = Boat & {
   section: FleetSection;
+  rentalRates?: VesselRates | null;
   description?: string;
   seo?: { title?: string; description?: string };
   tourUrl?: string;

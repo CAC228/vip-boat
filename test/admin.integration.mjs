@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
+import { verifyVesselRates } from "./vessel-rates.mjs";
 import { testDatabase } from "./postgres.mjs";
 import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
 import { spawn } from "node:child_process";
@@ -541,6 +542,7 @@ try {
   }
   const restart = async () => { await stop(); await start(); };
   await verifyCalculatorProfiles({base,password,call,json,version,restart});
+  await verifyVesselRates({base,password,call,json,version,restart});
   initialPassword = randomUUID();
   await verifyPasswordRotation({base,password,restart});
   console.log(

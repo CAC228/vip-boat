@@ -22,7 +22,9 @@ import { statuses, type Lead } from "@/lib/admin-schema";
 import { editorScript, escape, InvalidInput } from "@/lib/admin-layout";
 import { renderFields, parseFields, stamp } from "@/lib/admin-fields";
 import { serviceScript } from "@/lib/admin-calculators";
-import { fleetSections, fleetSectionCopy, type FleetSection } from "@/data/rental";
+import { vesselRatesScript } from "@/lib/admin-vessel-rates";
+import { calculatorFor } from "@/lib/calculator-settings";
+import { fleetSections, fleetSectionCopy, isFleetSection, type FleetSection } from "@/data/rental";
 import { readUrlEncoded } from "@/lib/urlencoded";
 
 export const runtime = "nodejs";
@@ -30,6 +32,7 @@ export const dynamic = "force-dynamic";
 const script =
   editorScript +
   serviceScript +
+  vesselRatesScript +
   uploadScript +
   '\ndocument.addEventListener("change", e => { if (e.target.name !== "section") return; document.querySelectorAll("[data-tags]").forEach(el => { el.hidden = el.dataset.tags !== e.target.value; el.querySelectorAll("input").forEach(i => { i.disabled = el.hidden; }); }); });';
 const headers = {
@@ -415,6 +418,8 @@ async function render(
     if (!single)
       beforeTitle = '<div class="record-links">' + link(url(group), "← " + groups[group], "back") +
         (publicPath ? link(publicPath, "Открыть на сайте ↗") : "") + "</div>";
+    const category = String(submitted?.get("section") ?? row.section ?? "arenda-yachty");
+    const categoryCalculator = group === "vessels" && isFleetSection(category) ? await calculatorFor(category) : undefined;
     body =
       (group === "pricing"
         ? pricingNav(id) +
@@ -424,7 +429,7 @@ async function render(
             : row.inherited
               ? "Сейчас действуют общие настройки. Сохраните изменения, чтобы настроить эту категорию отдельно."
               : "Для этой категории действуют свои настройки.") +
-          "</p>"
+          ' Индивидуальные сезоны и цены на события задаются в ' + link(url("vessels"), "карточке судна") + ' в разделе «Коэффициенты аренды».</p>'
         : await uploadPanel()) +
       '<section id="' +
       anchor +
@@ -433,7 +438,7 @@ async function render(
       stamp("id", id ?? "") +
       stamp("create", create ? "1" : "") +
       stamp("revision", submitted?.get("revision") ?? String(row.revision ?? 0)) +
-      renderFields(group, row, submitted, invalid) +
+      renderFields(group, row, submitted, invalid, categoryCalculator) +
       '<div class="actions"><button type="submit">Сохранить</button>' +
       (group === "pricing" && id && !row.inherited
         ? '<button type="submit" class="secondary" name="inherit" value="1" formnovalidate>Вернуть общие настройки</button>'

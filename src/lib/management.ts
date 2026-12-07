@@ -200,6 +200,9 @@ export async function change(
       throw new Problem(422, "Адрес существующей карточки изменить нельзя.");
   }
   const candidate = replace ? { ...patch } : { ...editable, ...patch };
+  if (group === "vessels" && replace && !Object.hasOwn(patch, "rentalRates")) {
+    candidate.rentalRates = editable.rentalRates;
+  }
   if (!replace) {
     for (const key of ["configuration", "pier", "menus", "documents", "name", "description", "duration"]) {
       const previous = editable[key],

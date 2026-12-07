@@ -1,5 +1,7 @@
 import { serviceEditor, parseServices } from "./admin-calculators";
-import type { ExtraService } from "./estimate";
+import { defaultCalculator, type CalculatorConfig, type ExtraService } from "./estimate";
+import { categoryRates, type VesselRates } from "./vessel-rates";
+import { parseVesselRates, vesselRatesEditor } from "./admin-vessel-rates";
 import { documents } from "@/data/editorial";
 import { fleetSections } from "@/data/rental";
 import { vesselFilters } from "@/data/fleet-filters";
@@ -270,6 +272,7 @@ export function renderFields(
   row: ObjectData,
   draft?: URLSearchParams,
   invalid?: InvalidInput,
+  category: CalculatorConfig = defaultCalculator,
 ) {
   const values = { ...row };
   if (group === "vessels") {
@@ -335,6 +338,7 @@ export function renderFields(
       descriptionBlocks: row.descriptionBlocks as VesselDescriptionBlock[],
       deckPlans: row.deckPlans as VesselDeckPlan[],
     };
+    formSections.splice(2, 0, vesselRatesEditor(row.rentalRates as VesselRates | null | undefined, categoryRates(category), draft));
     formSections.push(
       editorGroup("tags", "Фильтры каталога", vesselTags(row, draft), 'class="tags"'),
       ...vesselEditors(vessel, draft, invalid),
@@ -423,6 +427,7 @@ export function parseFields(group: Resource, form: URLSearchParams) {
     }
   if (group === "pricing") output.extras = parseServices(form);
   if (group === "vessels") {
+    if (form.has("rateMode")) output.rentalRates = parseVesselRates(form);
     const { photos, interiorPhotos, tour } = output;
     delete output.photos;
     delete output.interiorPhotos;
