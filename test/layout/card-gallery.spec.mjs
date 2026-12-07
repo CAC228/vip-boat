@@ -82,6 +82,14 @@ test("the card keeps the chosen photo and catalog position through gallery and v
   await expect.poll(() => video.evaluate(el => !el.paused && el.currentTime > 0.08)).toBe(true);
   await video.evaluate(el => { el.currentTime = 3; });
   await expect.poll(() => video.evaluate(el => el.currentTime)).toBeGreaterThan(3);
+  if ((await video.boundingBox()).width < 480) {
+    const gear = dialog.getByRole("button", { name: "Настройки видео" });
+    await gear.tap();
+    await expect(dialog.getByRole("combobox", { name: "Скорость" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(gear).toBeFocused();
+    await expect(gear).toHaveAttribute("aria-expanded", "false");
+  }
   await dialog.getByRole("button", { name: "Закрыть" }).tap();
   await expect(dialog).toHaveCount(0);
   await expect(card.locator("video")).toHaveCount(0);

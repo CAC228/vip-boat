@@ -143,7 +143,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       onTouchStart={event => {
         const el = event.target instanceof Element ? event.target : null;
         const touch = event.touches[0];
-        finger.current = event.touches.length === 1 && el?.closest(".media-carousel__frame") && !el.closest("video, iframe, .video-controls")
+        finger.current = event.touches.length === 1 && el?.closest(".media-carousel__frame") && !el.closest("video, iframe, .video-controls, .video-settings")
           ? { x: touch.clientX, y: touch.clientY } : null;
       }}
       onTouchCancel={() => { finger.current = null; }}

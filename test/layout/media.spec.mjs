@@ -169,6 +169,46 @@ test("compact review controls leave room for touch, seek and survive rotation", 
   await expectPlayerFits(frame);
 });
 
+test("the gear changes playback speed inside the compact vessel review", async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await open(page, meridian);
+  const frame = page.locator(overview);
+  const video = frame.locator("video");
+  const gear = frame.getByRole("button", { name: "Настройки видео" });
+  const panel = frame.getByRole("group", { name: "Настройки видео" });
+  const speed = panel.getByRole("combobox", { name: "Скорость" });
+  const activate = item => hasTouch ? item.tap() : item.click();
+  await activate(frame.getByRole("button", { name: "Смотреть видео" }));
+  await expectPlaying(video);
+  const pages = page.context().pages().length;
+  await activate(gear);
+  await expect(gear).toHaveAttribute("aria-expanded", "true");
+  await expect(speed).toHaveValue("1");
+  const playerBox = await video.boundingBox();
+  const menuBox = await panel.boundingBox();
+  const buttonBox = await gear.boundingBox();
+  expect(menuBox.y).toBeGreaterThanOrEqual(playerBox.y);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(buttonBox.y);
+  expect(menuBox.x).toBeGreaterThanOrEqual(playerBox.x);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(playerBox.x + playerBox.width);
+  await speed.selectOption("1.5");
+  await expect(video).toHaveJSProperty("playbackRate", 1.5);
+  const start = await video.evaluate(el => el.currentTime);
+  await expect.poll(() => video.evaluate(el => el.paused ? 0 : el.currentTime), { timeout: 9000 }).toBeGreaterThan(start + 6);
+  await expect(frame.locator(".video-controls")).toHaveCSS("opacity", "1");
+  expect(page.context().pages().length).toBe(pages);
+  await speed.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(gear).toBeFocused();
+  await gear.press("Enter");
+  await expect(speed).toHaveValue("1.5");
+  await speed.selectOption("1");
+  await expect(video).toHaveJSProperty("playbackRate", 1);
+  await activate(frame.getByRole("button", { name: "Пауза" }));
+  await expect(panel).toHaveCount(0);
+  await expect(video).toHaveJSProperty("paused", true);
+});
+
 test("compact reviews can open in the system player", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, meridian);
@@ -176,6 +216,7 @@ test("compact reviews can open in the system player", async ({ page }) => {
   await frame.getByRole("button", { name: "Смотреть видео" }).click();
   const video = frame.locator("video");
   await expectPlaying(video);
+  await frame.getByRole("button", { name: "Настройки видео" }).click();
   const canExpand = await video.evaluate(el => document.fullscreenEnabled || Boolean(el.webkitSupportsFullscreen && el.webkitEnterFullscreen));
   if (canExpand) {
     await frame.getByRole("button", { name: "На весь экран" }).click();
@@ -356,6 +397,9 @@ test("touch drags keep a playing video selected and still advance photos", async
   const seek = carousel.getByRole("slider", { name: "Перемотка" });
   if (await seek.count()) {
     await swipeLeft(seek);
+    await expect(video).toBeVisible();
+    await carousel.getByRole("button", { name: "Настройки видео" }).tap();
+    await swipeLeft(carousel.getByRole("group", { name: "Настройки видео" }));
     await expect(video).toBeVisible();
   }
   await carousel.getByRole("button", { name: "Следующий кадр" }).click();

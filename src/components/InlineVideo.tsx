@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { Language } from "@/data/locale";
 
 const labels = {
-  ru: { pause: "Пауза", play: "Воспроизвести", seek: "Перемотка", mute: "Выключить звук", unmute: "Включить звук", expand: "На весь экран", open: "Открыть видео отдельно" },
-  en: { pause: "Pause", play: "Play", seek: "Seek", mute: "Mute", unmute: "Unmute", expand: "Full screen", open: "Open video separately" },
-  zh: { pause: "暂停", play: "播放", seek: "播放进度", mute: "静音", unmute: "取消静音", expand: "全屏", open: "单独打开视频" },
+  ru: { pause: "Пауза", play: "Воспроизвести", seek: "Перемотка", mute: "Выключить звук", unmute: "Включить звук", settings: "Настройки видео", speed: "Скорость", expand: "На весь экран", open: "Открыть видео отдельно" },
+  en: { pause: "Pause", play: "Play", seek: "Seek", mute: "Mute", unmute: "Unmute", settings: "Video settings", speed: "Playback speed", expand: "Full screen", open: "Open video separately" },
+  zh: { pause: "暂停", play: "播放", seek: "播放进度", mute: "静音", unmute: "取消静音", settings: "视频设置", speed: "播放速度", expand: "全屏", open: "单独打开视频" },
 };
+const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 function clock(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
@@ -23,6 +24,7 @@ const icons = {
   pause: <path d="M8.5 5v14m7-14v14" strokeWidth="3.5" />,
   sound: <><path d="M3 9h4l5-4v14l-5-4H3z" /><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /></>,
   muted: <><path d="M3 9h4l5-4v14l-5-4H3z" /><path d="m16 9 6 6m0-6-6 6" /></>,
+  settings: <><path d="m10 3-.5 2-1.8 1-2-.5-2 3.5 1.5 1.5v3L3.7 15l2 3.5 2-.5 1.8 1 .5 2h4l.5-2 1.8-1 2 .5 2-3.5-1.5-1.5v-3L20.3 9l-2-3.5-2 .5-1.8-1-.5-2z" /><circle cx="12" cy="12" r="3" /></>,
   expand: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />,
   open: <path d="M14 4h6v6m0-6L10 14m-1-8H5v14h14v-5" />,
 };
@@ -42,6 +44,11 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
   const [duration, setDuration] = useState(0);
   const [position, setPosition] = useState(0);
   const [visible, setVisible] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const settingsId = useId();
+  const gear = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const queuedSeek = useRef<number | null>(null);
   const compact = narrow && !fullscreen;
@@ -55,10 +62,34 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
   }, [player]);
 
   useEffect(() => {
-    if (!compact) return;
+    if (!compact || settingsOpen) return;
     showControls();
     return () => clearTimeout(timer.current);
-  }, [compact, paused, showControls]);
+  }, [compact, paused, settingsOpen, showControls]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    if (!compact) { setSettingsOpen(false); return; }
+    function dismissOutside(event: Event) {
+      const target = event.target;
+      if (target instanceof Node && !panel.current?.contains(target) && !gear.current?.contains(target)) setSettingsOpen(false);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSettingsOpen(false);
+      gear.current?.focus({ preventScroll: true });
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape, true);
+    };
+  }, [compact, settingsOpen]);
 
   useLayoutEffect(() => {
     const video = player.current;
@@ -115,6 +146,13 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
     video.muted = !muted;
   }
 
+  function changeSpeed(rate: number) {
+    const video = player.current;
+    if (!video) return;
+    video.playbackRate = rate;
+    setSpeed(video.playbackRate);
+  }
+
   async function expand() {
     const video = player.current as VideoElement | null;
     if (!video) return;
@@ -138,8 +176,9 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
         if (!event.currentTarget.seeking && queuedSeek.current === null) setPosition(event.currentTarget.currentTime);
       } : undefined}
       onVolumeChange={event => setMuted(event.currentTarget.muted || event.currentTarget.volume === 0)}
+      onRateChange={event => setSpeed(event.currentTarget.playbackRate)}
       onClick={compact ? showControls : undefined} onPointerMove={compact ? event => { if (event.pointerType === "mouse") showControls(); } : undefined} />
-    {compact && <div className="video-controls" data-hidden={!visible && !paused || undefined}
+    {compact && <div className="video-controls" data-hidden={!visible && !paused && !settingsOpen || undefined}
       onPointerDown={() => clearTimeout(timer.current)} onPointerUp={showControls} onPointerCancel={showControls} onFocus={showControls}>
       <button type="button" aria-label={paused ? copy.play : copy.pause} onClick={togglePlayback}><Icon name={paused ? "play" : "pause"} /></button>
       <label className="video-controls__seek">
@@ -150,8 +189,19 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
           onChange={event => seek(event.currentTarget.valueAsNumber)} />
       </label>
       <button type="button" aria-label={muted ? copy.unmute : copy.mute} onClick={toggleSound}><Icon name={muted ? "muted" : "sound"} /></button>
-      {canExpand ? <button type="button" aria-label={copy.expand} onClick={expand}><Icon name="expand" /></button> :
-        <a href={separateUrl} target="_blank" rel="noopener" aria-label={copy.open} onClick={() => player.current?.pause()}><Icon name="open" /></a>}
+      <button ref={gear} type="button" aria-label={copy.settings} title={copy.settings} aria-expanded={settingsOpen}
+        aria-controls={settingsOpen ? settingsId : undefined} onClick={() => setSettingsOpen(open => !open)}><Icon name="settings" /></button>
+    </div>}
+    {compact && settingsOpen && <div ref={panel} id={settingsId} className="video-settings" role="group" aria-label={copy.settings}>
+      <label>
+        {copy.speed}
+        <select value={speed} onChange={event => changeSpeed(Number(event.currentTarget.value))}>
+          {(speeds.includes(speed) ? speeds : [...speeds, speed].sort((a, b) => a - b)).map(rate =>
+            <option key={rate} value={rate}>{rate.toLocaleString(language)}×</option>)}
+        </select>
+      </label>
+      {canExpand ? <button type="button" onClick={expand}><Icon name="expand" />{copy.expand}</button> :
+        <a href={separateUrl} target="_blank" rel="noopener" onClick={() => { player.current?.pause(); setSettingsOpen(false); }}><Icon name="open" />{copy.open}</a>}
     </div>}
   </>;
 }
