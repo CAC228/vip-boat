@@ -1,6 +1,6 @@
 import { fleetPage } from "@/views/Fleet";
 
-const { metadata, Page } = fleetPage("zh", "arenda-catera");
+const { generateMetadata, Page } = fleetPage("zh", "arenda-catera");
 
-export { metadata };
+export { generateMetadata };
 export default Page;

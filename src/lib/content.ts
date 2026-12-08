@@ -6,6 +6,7 @@ import { managedRows, settings } from "./managed";
 import { editorial, type EditorialSection } from "@/data/editorial";
 import { saleListings, site, manifesto, reasons, reviews, vessels, occasions, sale } from "@/data/site";
 import { photoKey } from "./media";
+import { importedFleet, importedPrograms } from "./imported-catalog";
 import { listJson, readJson } from "./store";
 
 export type Pier = { name: string; lat: number; lon: number };
@@ -67,7 +68,7 @@ const originalFleet = cache(async (section: FleetSection) => {
   const [updates, listed] = await Promise.all([readVesselMedia(), section === "arenda-parusnyh-yacht" ? oldSailing() : []]);
   const vessels: RentalVessel[] = section === "arenda-parusnyh-yacht"
     ? listed.map(vessel => ({ ...vessel, section, href: "/" + section + "/" + vessel.slug, amenities: [], priceOld: null }))
-    : fleet[section];
+    : importedFleet(section, fleet[section]);
   const bySlug = new Map(updates.map(item => [item.slug, item]));
   return vessels.map((vessel) => {
     const update = bySlug.get(vessel.slug);
@@ -86,9 +87,9 @@ const originalFleet = cache(async (section: FleetSection) => {
       images: Array.from(photos.values()),
       interiorImages: Array.from(photos).filter(([key]) => interior.has(key)).map(([, asset]) => asset),
       previewVideo: update.previewVideo,
-      video: update.video,
+      video: update.video ?? vessel.video,
       tourUrl: update.tourUrl ?? vessel.tourUrl,
-      pier: update.pier ?? undefined,
+      pier: update.pier === null ? undefined : update.pier ?? vessel.pier,
       pierVideo: update.pierVideo,
       seo: update.seo ?? vessel.seo,
       descriptionBlocks: update.descriptionBlocks,
@@ -100,19 +101,26 @@ const originalFleet = cache(async (section: FleetSection) => {
 export const vesselRows = cache(async () => {
   const sections = Object.keys(fleetSections) as FleetSection[];
   const seeds = (await Promise.all(sections.map(originalFleet))).flat();
-  const metadata = new Map(seeds.map(item => [item.slug, item.seo]));
-  return (await managedRows("vessels", seeds)).map(item => ({ ...item, seo: metadata.get(item.slug), href: "/" + item.section + "/" + item.slug }));
+  const original = new Map(seeds.map(item => [item.slug, item]));
+  return (await managedRows("vessels", seeds)).map(item => {
+    const seed = original.get(item.slug);
+    return { ...item, bodyRu: item.bodyRu ?? seed?.bodyRu, faqRu: item.faqRu ?? seed?.faqRu, specifications: item.specifications ?? seed?.specifications,
+      seo: seed?.seo, href: "/" + item.section + "/" + item.slug };
+  });
 });
 
 export const fleetContent = cache(async (section: FleetSection) => (await vesselRows()).filter(v => v.published && v.section === section));
 export const readSailing = cache(() => fleetContent("arenda-parusnyh-yacht"));
 export const editorialRows = cache(async (section: EditorialSection) => {
-  const seeds = editorial[section].items;
+  const seeds = importedPrograms(section, editorial[section].items);
   const rows = await managedRows(section, seeds);
-  return rows.map(row => {
+  return rows.map(saved => {
+    const seed = seeds.find(item => item.slug === saved.slug);
+    const row = saved.revision && !("bodyRu" in saved) && seed
+      ? { bodyRu: seed.bodyRu, faqRu: seed.faqRu, specifications: seed.specifications, photos: seed.photos, priceFrom: seed.priceFrom, ...saved }
+      : saved;
     if (section === "cruises" && row.mediaMode === undefined && row.revision > 0) return { ...row, mediaMode: "shared" as const };
     if (section !== "routes") return row;
-    const seed = seeds.find(item => item.slug === row.slug);
     return { ...row, video: row.video ?? seed?.video, routeMap: row.routeMap ?? seed?.routeMap };
   });
 });

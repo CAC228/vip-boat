@@ -1,3 +1,5 @@
+import { PageSchema } from "@/components/PageSchema";
+import { supplementary } from "@/data/pages";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { editorial, documents, documentPreviews, isEditorialSection } from "@/data/editorial";
@@ -10,17 +12,10 @@ import { EnquireForm } from "@/components/EnquireForm";
 import { SaleSection } from "@/components/SaleSection";
 import { Photo } from "@/components/Photo";
 import { enquiryText } from "@/data/enquiries";
-import { fleetPaths, readMediaSettings, readSite } from "@/lib/content";
+import { editorialContent, fleetPaths, readMediaSettings, readSite } from "@/lib/content";
 import { FavoritesList } from "@/components/rental/Favorites";
 
 export type SectionProps = { params: Promise<{ section: string }> };
-
-const supplementary = {
-  "prodazha-yacht": { title: "Продажа яхт", description: "Подбор яхты, организация осмотра и сопровождение сделки." },
-  "fotosessiya-na-yachte": { title: "Фотосессия на яхте", description: "Прогулка с фотографом по Неве и каналам или выход в Финский залив." },
-  news: { title: "Новости", description: "Новости навигации, события на воде и рекомендации для прогулок." },
-  sudovladeltsam: { title: "Судовладельцам", description: "Предложите судно для размещения в каталоге Vip Boat." },
-};
 
 function isSupplementary(value: string): value is keyof typeof supplementary {
   return Object.hasOwn(supplementary, value);
@@ -34,31 +29,15 @@ export function sectionParams(language: Language) {
 
 export async function sectionMetadata(language: Language, params: SectionProps["params"]) {
   const { section } = await params;
-  const copy = interfaceText[language];
-  let title: string;
-  let description: string;
-  if (isEditorialSection(section)) {
-    title = editorial[section].title[language];
-    description = editorial[section].description[language];
-  } else if (section === "spasibo") {
-    return pageMetadata(language, "/spasibo", enquiryText[language].title, enquiryText[language].received, { draft: true });
-  } else if (section === "izbrannoe") {
-    return pageMetadata(language, "/izbrannoe", copy.favorites, copy.favorites + " | Vip Boat", { draft: true });
-  } else if (section === "contacts") {
-    title = copy.contact;
-    description = `Vip Boat · ${(await readSite()).phone}`;
-  } else if (language === "ru" && isSupplementary(section)) {
-    ({ title, description } = supplementary[section]);
-  } else if (language === "ru" && Object.hasOwn(documents, section)) {
-    return pageMetadata(language, `/${section}`, documents[section], "Документы Vip Boat", { multilingual: false, draft: true });
-  } else notFound();
-  return pageMetadata(language, `/${section}`, `${title} | Vip Boat`, description, {
-    multilingual: !isSupplementary(section),
-    draft: section === "news",
-  });
+  return pageMetadata(language, "/" + section);
 }
 
-export default async function Section({ language, params }: SectionProps & { language: Language }) {
+export default async function Section(props: SectionProps & { language: Language }) {
+  const { section } = await props.params;
+  return <><PageSchema language={props.language} path={"/" + section} /><SectionContent {...props} /></>;
+}
+
+async function SectionContent({ language, params }: SectionProps & { language: Language }) {
   const { section } = await params;
   if (isEditorialSection(section)) return <EditorialPage section={section} language={language} />;
   const copy = interfaceText[language];
@@ -117,6 +96,8 @@ export default async function Section({ language, params }: SectionProps & { lan
   }
   if (!isSupplementary(section)) notFound();
   const page = supplementary[section];
+  const photography = section === "fotosessiya-na-yachte"
+    ? (await editorialContent("events")).items.filter(item => item.slug.includes("fotosessiya")) : [];
   return (
     <>
       <InteriorHeading title={page.title} subtitle={page.description} />
@@ -129,6 +110,9 @@ export default async function Section({ language, params }: SectionProps & { lan
             <div className="editorial-feature__body">
               <h2>Фотографии на воде</h2>
               <p>Согласуйте время, маршрут и подходящее судно. В калькуляторе аренды можно добавить фотографа.</p>
+              {photography.length > 0 && <ul>{photography.map(item => <li key={item.slug}>
+                <Link className="plain-link" href={"/events/" + item.slug}>{item.name.ru}</Link>
+              </li>)}</ul>}
               <div className="editorial-actions"><EnquireButton note={page.title}>{copy.enquiry}</EnquireButton><Link href="/arenda-yachty" className="link-arrow">Выбрать яхту →</Link></div>
             </div>
           </article>

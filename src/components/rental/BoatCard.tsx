@@ -4,7 +4,6 @@ import type { RentalVessel } from "@/data/rental";
 import { rub } from "@/lib/img";
 import { responsivePhoto } from "@/lib/media";
 import { publicMediaUrl, videoSource } from "@/lib/media-urls";
-import { Photo } from "../Photo";
 import { BoatCardMedia } from "./BoatCardMedia";
 
 export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", priority = false }: {
@@ -28,7 +27,7 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
       <div className="card__media">
         <BoatCardMedia name={name} href={path} label={copy.media + " · " + name} language={language} video={video?.src}
           hoverIndex={interiorIndex > 0 ? interiorIndex : undefined}
-          photos={photos.map((asset, index) => <Photo key={asset} src={asset} priority={priority && index === 0} />)} />
+          assets={photos} priority={priority} />
       </div>
       <Link href={path} className="card__body" prefetch={false}>
         <Heading>{name}</Heading>

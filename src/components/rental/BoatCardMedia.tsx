@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { interfaceText, type Language } from "@/data/locale";
 import { ExternalMedia, type ExternalMediaHandle } from "../ExternalMedia";
 import { MediaCarousel } from "../MediaCarousel";
+import { Photo } from "../Photo";
 
 const compactQuery = "(max-width: 680px), (hover: none) and (pointer: coarse)";
 const readViewport = () => matchMedia(compactQuery).matches;
@@ -24,9 +25,10 @@ const labels = {
 
 type CardMedia = { name: string; label: string; language: Language; photos: ReactNode[]; video?: string };
 
-export function BoatCardMedia({ href, hoverIndex, ...media }: CardMedia & { href: string; hoverIndex?: number }) {
+export function BoatCardMedia({ href, hoverIndex, assets, priority, name, label, language, video }:
+  Omit<CardMedia, "photos"> & { href: string; hoverIndex?: number; assets: string[]; priority: boolean }) {
   const compact = useSyncExternalStore<boolean | null>(subscribeViewport, readViewport, serverViewport);
-  const { name, label, language, photos, video } = media;
+  const photos = assets.map((asset, i) => <Photo key={asset} src={asset} label={name} priority={priority && i === 0} />);
   const slides = photos.map((photo, i) => <Link key={i} className="card__image-link" href={href}
     aria-label={name} prefetch={false} tabIndex={-1}>{photo}</Link>);
   const desktopFrames = video ? [...slides, <ExternalMedia key="video" src={video} title={name} language={language} />] : slides;
@@ -35,7 +37,7 @@ export function BoatCardMedia({ href, hoverIndex, ...media }: CardMedia & { href
   return <>
     {compact !== true && <MediaCarousel frames={desktopFrames} label={label} hoverIndex={hoverIndex}
       language={language} className="card__carousel" />}
-    {compact !== false && <MobileCardMedia {...media} slides={slides} showTrack={compact === true} />}
+    {compact !== false && <MobileCardMedia {...{ name, label, language, photos, video, slides }} showTrack={compact === true} />}
   </>;
 }
 
@@ -99,7 +101,8 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
           onClick={() => dialog.current?.close()} />
       </header>
       {panel === "photos" ? <ul ref={list} className="card-media-dialog__photos">
-        {photos.map((photo, i) => <li key={i}><button type="button" aria-current={i === current ? "true" : undefined} onClick={() => selectPhoto(i)}>
+        {photos.map((photo, i) => <li key={i}><button type="button" aria-label={copy.photo + " " + (i + 1) + "/" + count}
+          aria-current={i === current ? "true" : undefined} onClick={() => selectPhoto(i)}>
           {photo}<span>{copy.photo} {i + 1}/{count}</span>
         </button></li>)}
       </ul> : video && <div className="card-media-dialog__player">

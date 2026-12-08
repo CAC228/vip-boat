@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
+import { verifySeoCatalog } from "./seo-catalog.mjs";
 import { verifyVesselRates } from "./vessel-rates.mjs";
 import { testDatabase } from "./postgres.mjs";
 import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
@@ -541,6 +542,7 @@ try {
     await browser.close();
   }
   const restart = async () => { await stop(); await start(); };
+  await verifySeoCatalog({base,password,call,json,version});
   await verifyCalculatorProfiles({base,password,call,json,version,restart});
   await verifyVesselRates({base,password,call,json,version,restart});
   initialPassword = randomUUID();

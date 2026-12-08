@@ -272,6 +272,11 @@ input::placeholder, textarea::placeholder { color: #60736f; opacity: 1; }
 }
 .invalid-field { display: grid; gap: 4px; min-width: 0; color: #892f23; }
 .invalid-field small { font-size: 14px; }
+.seo-list { list-style: none; padding: 0; }
+.seo-list li { border-bottom: 1px solid var(--line); }
+.seo-list a { display: block; padding-block: 9px; overflow-wrap: anywhere; }
+.seo-list small { display: block; color: #435b58; }
+.seo-json { white-space: pre-wrap; overflow-wrap: anywhere; }
 .invalid-field [aria-invalid] { border-color: #892f23; }
 .edit,
 .edit > fieldset,

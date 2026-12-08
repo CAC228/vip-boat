@@ -6,6 +6,11 @@ export type EditorialCard = {
   image: string;
   name: Localized;
   description: Localized;
+  bodyRu?: string;
+  faqRu?: string;
+  specifications?: string[];
+  photos?: string[];
+  priceFrom?: number;
   duration?: Localized;
   menu?: string;
   video?: string;

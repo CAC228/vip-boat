@@ -513,6 +513,12 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .vessel-detail__body .fleet-card__specs { max-width: 500px; }
 .vessel-section-title { font: 400 clamp(26px, 3.7vw, 47px)/1.08 var(--serif); text-wrap: balance; text-transform: uppercase; }
 .related-vessels { margin-top: clamp(34px, 5vw, 72px); }
+.catalog-details { max-width: 78ch; margin-block: clamp(28px, 4vw, 56px); overflow-wrap: anywhere; }
+.catalog-details p, .catalog-details li { margin-block: .6em; line-height: 1.65; }
+.catalog-details ul { padding-inline-start: 1.3em; }
+.catalog-details h2:not(:first-child) { margin-top: 1.2em; }
+.catalog-details details { border-bottom: 1px solid var(--line); }
+.catalog-details summary { padding-block: 14px; cursor: pointer; }
 .vessel-gallery[data-cover-only] { grid-template-columns: minmax(0, 1fr); }
 .cruise-detail__body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: clamp(24px, 5vw, 68px); align-items: start; margin-top: clamp(28px, 4vw, 64px); }
 .cruise-detail__story { display: grid; min-width: 0; gap: clamp(24px, 4vw, 52px); }

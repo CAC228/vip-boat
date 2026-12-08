@@ -1,4 +1,5 @@
 import { assetLibrary, uploadPanel, uploadScript } from "@/lib/admin-assets";
+import { seoLink, seoPanel, saveSeoForm } from "@/lib/admin-seo";
 import { createHash } from "node:crypto";
 import { authorize, changePassword, sameOrigin, setupFile } from "@/lib/admin-auth";
 import { channelLabels, type Channel } from "@/lib/notification-channels";
@@ -46,7 +47,7 @@ const headers = {
     createHash("sha256").update(script).digest("base64") +
     "'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
 };
-const panelLabels = { ...groups, password: "Пароль" };
+const panelLabels = { ...groups, password: "Пароль", seo: "SEO страниц" };
 type PanelSection = keyof typeof panelLabels;
 function url(section: PanelSection, params: Record<string, string> = {}) {
   return "/admin?" + new URLSearchParams({ section, ...params });
@@ -56,7 +57,7 @@ const link = (href: string, label: string, css = "") =>
 const navSections = [
   ["Работа", ["enquiries", "vessels", "sales", "pricing"]],
   ["Программы", ["routes", "events", "cruises", "catering", "partners"]],
-  ["Сайт", ["site", "landing", "media"]],
+  ["Сайт", ["site", "landing", "media", "seo"]],
   ["Учётная запись", ["password"]],
 ] as const;
 function page(group: PanelSection, title: string, content: string, status = 200, beforeTitle = "") {
@@ -408,7 +409,7 @@ async function render(
     if (group === "pricing" && id) title = "Калькулятор · " + fleetSectionCopy(id as FleetSection, "ru").name;
     const anchor = group === "vessels" ? "boats" : group;
     const publicPath =
-      !row.published || !id
+      !id
         ? ""
         : group === "vessels" || group === "sales"
           ? String(row.href)
@@ -417,7 +418,8 @@ async function render(
             : "/" + group + "/" + id;
     if (!single)
       beforeTitle = '<div class="record-links">' + link(url(group), "← " + groups[group], "back") +
-        (publicPath ? link(publicPath, "Открыть на сайте ↗") : "") + "</div>";
+        (publicPath && row.published ? link(publicPath, "Открыть на сайте ↗") : "") +
+        (publicPath && group !== "sales" ? link(seoLink(publicPath), "SEO страницы") : "") + "</div>";
     const category = String(submitted?.get("section") ?? row.section ?? "arenda-yachty");
     const categoryCalculator = group === "vessels" && isFleetSection(category) ? await calculatorFor(category) : undefined;
     const formUrl = url(group, id ? { id } : create ? { new: "1" } : {});
@@ -471,6 +473,10 @@ export async function GET(request: Request) {
   const denied = await authorize(request, password);
   if (denied) return denied;
   try {
+    if (params.get("section") === "seo") {
+      const panel = await seoPanel(params);
+      return page("seo", panel.title, panel.html, panel.status);
+    }
     if (!password && request.headers.get("X-Asset-Page") === "1") return new Response(await assetLibrary(params), { headers });
     return password ? await passwordPage() : await render(params);
   } catch (error) {
@@ -483,6 +489,14 @@ export async function POST(request: Request) {
   const denied = await authorize(request, password);
   if (denied) return denied;
   if (!sameOrigin(request)) return new Response(null, { status: 403, headers });
+  const params = new URL(request.url).searchParams;
+  if (params.get("section") === "seo") {
+    try {
+      const result = await saveSeoForm(request, params);
+      if (result instanceof URL) return new Response(null, { status: 303, headers: { ...headers, Location: result.pathname + result.search } });
+      return page("seo", result.title, result.html, result.status);
+    } catch (error) { const f = problem(error); return page("seo", "SEO страниц", escape(f.message), f.status); }
+  }
   if (password) {
     try {
       const form = await readUrlEncoded(request, 4096);

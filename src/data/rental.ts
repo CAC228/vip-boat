@@ -47,6 +47,9 @@ export type RentalVessel = Boat & {
   section: FleetSection;
   rentalRates?: VesselRates | null;
   description?: string;
+  bodyRu?: string;
+  faqRu?: string;
+  specifications?: string[];
   seo?: { title?: string; description?: string };
   tourUrl?: string;
   video?: string;

@@ -27,6 +27,11 @@ const photos = z.array(photo).max(100);
 const nonemptyPhotos = photos.min(1, "Добавьте хотя бы одну фотографию.");
 const localized = z.strictObject({ ru: required(5000), en: required(5000), zh: required(5000) });
 const published = z.boolean().default(true);
+const originalCopy = {
+  bodyRu: text(60000).optional(),
+  faqRu: text(30000).optional(),
+  specifications: z.array(required(500)).max(100).optional(),
+};
 const section = z.enum(["arenda-yachty", "arenda-catera", "arenda-teplohoda", "arenda-parusnyh-yacht"]);
 const configuration = z.strictObject({
   decks: z.union([z.literal(1), z.literal(2)]).optional(),
@@ -83,6 +88,7 @@ export const vesselSchema = z
       .default(""),
     amenities: z.array(required(140)).max(80).default([]),
     description: text(12000).optional(),
+    ...originalCopy,
     images: nonemptyPhotos,
     interiorImages: photos.optional(),
     tags: z.array(text(60)).max(50).optional(),
@@ -148,6 +154,10 @@ export const partnerSchema = z.strictObject({
   menus: z.strictObject({ banquet: optionalLink, reception: optionalLink, lunch: optionalLink }).default({}),
 });
 export const editorialSchema = z.strictObject({
+  ...originalCopy,
+  photos: photos.optional(),
+  priceFrom: fee.optional(),
+  video: optionalVideo,
   slug,
   published,
   name: localized,

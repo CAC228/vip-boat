@@ -13,6 +13,9 @@ export const cardSizes = "(max-width: 560px) 90vw, (max-width: 1100px) 45vw, 30v
 
 export function photoKey(asset: string) {
   const name = asset.normalize("NFC");
+  if (/^https?:\/\//i.test(name)) {
+    try { const url = new URL(asset).href; return imageKeys.get(url) ?? imageKeys.get(asset) ?? url; } catch { return name; }
+  }
   return Object.hasOwn(aliases, name) ? aliases[name] : imageKeys.get(name) ?? name;
 }
 
@@ -22,6 +25,12 @@ export function fullSizePhoto(asset: string) {
 }
 
 export function responsivePhoto(asset: string, sizes: string) {
+  const imported = /^(\/media\/catalog\/[a-f0-9]{24})-(\d+)x(\d+)\.webp$/.exec(asset);
+  if (imported) {
+    const width = Number(imported[2]), height = Number(imported[3]);
+    const srcSet = width > 480 ? `${imported[1]}-480.webp 480w, ${asset} ${width}w` : `${asset} ${width}w`;
+    return { src: asset, srcSet, sizes, width, height, avifSrcSet: undefined };
+  }
   const key = photoKey(asset);
   if (!Object.hasOwn(images, key)) return null;
   const media = images[key];

@@ -10,6 +10,8 @@ import { PierMap } from "./PierMap";
 import { VesselGallery, type VesselGalleryPhoto } from "./VesselGallery";
 import { VesselPlans } from "./VesselPlans";
 import { VirtualTour } from "./VirtualTour";
+import { CatalogDetails } from "./CatalogDetails";
+import { rub } from "@/lib/img";
 
 const copy = {
   ru: { photos: "Фотографии круиза", places: "Посещаемые места", gallery: "На борту", tour: "Тур по каюте", cabin: "Описание каюты", story: "О круизе", included: "Что входит", pier: "Причал отправления", video: "Видеообзор круиза", map: "Схема маршрута", plan: "Планировка судна", plans: "Маршрут и судно", enquire: "Обсудить круиз" },
@@ -70,6 +72,7 @@ export function CruiseDetail({ item, sectionName, media, language }: {
       </div>
     </VesselGallery>
     <div className="vessel-actions"><EnquireButton note={name}>{l.enquire}</EnquireButton>
+      {item.priceFrom ? <p>{language === "ru" ? "От " : language === "en" ? "From " : "起价 "}{rub(item.priceFrom)}</p> : null}
       {media.video && <a className="plain-link" href="#cruise-video">{l.video} ↓</a>}
       {item.menu && <a className="plain-link" href={item.menu} download>{interfaceText[language].menu} ↓</a>}
     </div>
@@ -95,5 +98,6 @@ export function CruiseDetail({ item, sectionName, media, language }: {
       <PierMap title={l.pier} pier={item.pier} video={item.pierVideo} language={language} />
     </div>
     {plans.length > 0 && <VesselPlans plans={plans} language={language} title={plans.length === 1 ? plans[0].title : l.plans} />}
+      <CatalogDetails body={item.bodyRu} faq={item.faqRu} specifications={item.specifications} language={language} />
   </article>;
 }

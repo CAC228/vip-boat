@@ -1,31 +1,61 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
 import { languages, localized, type Language } from "@/data/locale";
 import { responsivePhoto } from "./media";
+import { publicMediaUrl } from "./media-urls";
+import { origin } from "./seo-pages";
+import { pageEditor, pageOverride, isIndexable, isSelfCanonical, type SchemaNode } from "./seo-settings";
 
-export const origin = new URL(process.env.VIP_BOAT_SITE_URL || "https://vip-boat.ru");
+export { origin };
+const effectivePage = cache(async (language: Language, path: string, previewDraft = false) => {
+  const address = localized(language, path);
+  const result = await pageEditor(address);
+  if (!result || (result.info.draft && !previewDraft)) notFound();
+  const { config, info } = result;
+  const title = config.title || info.name;
+  const description = config.description || info.description;
+  const canonical = new URL(config.canonical || address, origin).href;
+  const asset = info.image && (responsivePhoto(info.image, "100vw")?.src || publicMediaUrl(info.image));
+  return { address, title, description, canonical, config, info, image: new URL(asset || "/media/hero-1200.webp", origin).href };
+});
 
-type PageOptions = { multilingual?: boolean; draft?: boolean; image?: { asset: string; alt: string } };
-
-export function pageMetadata(language: Language, path: string, title: string, description: string, options: PageOptions = {}): Metadata {
-  const { multilingual = true, draft = false, image } = options;
-  const canonical = localized(language, path);
-  const photo = image && responsivePhoto(image.asset, "100vw");
+export async function pageMetadata(language: Language, path: string): Promise<Metadata> {
+  const { title, description, canonical, config, info, image } = await effectivePage(language, path);
+  const alternates: Record<string, string> = {};
+  if (!info.singleLanguage) {
+    await Promise.all(languages.map(async lang => {
+      const address = localized(lang, path);
+      const settings = (await pageOverride(address))?.value;
+      if (isIndexable(info.noindex, settings?.indexing) && isSelfCanonical(address, settings?.canonical)) {
+        alternates[lang === "zh" ? "zh-Hans" : lang] = new URL(address, origin).href;
+      }
+    }));
+    if (alternates.ru) alternates["x-default"] = alternates.ru;
+  }
   return {
-    title, description,
-    ...(draft && { robots: { index: false, follow: true } }),
-    alternates: {
-      canonical,
-      ...(multilingual && { languages: {
-        ...Object.fromEntries(languages.map(locale => [locale === "zh" ? "zh-Hans" : locale, localized(locale, path)])),
-        "x-default": path,
-      } }),
-    },
-    openGraph: {
-      title, description, url: canonical, type: "website", siteName: "Vip Boat",
-      locale: { ru: "ru_RU", en: "en_GB", zh: "zh_CN" }[language],
-      images: [photo && image
-        ? { url: photo.src, width: photo.width, height: photo.height, alt: image.alt }
-        : { url: "/media/hero-1200.webp", width: 1200, height: 800, alt: "Vip Boat" }],
-    },
+    title: { absolute: title }, description,
+    robots: { index: isIndexable(info.noindex, config.indexing), follow: config.following === "follow" },
+    alternates: { canonical, languages: alternates },
+    openGraph: { title, description, url: canonical, type: "website", siteName: "Vip Boat",
+      locale: { ru: "ru_RU", en: "en_GB", zh: "zh_CN" }[language], images: [{ url: image, alt: info.name }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
   };
+}
+
+export async function structuredPage(language: Language, path: string, previewDraft = false) {
+  const { info, config, canonical, image } = await effectivePage(language, path, previewDraft);
+  const withContext = (node: SchemaNode) => ({ "@context": "https://schema.org", ...node });
+  if (config.schema) return Array.isArray(config.schema) ? config.schema.map(withContext) : withContext(config.schema);
+  const page: SchemaNode = { "@type": info.type || "WebPage", "@id": canonical + "#webpage", url: canonical,
+    name: info.name, description: info.description, inLanguage: language === "zh" ? "zh-Hans" : language,
+    isPartOf: { "@id": new URL("/#website", origin).href } };
+  const graph: SchemaNode[] = [page];
+  if (path === "/") graph.push({ "@type": "WebSite", "@id": new URL("/#website", origin).href, url: origin.origin + "/", name: "Vip Boat" });
+  if (info.price !== undefined) {
+    page.mainEntity = { "@id": canonical + "#rental" };
+    graph.push({ "@type": "Service", "@id": canonical + "#rental", name: info.name, description: info.description, image,
+      offers: { "@type": "Offer", url: canonical, priceSpecification: { "@type": "UnitPriceSpecification", price: info.price, priceCurrency: "RUB", unitCode: "HUR" } } });
+  }
+  return { "@context": "https://schema.org", "@graph": graph };
 }

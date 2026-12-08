@@ -42,6 +42,9 @@ const addresses = panel(
 );
 const title = field("name", "Название", "text", true);
 const description = field("description", "Описание", "area");
+const fullCopy = panel("Подробности карточки", field("bodyRu", "Полное описание на русском", "area"),
+  field("specifications", "Характеристики, по одной в строке", "lines"),
+  field("faqRu", "Вопросы и ответы на русском. Ответ пишите со следующей строки, между вопросами оставляйте пустую строку", "area"));
 const translated = (language: string, label: string) =>
   panel(
     label,
@@ -55,7 +58,10 @@ const article = [
   translated("en", "English"),
   translated("zh", "中文"),
   panel("Материалы", field("image", "Обложка", "text", true), field("menu", "Ссылка на меню")),
+  fullCopy,
+  panel("Стоимость", field("priceFrom", "Стоимость от, ₽", "number")),
 ];
+const programPhotos = field("photos", "Фотографии программы, по одной в строке", "lines");
 const cruiseCopy = (key: string, label: string, kind: Kind = "area") => [
   field(key + ".ru", label, kind), field(key + ".en", label + " · EN", kind), field(key + ".zh", label + " · 中文", kind),
 ];
@@ -79,6 +85,7 @@ const sections: Partial<Record<Resource, Section[]>> = {
       description,
       field("amenities", "Удобства, по одному в строке", "lines"),
     ),
+    fullCopy,
     panel(
       "Компоновка",
       select("configuration.decks", "Палубы", { "": "Не указано", "1": "Одна", "2": "Две" }),
@@ -134,9 +141,9 @@ const sections: Partial<Record<Resource, Section[]>> = {
     ),
   ],
   routes: [...article, panel("Видео и схема маршрута",
-    field("video", "Видеообзор маршрута, MP4/WebM или ссылка VK/RuTube"), field("routeMap", "Схема маршрута, изображение"))],
-  events: article,
-  catering: article,
+    field("video", "Видеообзор маршрута, MP4/WebM или ссылка VK/RuTube"), field("routeMap", "Схема маршрута, изображение"), programPhotos)],
+  events: [...article, panel("Фото и видео", programPhotos, field("video", "Видеообзор мероприятия"))],
+  catering: [...article, panel("Фото и видео", programPhotos, field("video", "Видеообзор программы"))],
   cruises: [...article,
     panel("Галерея круиза",
       select("mediaMode", "Если фото второй галереи или видео не заданы", { own: "Использовать только материалы этого круиза", shared: "Взять недостающие из раздела «Медиа и документы»" }),

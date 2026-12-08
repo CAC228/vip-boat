@@ -1,3 +1,4 @@
+import { PageSchema } from "@/components/PageSchema";
 import { notFound } from "next/navigation";
 import { CateringPartnerDetail } from "@/components/rental/CateringPartners";
 import { readPartners } from "@/lib/content";
@@ -15,9 +16,10 @@ async function partnerBySlug(params: PartnerProps["params"]) {
 
 export async function partnerMetadata(language: Language, params: PartnerProps["params"]) {
   const partner = await partnerBySlug(params);
-  return pageMetadata(language, "/catering/partners/" + partner.slug, partner.name + " | Vip Boat", partner.description);
+  return pageMetadata(language, "/catering/partners/" + partner.slug);
 }
 
 export default async function Partner({ language, params }: PartnerProps & { language: Language }) {
-  return <CateringPartnerDetail partner={await partnerBySlug(params)} language={language} />;
+  const partner = await partnerBySlug(params);
+  return <><PageSchema language={language} path={"/catering/partners/" + partner.slug} /><CateringPartnerDetail partner={partner} language={language} /></>;
 }

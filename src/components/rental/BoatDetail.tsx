@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { fleetSectionCopy, vesselDescription, type RentalVessel } from "@/data/rental";
+import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
+import { boatSummary } from "@/data/pages";
+import { CatalogDetails } from "./CatalogDetails";
 import { azimutTour } from "@/data/showcase";
 import { showcaseText } from "@/data/showcase-copy";
 import { interfaceText, localized, type Language } from "@/data/locale";
@@ -62,8 +64,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const fleet = await fleetContent(section);
   const current = fleet.findIndex(item => item.slug === vessel.slug);
   const related = current < 0 ? fleet : [...fleet.slice(current + 1), ...fleet.slice(0, current)];
-  const description = language === "ru" ? vesselDescription(vessel) : language === "en" ?
-    "A private charter with a skipper in St Petersburg." : "配备船长的圣彼得堡私人包船。";
+  const description = boatSummary(vessel, language);
   const specs = [configuration?.buffet, configuration?.banquet, configuration?.tables, configuration?.chairs];
 
   return (
@@ -107,6 +108,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         {vessel.descriptionBlocks?.length ? <VesselStory blocks={vessel.descriptionBlocks} language={language} /> : null}
       </div>
       {plans.length > 0 && <VesselPlans plans={plans} language={language} />}
+      <CatalogDetails body={vessel.bodyRu} faq={vessel.faqRu} specifications={vessel.specifications} language={language} />
       {vessel.video && (
         <section className="vessel-video">
           <h2 className="vessel-section-title">{labels.video}</h2>
