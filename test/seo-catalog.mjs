@@ -9,14 +9,30 @@ export async function verifySeoCatalog({ base, password, call, json, version }) 
   assert.equal(paths.size, catalog.length);
   const resources = new Set(catalog.map(card => card.section.startsWith("arenda-") ? "vessels" : card.section));
   const images = JSON.parse(await readFile(new URL("../src/data/imported-images.json", import.meta.url), "utf8"));
+  const menus = JSON.parse(await readFile(new URL("../src/data/imported-documents.json", import.meta.url), "utf8"));
   for (const resource of resources) {
     const { items } = await json("/api/v1/" + resource + "?limit=200");
+    const managed = await json("/api/admin/" + resource + "?limit=200");
+    const untouched = new Set(managed.items.filter(row => row.revision === 0).map(row => row.slug));
     const rows = new Map(items.map(item => [item.slug, item]));
     for (const card of catalog.filter(c => resource === "vessels" ? c.section.startsWith("arenda-") : c.section === resource)) {
       const row = rows.get(card.slug);
       assert.ok(row, card.sourcePath);
       const available = card.images.filter(url => images[url]);
       assert.ok(available.length && card.images.every(url => Object.hasOwn(images, url)), card.sourcePath);
+      if (untouched.has(row.slug)) {
+        const photos = row.images ?? row.placePhotos ?? row.photos ?? [];
+        assert.equal(photos[0], images[available[0]], card.sourcePath + " cover");
+        if (resource !== "vessels") {
+          assert.equal(row.capacity, card.capacity);
+          assert.equal(row.priceOld, card.priceOld);
+        } else assert.equal(row.catalogRating ?? null, card.catalogRating ?? null);
+        assert.deepEqual(row.guestReviews ?? [], card.guestReviews ?? []);
+        for (const material of card.materials ?? []) {
+          const href = menus[material.href] || material.href || undefined;
+          assert.ok(row.materials.some(m => m.title === material.title && m.href === href), card.sourcePath + " material");
+        }
+      }
       // A manager may have replaced the photographs or commercial terms of an existing card.
       if (row.slug === "princess-58") {
         assert.equal(row.price, card.price);
@@ -64,7 +80,10 @@ export async function verifySeoCatalog({ base, password, call, json, version }) 
     const before = await read(path);
     assert.equal(before.title, source.seo.title);
     assert.equal(before.heading, source.name);
-    assert.ok(before.schema["@graph"].some(node => node["@type"] === "Service"));
+    const rental = before.schema["@graph"].find(node => Array.isArray(node["@type"]) && node["@type"].includes("Service"));
+    assert.equal(rental.brand.name, "Princess");
+    assert.equal(rental.offers.price, source.price);
+    assert.equal(rental.url, base + path);
     const en = await read("/en" + path);
     await admin.goto(base + "/admin?section=seo");
     await admin.getByLabel("Название или адрес").fill(source.slug);
@@ -112,15 +131,18 @@ export async function verifySeoCatalog({ base, password, call, json, version }) 
     const reset = await read(path);
     assert.equal(reset.description, source.description);
     assert.equal(reset.title, source.name);
-    assert.ok(reset.schema["@graph"].some(node => node["@type"] === "Service"));
+    assert.ok(reset.schema["@graph"].some(node => node["@type"]?.includes("Service")));
     assert.ok((await siteMap()).includes(loc(path)));
     assert.equal((await read("/en" + path)).ruAlternate, base + path);
     const vesselApi = "/api/admin/vessels/" + source.slug;
     const vessel = await json(vesselApi);
-    const updated = await json(vesselApi, "PATCH", { name: "Princess 58", description: "Прогулка по Неве на яхте с капитаном." }, version(vessel.revision));
+    const updated = await json(vesselApi, "PATCH", { name: "Princess 58", description: "Прогулка по Неве на яхте с капитаном.", price: vessel.price - 100, capacity: 9 }, version(vessel.revision));
     const renamed = await read(path);
     assert.equal(renamed.title, updated.name);
     assert.equal(renamed.description, updated.description);
+    const updatedSchema = renamed.schema["@graph"].find(node => node["@type"]?.includes("Product"));
+    assert.equal(updatedSchema.offers.price, updated.price);
+    assert.equal(updatedSchema.additionalProperty.find(p => p.name === "Вместимость").value, String(updated.capacity));
     const archived = await json(vesselApi, "PATCH", { name: vessel.name, description: vessel.description, published: false }, version(updated.revision));
     assert.equal((await call(path)).status, 404);
     assert.ok(!(await siteMap()).includes(loc(path)));

@@ -12,6 +12,8 @@ export const vesselFilters: Record<FleetSection, FilterChoice[]> = {
     { id: "cabin", asset: "sea-ray-270", text: { ru: "С каютой", en: "Cabin", zh: "带船舱" } },
     { id: "toilet", asset: "nord", text: { ru: "С туалетом", en: "Toilet", zh: "带洗手间" } },
     { id: "venetian", asset: "moulin-rouge", text: { ru: "Венецианские", en: "Venetian", zh: "威尼斯式" } },
+    { id: "modern", asset: "nord", text: { ru: "Современные", en: "Modern", zh: "现代型" } },
+    { id: "bowrider", asset: "sea-ray-270", text: { ru: "Боурайдеры", en: "Bowriders", zh: "开放式船首" } },
     { id: "large-group", asset: "montferrand", text: { ru: "От 10 гостей", en: "10 guests or more", zh: "十位以上" } },
   ],
   "arenda-yachty": [
@@ -29,7 +31,7 @@ export function meetsVesselFilter(vessel: RentalVessel, filter: string) {
     case "single-deck": return vessel.configuration?.decks === 1;
     case "double-deck": return vessel.configuration?.decks === 2;
     case "large-group": return vessel.capacity >= 10;
-    case "toilet": return vessel.amenities.some(value => /туалет|уборн/i.test(value));
+    case "toilet": return vessel.amenities.some(value => /туалет|уборн/i.test(value) && !/без |нет /i.test(value));
     case "cabin": return vessel.amenities.some(value => /кают|спальн/i.test(value));
     default: return false;
   }

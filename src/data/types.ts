@@ -18,3 +18,13 @@ export type VesselDescriptionBlock = {
 };
 
 export type VesselDeckPlan = { title: string; photo: string };
+
+export type CatalogMaterial = { title: string; text?: string; photo?: string; href?: string };
+export type GuestReview = { name: string; text: string; rating: number };
+export type CatalogCopy = {
+  bodyRu?: string;
+  faqRu?: string;
+  specifications?: string[];
+  materials?: CatalogMaterial[];
+  guestReviews?: GuestReview[];
+};

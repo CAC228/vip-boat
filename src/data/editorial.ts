@@ -1,16 +1,16 @@
 import type { Language } from "./locale";
+import type { CatalogCopy } from "./types";
 
 type Localized = Record<Language, string>;
-export type EditorialCard = {
+export type EditorialCard = CatalogCopy & {
   slug: string;
   image: string;
   name: Localized;
   description: Localized;
-  bodyRu?: string;
-  faqRu?: string;
-  specifications?: string[];
   photos?: string[];
   priceFrom?: number;
+  priceOld?: number;
+  capacity?: number;
   duration?: Localized;
   menu?: string;
   video?: string;

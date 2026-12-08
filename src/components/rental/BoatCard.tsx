@@ -5,6 +5,7 @@ import { rub } from "@/lib/img";
 import { responsivePhoto } from "@/lib/media";
 import { publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { BoatCardMedia } from "./BoatCardMedia";
+import { CatalogRating } from "./CatalogRating";
 
 export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", priority = false }: {
   vessel: RentalVessel;
@@ -31,7 +32,7 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
       </div>
       <Link href={path} className="card__body" prefetch={false}>
         <Heading>{name}</Heading>
-        <p>{length && <>{length} {copy.metre} · </>}{capacity} {copy.guests}</p>
+        <p>{length && <>{length} {copy.metre} · </>}{capacity} {copy.guests}<CatalogRating value={vessel.catalogRating} language={language} /></p>
         <p className="card__price">{priceOld ? <s>{rub(priceOld)}</s> : null}{copy.from} {rub(price)} / {copy.hour}</p>
         {configuration && (configuration.buffet || configuration.banquet) ? (
           <dl className="fleet-card__specs">

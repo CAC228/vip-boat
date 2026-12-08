@@ -11,6 +11,7 @@ export const origin = new URL(process.env.VIP_BOAT_SITE_URL || "https://rentmari
 
 export type PageInfo = {
   name: string; description: string; type?: string; image?: string; price?: number;
+  capacity?: number; length?: string; sectionName?: string; hourly?: boolean;
   legacy?: { title?: string; description?: string }; noindex?: boolean; singleLanguage?: boolean; draft?: boolean;
 };
 
@@ -35,7 +36,8 @@ export const pageInfo = cache(async (language: Language, path: string): Promise<
     }
     const boat = (await vesselRows()).find(v => v.section === section && v.slug === slug);
     if (boat) return { name: boat.name, description: boatSummary(boat, language), image: boat.images[0],
-      price: boat.price, draft: !boat.published, legacy: language === "ru" ? { ...sourceSeo(path), ...boat.seo } : undefined };
+      price: boat.price, capacity: boat.capacity, length: boat.length, hourly: true, sectionName: fleetSectionCopy(section, language).title,
+      draft: !boat.published, legacy: language === "ru" ? { ...sourceSeo(path), ...boat.seo } : undefined };
     return;
   }
   if (section === "catering" && slug === "partners" && sub) {
@@ -48,7 +50,7 @@ export const pageInfo = cache(async (language: Language, path: string): Promise<
     if (!slug) return { name: collection.title[language], description: collection.description[language], type: "CollectionPage" };
     const item = (await editorialRows(section)).find(i => i.slug === slug);
     if (item) return { name: item.name[language], description: item.description[language], image: item.image,
-      draft: !item.published, legacy: language === "ru" ? sourceSeo(path) : undefined };
+      price: item.priceFrom, draft: !item.published, legacy: language === "ru" ? sourceSeo(path) : undefined };
     return;
   }
   if (slug || sub) return;

@@ -1,6 +1,6 @@
 import { boats } from "./boats";
 import { interfaceText, type Language } from "./locale";
-import type { Boat, VesselDeckPlan, VesselDescriptionBlock } from "./types";
+import type { Boat, CatalogCopy, VesselDeckPlan, VesselDescriptionBlock } from "./types";
 import type { VesselRates } from "@/lib/vessel-rates";
 
 export const fleetSections = {
@@ -43,13 +43,12 @@ export const fleetSections = {
 } as const;
 
 export type FleetSection = keyof typeof fleetSections;
-export type RentalVessel = Boat & {
+export type RentalVessel = Boat & CatalogCopy & {
   section: FleetSection;
+  catalogRating?: number | null;
+  companyReviews?: boolean;
   rentalRates?: VesselRates | null;
   description?: string;
-  bodyRu?: string;
-  faqRu?: string;
-  specifications?: string[];
   seo?: { title?: string; description?: string };
   tourUrl?: string;
   video?: string;

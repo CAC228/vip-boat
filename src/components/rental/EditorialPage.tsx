@@ -12,7 +12,7 @@ import { CruiseDetail, cruiseMaterials } from "./CruiseDetail";
 import { RouteMedia } from "./RouteMedia";
 import { fullSizePhoto, photoKey } from "@/lib/media";
 import { CatalogDetails } from "./CatalogDetails";
-import { rub } from "@/lib/img";
+import { ProgramTerms } from "./ProgramTerms";
 
 const copy = {
   ru: { details: "Подробнее", menu: "Скачать меню", choose: "Подобрать судно", format: "Обсудить формат" },
@@ -68,7 +68,7 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
             <div className="editorial-feature__body">
               {selected.duration && <p className="kicker">{selected.duration[language]}</p>}
               <p>{selected.description[language]}</p>
-              {Boolean(selected.priceFrom) && <p>{language === "ru" ? "От " : language === "en" ? "From " : "起价 "}{rub(selected.priceFrom!)}</p>}
+              <ProgramTerms item={selected} language={language} />
               <div className="editorial-actions">
                 {selected.menu && <a className="plain-link" href={selected.menu} download>{labels.menu} ↓</a>}
                 <EnquireButton note={selected.name[language]}>{labels.format}</EnquireButton>
@@ -99,7 +99,7 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
           </ul>
         )}
         {hasRouteMedia && gallery}
-        {selected && <CatalogDetails body={selected.bodyRu} faq={selected.faqRu} specifications={selected.specifications} language={language} />}
+        {selected && <CatalogDetails item={selected} language={language} />}
         {selected?.video && section !== "routes" && <div className="vessel-video__player"><ExternalMedia src={selected.video} title={selected.name[language]} language={language} /></div>}
         {section === "catering" && !selected && <CateringPartners language={language} />}
       </div>

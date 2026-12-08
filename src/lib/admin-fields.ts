@@ -2,7 +2,7 @@ import { serviceEditor, parseServices } from "./admin-calculators";
 import { defaultCalculator, type CalculatorConfig, type ExtraService } from "./estimate";
 import { categoryRates, type VesselRates } from "./vessel-rates";
 import { parseVesselRates, vesselRatesEditor } from "./admin-vessel-rates";
-import { documents } from "@/data/editorial";
+import { documents, isEditorialSection } from "@/data/editorial";
 import { fleetSections } from "@/data/rental";
 import { vesselFilters } from "@/data/fleet-filters";
 import { blockTable, editorGroup, escape, vesselEditors, InvalidInput } from "./admin-layout";
@@ -59,7 +59,8 @@ const article = [
   translated("zh", "中文"),
   panel("Материалы", field("image", "Обложка", "text", true), field("menu", "Ссылка на меню")),
   fullCopy,
-  panel("Стоимость", field("priceFrom", "Стоимость от, ₽", "number")),
+  panel("Стоимость и гости", field("priceFrom", "Стоимость от, ₽", "number"), field("priceOld", "Цена до скидки, ₽", "number"),
+    field("capacity", "Максимум гостей", "number")),
 ];
 const programPhotos = field("photos", "Фотографии программы, по одной в строке", "lines");
 const cruiseCopy = (key: string, label: string, kind: Kind = "area") => [
@@ -84,6 +85,8 @@ const sections: Partial<Record<Resource, Section[]>> = {
       field("priceOld", "Цена до скидки, ₽/ч", "number"),
       description,
       field("amenities", "Удобства, по одному в строке", "lines"),
+      { ...field("catalogRating", "Оценка в каталоге от 1 до 5", "decimal"), range: [1, 5] },
+      select("companyReviews", "Отзывы о VIP Boat в карточке", { false: "Скрыть", true: "Показать" }),
     ),
     fullCopy,
     panel(
@@ -99,7 +102,7 @@ const sections: Partial<Record<Resource, Section[]>> = {
     ),
     panel(
       "Фото и видео",
-      field("photos", "Фотографии экстерьера, первая — обложка", "lines"),
+      field("photos", "Фотографии экстерьера, по одной в строке", "lines"),
       field("interiorPhotos", "Фотографии интерьера", "lines"),
       field("previewVideo", "Превью, MP4 или WebM"),
       field("video", "Видеообзор, файл или ссылка VK/RuTube"),
@@ -270,8 +273,12 @@ function repeatValues(group: string, keys: string[], form: URLSearchParams) {
     .map((_, i) => Object.fromEntries(keys.map((k) => [k, form.getAll(group + "." + k)[i]?.trim() ?? ""])))
     .filter((row) => Object.values(row).some(Boolean));
 }
-function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
-  return Object.entries(repeating)
+const catalogRepeats = {
+  materials: { title: "Меню и дополнительные материалы", columns: { title: "Название", text: "Описание", photo: "Фотография", href: "Ссылка" } },
+  guestReviews: { title: "Отзывы гостей", columns: { name: "Имя гостя", text: "Отзыв", rating: "Оценка от 1 до 5" } },
+};
+function repeatEditors(data: ObjectData, draft?: URLSearchParams, sections: Record<string, {title: string; columns: Record<string, string>}> = repeating) {
+  return Object.entries(sections)
     .map(([group, spec]) => {
       const row = (values: ObjectData) =>
         "<div data-editor-row>" +
@@ -288,7 +295,7 @@ function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
                   '">' +
                   escape(String(values[k] ?? "")) +
                   "</textarea>"
-                : '<input name="' + group + "." + k + '" value="' + escape(String(values[k] ?? "")) + '">') +
+                : '<input ' + (k === "rating" ? 'type="number" min="1" max="5" ' : '') + 'name="' + group + "." + k + '" value="' + escape(String(values[k] ?? "")) + '">') +
               "</label>",
           )
           .join("") +
@@ -378,6 +385,7 @@ export function renderFields(
   });
   if (group === "pricing") formSections.unshift(serviceEditor(row.extras as ExtraService[], draft));
   if (group === "landing") formSections.push(...repeatEditors(row, draft));
+  if (group === "vessels" || isEditorialSection(group)) formSections.push(...repeatEditors(row, draft, catalogRepeats));
   if (group === "vessels") {
     const vessel = {
       descriptionBlocks: row.descriptionBlocks as VesselDescriptionBlock[],
@@ -459,6 +467,7 @@ export function parseFields(group: Resource, form: URLSearchParams) {
         value = raw === "" ? undefined : Number(raw);
       if (
         f.key === "published" ||
+        f.key === "companyReviews" ||
         f.key === "configuration.premium" ||
         f.key === "buffetEnabled" ||
         f.key === "banquetEnabled"
@@ -471,6 +480,11 @@ export function parseFields(group: Resource, form: URLSearchParams) {
       } else output[parent] = value;
     }
   if (group === "pricing") output.extras = parseServices(form);
+  if (group === "vessels" || isEditorialSection(group)) {
+    output.materials = repeatValues("materials", Object.keys(catalogRepeats.materials.columns), form);
+    output.guestReviews = repeatValues("guestReviews", Object.keys(catalogRepeats.guestReviews.columns), form)
+      .map(row => ({ ...row, rating: Number(row.rating) }));
+  }
   if (group === "vessels") {
     if (form.has("rateMode")) output.rentalRates = parseVesselRates(form);
     const { photos, interiorPhotos, tour } = output;
@@ -478,6 +492,8 @@ export function parseFields(group: Resource, form: URLSearchParams) {
     delete output.interiorPhotos;
     delete output.tour;
     output.priceOld ??= null;
+    output.catalogRating ??= null;
+    output.companyReviews ??= false;
     const inside = new Map(strings(interiorPhotos).map((p) => [photoKey(p), p]));
     const all = new Map([...strings(photos), ...inside.values()].map((p) => [photoKey(p), p]));
     output.images = [...all.values()];

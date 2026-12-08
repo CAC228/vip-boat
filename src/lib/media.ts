@@ -1,4 +1,5 @@
 import manifest from "@/data/media.json";
+import catalogOriginals from "@/data/imported-originals.json";
 
 type Variants = Record<string, [string, number]>;
 const aliases = manifest.aliases as Record<string, string>;
@@ -20,6 +21,8 @@ export function photoKey(asset: string) {
 }
 
 export function fullSizePhoto(asset: string) {
+  const originals: Record<string, string> = catalogOriginals;
+  if (Object.hasOwn(originals, asset)) return originals[asset];
   const key = photoKey(asset);
   return Object.hasOwn(images, key) ? Object.values(images[key].variants).at(-1)![0] : asset;
 }

@@ -5,6 +5,8 @@ import { languages, localized, type Language } from "@/data/locale";
 import { responsivePhoto } from "./media";
 import { publicMediaUrl } from "./media-urls";
 import { origin } from "./seo-pages";
+import { sourceProductSchema } from "./imported-catalog";
+import { readSite } from "./content";
 import { pageEditor, pageOverride, isIndexable, isSelfCanonical, type SchemaNode } from "./seo-settings";
 
 export { origin };
@@ -44,18 +46,36 @@ export async function pageMetadata(language: Language, path: string): Promise<Me
 }
 
 export async function structuredPage(language: Language, path: string, previewDraft = false) {
-  const { info, config, canonical, image } = await effectivePage(language, path, previewDraft);
+  const { info, config, canonical, image, title, description } = await effectivePage(language, path, previewDraft);
   const withContext = (node: SchemaNode) => ({ "@context": "https://schema.org", ...node });
   if (config.schema) return Array.isArray(config.schema) ? config.schema.map(withContext) : withContext(config.schema);
   const page: SchemaNode = { "@type": info.type || "WebPage", "@id": canonical + "#webpage", url: canonical,
-    name: info.name, description: info.description, inLanguage: language === "zh" ? "zh-Hans" : language,
+    name: title, description, inLanguage: language === "zh" ? "zh-Hans" : language,
     isPartOf: { "@id": new URL("/#website", origin).href } };
   const graph: SchemaNode[] = [page];
-  if (path === "/") graph.push({ "@type": "WebSite", "@id": new URL("/#website", origin).href, url: origin.origin + "/", name: "Vip Boat" });
+  const product = language === "ru" ? sourceProductSchema(path) : undefined;
+  const organization = new URL("/#organization", origin).href;
+  if (path === "/" || product) graph.push({ "@type": "WebSite", "@id": new URL("/#website", origin).href,
+    url: origin.origin + "/", name: "Vip Boat", ...(product && { publisher: { "@id": organization } }) });
+  if (product) {
+    const site = await readSite();
+    graph.push({ "@type": ["LocalBusiness", "TravelAgency"], "@id": organization, name: "Vip Boat", url: origin.origin + "/",
+      telephone: site.phone, logo: new URL("/icon.png", origin).href, address: { "@type": "PostalAddress", addressCountry: "RU", addressLocality: site.city } });
+    page.breadcrumb = { "@id": canonical + "#breadcrumb" };
+    const trail = [["Главная", origin.origin + "/"], [info.sectionName, new URL("/" + path.split("/")[1], origin).href], [info.name, canonical]];
+    graph.push({ "@type": "BreadcrumbList", "@id": canonical + "#breadcrumb", itemListElement: trail.map(([name, item], i) => ({ "@type": "ListItem", position: i + 1, name, item })) });
+  }
   if (info.price !== undefined) {
     page.mainEntity = { "@id": canonical + "#rental" };
-    graph.push({ "@type": "Service", "@id": canonical + "#rental", name: info.name, description: info.description, image,
-      offers: { "@type": "Offer", url: canonical, priceSpecification: { "@type": "UnitPriceSpecification", price: info.price, priceCurrency: "RUB", unitCode: "HUR" } } });
+    const additionalProperty = product?.additionalProperty.map(property => {
+      if (property.name === "Вместимость") return { ...property, value: String(info.capacity) };
+      if (property.name === "Длина" && info.length) return { ...property, value: info.length + " м" };
+      return property;
+    });
+    graph.push({ ...product, ...(product && { additionalProperty, provider: { "@id": organization } }),
+      "@type": product ? ["Product", "Service"] : "Service", "@id": canonical + "#rental", name: info.name,
+      description: info.description, url: canonical, image, offers: { "@type": "Offer", url: canonical, price: info.price, priceCurrency: "RUB",
+        ...(info.hourly && { priceSpecification: { "@type": "UnitPriceSpecification", price: info.price, priceCurrency: "RUB", unitCode: "HUR" } }) } });
   }
   return { "@context": "https://schema.org", "@graph": graph };
 }

@@ -58,38 +58,42 @@ async function editableCollection<T extends { slug: string }>(key: string, examp
   return Array.from(entries.values());
 }
 
-export const readVesselMedia = cache(() => editableCollection("vessels", vesselExamples));
+const savedVesselMedia = cache(() => listJson<VesselMedia>("vessels"));
 const oldSailing = cache(() => editableCollection("sailing", sailingExamples));
 export const partnerRows = cache(async () => managedRows("partners", await editableCollection("partners", partnerExamples)));
 export const readPartners = cache(async () => (await partnerRows()).filter(item => item.published));
 export const readMediaSettings = cache(async () => settings("media", { ...mediaExamples, ...await readJson<MediaSettings>("media", {}) }));
 
 const originalFleet = cache(async (section: FleetSection) => {
-  const [updates, listed] = await Promise.all([readVesselMedia(), section === "arenda-parusnyh-yacht" ? oldSailing() : []]);
+  const [updates, listed] = await Promise.all([savedVesselMedia(), section === "arenda-parusnyh-yacht" ? oldSailing() : []]);
   const vessels: RentalVessel[] = section === "arenda-parusnyh-yacht"
     ? listed.map(vessel => ({ ...vessel, section, href: "/" + section + "/" + vessel.slug, amenities: [], priceOld: null }))
     : importedFleet(section, fleet[section]);
   const bySlug = new Map(updates.map(item => [item.slug, item]));
   return vessels.map((vessel) => {
-    const update = bySlug.get(vessel.slug);
-    if (!update) return vessel;
+    const example = vesselExamples.find(item => item.slug === vessel.slug);
+    const saved = bySlug.get(vessel.slug);
+    if (!example && !saved) return vessel;
+    const update = { ...example, ...saved };
     const inheritedInterior = update.replacePhotos ? [] : vessel.interiorImages ?? [];
     const interior = new Set([...inheritedInterior, ...(update.interiorPhotos ?? [])].map(photoKey));
     const photos = new Map<string, string>();
     const inheritedPhotos = update.replacePhotos ? [] : vessel.images;
-    for (const asset of [...inheritedPhotos, ...update.photos, ...(update.interiorPhotos ?? [])]) {
+    for (const asset of [...inheritedPhotos, ...(update.photos ?? []), ...(update.interiorPhotos ?? [])]) {
       const key = photoKey(asset);
       if (!photos.has(key)) photos.set(key, asset);
     }
     return {
       ...vessel,
-      tags: update.tags,
+      tags: saved?.tags ?? [...new Set([...(vessel.tags ?? []), ...(example?.tags ?? [])])],
       images: Array.from(photos.values()),
       interiorImages: Array.from(photos).filter(([key]) => interior.has(key)).map(([, asset]) => asset),
       previewVideo: update.previewVideo,
       video: update.video ?? vessel.video,
-      tourUrl: update.tourUrl ?? vessel.tourUrl,
-      pier: update.pier === null ? undefined : update.pier ?? vessel.pier,
+      tourUrl: saved?.tourUrl ?? vessel.tourUrl ?? example?.tourUrl,
+      pier: saved?.pier === null ? undefined : saved?.pier ?? vessel.pier ?? example?.pier ?? undefined,
+      materials: example?.video && example.video !== vessel.video && vessel.video
+        ? [...(vessel.materials ?? []), { title: "Исходный видеообзор", href: vessel.video }] : vessel.materials,
       pierVideo: update.pierVideo,
       seo: update.seo ?? vessel.seo,
       descriptionBlocks: update.descriptionBlocks,
@@ -105,6 +109,9 @@ export const vesselRows = cache(async () => {
   return (await managedRows("vessels", seeds)).map(item => {
     const seed = original.get(item.slug);
     return { ...item, bodyRu: item.bodyRu ?? seed?.bodyRu, faqRu: item.faqRu ?? seed?.faqRu, specifications: item.specifications ?? seed?.specifications,
+      catalogRating: item.catalogRating === undefined ? seed?.catalogRating : item.catalogRating,
+      companyReviews: item.companyReviews ?? seed?.companyReviews,
+      materials: item.materials ?? seed?.materials, guestReviews: item.guestReviews ?? seed?.guestReviews,
       seo: seed?.seo, href: "/" + item.section + "/" + item.slug };
   });
 });
@@ -116,9 +123,11 @@ export const editorialRows = cache(async (section: EditorialSection) => {
   const rows = await managedRows(section, seeds);
   return rows.map(saved => {
     const seed = seeds.find(item => item.slug === saved.slug);
-    const row = saved.revision && !("bodyRu" in saved) && seed
-      ? { bodyRu: seed.bodyRu, faqRu: seed.faqRu, specifications: seed.specifications, photos: seed.photos, priceFrom: seed.priceFrom, ...saved }
-      : saved;
+    const row = {
+      ...(saved.revision && !("bodyRu" in saved) && seed && { bodyRu: seed.bodyRu, faqRu: seed.faqRu, specifications: seed.specifications, photos: seed.photos, priceFrom: seed.priceFrom }),
+      ...(saved.revision && !("materials" in saved) && seed && { capacity: seed.capacity, priceOld: seed.priceOld, materials: seed.materials, guestReviews: seed.guestReviews }),
+      ...saved,
+    };
     if (section === "cruises" && row.mediaMode === undefined && row.revision > 0) return { ...row, mediaMode: "shared" as const };
     if (section !== "routes") return row;
     return { ...row, video: row.video ?? seed?.video, routeMap: row.routeMap ?? seed?.routeMap };

@@ -31,6 +31,14 @@ const originalCopy = {
   bodyRu: text(60000).optional(),
   faqRu: text(30000).optional(),
   specifications: z.array(required(500)).max(100).optional(),
+  materials: z.array(z.strictObject({
+    title: required(500), text: text(6000).optional(),
+    href: z.union([z.literal("/"), z.literal(""), link]).optional(),
+    photo: z.union([z.literal(""), photo]).optional(),
+  })).max(80).optional(),
+  guestReviews: z.array(z.strictObject({
+    name: required(160), text: required(6000), rating: integer(1, 5),
+  })).max(200).optional(),
 };
 const section = z.enum(["arenda-yachty", "arenda-catera", "arenda-teplohoda", "arenda-parusnyh-yacht"]);
 const configuration = z.strictObject({
@@ -89,6 +97,8 @@ export const vesselSchema = z
     amenities: z.array(required(140)).max(80).default([]),
     description: text(12000).optional(),
     ...originalCopy,
+    catalogRating: z.number().min(1).max(5).nullable().optional(),
+    companyReviews: z.boolean().optional(),
     images: nonemptyPhotos,
     interiorImages: photos.optional(),
     tags: z.array(text(60)).max(50).optional(),
@@ -157,6 +167,8 @@ export const editorialSchema = z.strictObject({
   ...originalCopy,
   photos: photos.optional(),
   priceFrom: fee.optional(),
+  priceOld: fee.optional(),
+  capacity: integer(1, 1000).optional(),
   video: optionalVideo,
   slug,
   published,

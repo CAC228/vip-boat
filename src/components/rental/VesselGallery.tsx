@@ -36,7 +36,7 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
   const interior = photos.filter(photo => photo.areas.includes("interior"));
   const groups = { all: photos, exterior, interior };
   const mobilePreview = previews.find(photo => photo.area === "interior") ?? previews[0];
-  const coverArea = groupLabels ? "all" : (exterior.length ? "exterior" : "interior");
+  const coverArea = groupLabels ? "all" : photos[0]?.areas[0] ?? "all";
   const showRail = Boolean(tour || (groupLabels ? photos.length > 1 : photos.length));
 
   useEffect(() => {

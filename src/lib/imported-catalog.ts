@@ -1,5 +1,7 @@
 import catalog from "@/data/imported-catalog.json";
 import catalogImages from "@/data/imported-images.json";
+import catalogDocuments from "@/data/imported-documents.json";
+import type { CatalogCopy } from "@/data/types";
 import { isFleetSection, type FleetSection, type RentalVessel } from "@/data/rental";
 import type { EditorialCard, EditorialSection } from "@/data/editorial";
 import { photoKey } from "./media";
@@ -11,8 +13,32 @@ function localImages(urls: string[]) {
   return urls.flatMap(url => assets[url] ? [assets[url]!] : []);
 }
 
+const documents: Record<string, string> = catalogDocuments;
+function importedCopy(card: SourceCard): CatalogCopy {
+  const bodyRu = card.body.replace(/(!\[[^\]\n]*\]\()(embedded:[a-f0-9]{64})\)/g, (_, start, src: string) => {
+    const [image] = localImages([src]);
+    return image ? start + image + ")" : "";
+  });
+  return {
+    bodyRu, faqRu: card.faqRu, specifications: card.attributes ?? [],
+    materials: card.materials?.map(({ title, text, photo, href }) => ({
+      title, text: text.trim(), photo: localImages([photo])[0], href: documents[href] || href || undefined,
+    })),
+    guestReviews: card.guestReviews,
+  };
+}
+
+const sourceFilters: Record<string, string> = {
+  "с флай бриджем": "flybridge", "входят в каналы": "river", "с каютой": "cabin",
+  "Венецианские": "venetian", "Современный": "modern", "боурайдер": "bowrider",
+};
+
 export function sourceSeo(path: string) {
   return byPath.get(path)?.seo;
+}
+
+export function sourceProductSchema(path: string) {
+  return byPath.get(path)?.schemaProduct;
 }
 
 function uniquePhotos(photos: string[]) {
@@ -29,16 +55,20 @@ export function importedFleet(section: FleetSection, existing: RentalVessel[]) {
   for (const card of catalog) {
     if (card.section !== section || !isFleetSection(card.section)) continue;
     const seed = rows.get(card.slug);
-    const images = uniquePhotos([...(seed?.images ?? []), ...localImages(card.images)]);
-    const interiorImages = uniquePhotos([...(seed?.interiorImages ?? []), ...localImages(card.images.filter(src => /(?:салон|кают|интерьер|salon|cabin)/i.test(src)))]);
+    const images = uniquePhotos([...localImages(card.images), ...(seed?.images ?? [])]);
+    const inside = new Set([...(seed?.interiorImages ?? []), ...localImages(card.images.filter(src => /(?:салон|кают|интерьер|salon|cabin)/i.test(src)))].map(photoKey));
+    const interiorImages = images.filter(asset => inside.has(photoKey(asset)));
+    const tags = (card.searchTags ?? []).flatMap(tag => sourceFilters[tag] ? [sourceFilters[tag]] : []);
     rows.set(card.slug, {
       ...seed, section, slug: card.slug, href: "/" + section + "/" + card.slug,
-      name: card.name, description: card.description, bodyRu: card.body, faqRu: card.faqRu, specifications: card.attributes ?? [],
+      ...importedCopy(card), name: card.name, description: card.description,
+      catalogRating: card.catalogRating, companyReviews: card.companyReviews,
       price: card.price!, priceOld: card.priceOld ?? null, capacity: card.capacity!, length: card.length || seed?.length || "",
       amenities: card.amenities?.length ? card.amenities : seed?.amenities ?? [], images, interiorImages,
-      video: seed?.video || card.video,
-      tourUrl: seed?.tourUrl || card.tourUrl,
-      pier: seed?.pier ?? card.pier,
+      tags: [...new Set([...tags, ...(seed?.tags ?? [])])],
+      video: card.video || seed?.video,
+      tourUrl: card.tourUrl || seed?.tourUrl,
+      pier: card.pier ?? seed?.pier,
     });
   }
   return [...rows.values()];
@@ -57,12 +87,14 @@ function program(card: SourceCard, seed?: EditorialCard): EditorialCard {
   const [en, zh] = programNames[card.slug] ?? [card.name, card.name];
   const name = { ru: card.name, en: seed?.name.en ?? en, zh: seed?.name.zh ?? zh };
   const photos = uniquePhotos(localImages(card.images));
+  const copy = importedCopy(card);
   return {
-    ...seed, slug: card.slug, name, image: seed?.image || photos[0],
-    description: { ru: card.description.length > 30 || !seed ? card.description : seed.description.ru, en: seed?.description.en ?? en, zh: seed?.description.zh ?? zh },
-    bodyRu: card.body, faqRu: card.faqRu, specifications: card.attributes ?? [], priceFrom: card.price,
-    ...(card.section === "cruises" ? { placePhotos: uniquePhotos([...(seed?.placePhotos ?? []), ...photos]) } : { photos }),
-    video: seed?.video || card.video,
+    ...seed, ...copy, slug: card.slug, name, image: photos[0] || seed!.image,
+    bodyRu: copy.bodyRu || (seed?.description.ru !== card.description ? seed?.description.ru : undefined),
+    description: { ru: card.description, en: seed?.description.en ?? en, zh: seed?.description.zh ?? zh },
+    priceFrom: card.price, priceOld: card.priceOld, capacity: card.capacity,
+    ...(card.section === "cruises" ? { placePhotos: uniquePhotos([...photos, ...(seed?.placePhotos ?? [])]), pier: card.pier ?? seed?.pier } : { photos }),
+    video: card.video || seed?.video,
   };
 }
 

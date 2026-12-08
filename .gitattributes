@@ -1,1 +1,2 @@
 docker/init-app-role.sh text eol=lf
+public/media/catalog-documents/*.pdf binary

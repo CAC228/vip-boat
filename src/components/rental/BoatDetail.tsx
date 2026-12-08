@@ -2,6 +2,8 @@ import Link from "next/link";
 import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
 import { boatSummary } from "@/data/pages";
 import { CatalogDetails } from "./CatalogDetails";
+import { CatalogRating } from "./CatalogRating";
+import { Reviews } from "../Reviews";
 import { azimutTour } from "@/data/showcase";
 import { showcaseText } from "@/data/showcase-copy";
 import { interfaceText, localized, type Language } from "@/data/locale";
@@ -36,10 +38,10 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const inside = new Set(vessel.interiorImages);
   const exterior = assets.filter(asset => !inside.has(asset));
   const interior = assets.filter(asset => inside.has(asset));
-  const cover = exterior[0] ?? assets[0];
+  const cover = assets[0];
   const tileSizes = "(max-width: 680px) 44vw, 18vw";
-  const options = [...exterior.slice(1, 2), ...interior.slice(0, 1), ...assets.filter(asset => asset !== cover), cover];
-  const thumbnails = new Set(assets.length > 1 ? [...new Set(options.filter(Boolean))].slice(0, vessel.tourUrl ? 2 : 3) : []);
+  const options = [exterior.find(asset => asset !== cover), interior.find(asset => asset !== cover), ...assets.filter(asset => asset !== cover)];
+  const thumbnails = new Set([...new Set(options.filter(Boolean))].slice(0, vessel.tourUrl ? 2 : 3));
   const photos: VesselGalleryPhoto[] = assets.map(asset => {
     const area = inside.has(asset) ? "interior" : "exterior";
     return {
@@ -83,7 +85,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         <div className="vessel-panorama__info">
           <h1>{name}</h1>
           <div className="vessel-panorama__facts">
-            <p>{length && <>{length} {labels.metre} · </>}{capacity} {labels.guests}</p>
+            <p>{length && <>{length} {labels.metre} · </>}{capacity} {labels.guests}<CatalogRating value={vessel.catalogRating} language={language} /></p>
             <p>{priceOld && <s>{rub(priceOld)}</s>} {labels.rate} <strong>{rub(price)}</strong> / {labels.hour}</p>
           </div>
         </div>
@@ -108,7 +110,8 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         {vessel.descriptionBlocks?.length ? <VesselStory blocks={vessel.descriptionBlocks} language={language} /> : null}
       </div>
       {plans.length > 0 && <VesselPlans plans={plans} language={language} />}
-      <CatalogDetails body={vessel.bodyRu} faq={vessel.faqRu} specifications={vessel.specifications} language={language} />
+      <CatalogDetails item={vessel} language={language} />
+      {vessel.companyReviews && language === "ru" && <Reviews onVessel />}
       {vessel.video && (
         <section className="vessel-video">
           <h2 className="vessel-section-title">{labels.video}</h2>
