@@ -13,7 +13,23 @@ export const internationalHome = {
   zh: { title: "游艇与船只租赁", description: "在圣彼得堡租赁游艇、快艇或宴会船，开启专属水上之旅。" },
 };
 
+const vesselTypes = {
+  "arenda-yachty": { en: "yacht", zh: "游艇" },
+  "arenda-catera": { en: "motorboat", zh: "快艇" },
+  "arenda-teplohoda": { en: "riverboat", zh: "游船" },
+  "arenda-parusnyh-yacht": { en: "sailing yacht", zh: "帆船" },
+};
+
+export function vesselName(vessel: Pick<RentalVessel, "name" | "section">, language: Language) {
+  if (language === "ru") return vessel.name;
+  const model = vessel.name.match(/^(?:аренда\s+)?(?:парусн(?:ая|ой)\s+яхт[аы]|яхт[аы]|катера?|теплохода?)\s+(.+)$/iu);
+  return model ? `${model[1].trim()} ${vesselTypes[vessel.section][language]}` : vessel.name;
+}
+
 export function boatSummary(vessel: RentalVessel, language: Language) {
-  return language === "ru" ? vesselDescription(vessel) : language === "en"
-    ? "A private charter with a skipper in St Petersburg." : "配备船长的圣彼得堡私人包船。";
+  if (language === "ru") return vesselDescription(vessel);
+  const name = vesselName(vessel, language);
+  return language === "en"
+    ? `Charter ${name} in St Petersburg with a skipper for up to ${vessel.capacity} ${vessel.capacity === 1 ? "guest" : "guests"}.`
+    : `在圣彼得堡包租 ${name}，配有船长，最多可接待 ${vessel.capacity} 位客人。`;
 }

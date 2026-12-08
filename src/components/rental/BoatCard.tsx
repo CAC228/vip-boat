@@ -6,6 +6,7 @@ import { responsivePhoto } from "@/lib/media";
 import { publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { BoatCardMedia } from "./BoatCardMedia";
 import { CatalogRating } from "./CatalogRating";
+import { vesselName } from "@/data/pages";
 
 export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", priority = false }: {
   vessel: RentalVessel;
@@ -13,7 +14,8 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
   heading?: "h2" | "h3";
   priority?: boolean;
 }) {
-  const { capacity, configuration, href, images, length, name, price, priceOld } = vessel;
+  const { capacity, configuration, href, images, length, price, priceOld } = vessel;
+  const name = vesselName(vessel, language);
   const video = videoSource(vessel.previewVideo || "") ?? videoSource(vessel.video || "");
   const path = localized(language, href);
   const copy = {

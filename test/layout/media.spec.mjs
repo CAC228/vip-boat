@@ -156,6 +156,7 @@ test("compact review controls leave room for touch, seek and survive rotation", 
   await expect.poll(() => video.evaluate(el => el.seeking ? 0 : el.currentTime)).toBeGreaterThan(at);
   await activate(bar.getByRole("button", { name: "Воспроизвести" }));
   await expect.poll(() => video.evaluate(el => el.paused ? 0 : el.currentTime)).toBeGreaterThan(at + 1.3);
+  await expect(bar.getByRole("button", { name: "Пауза" })).toHaveCount(1);
   await expect(bar).toHaveCSS("opacity", "0", { timeout: 6500 });
   await activate(video);
   await expect(bar).toHaveCSS("opacity", "1");

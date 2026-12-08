@@ -24,6 +24,10 @@ let initialPassword = "";
 const auth = { Authorization: "Basic " + Buffer.from("admin:" + password).toString("base64") };
 const smtpMessages = [];
 const smtp = createServer((socket) => {
+  // Restarting the fixture can disconnect a sender before it completes the SMTP session.
+  socket.on("error", error => {
+    if (error.code !== "ECONNRESET" && error.code !== "EPIPE") throw error;
+  });
   socket.setEncoding("utf8");
   socket.write("220 localhost ESMTP\r\n");
   let buffer = "",

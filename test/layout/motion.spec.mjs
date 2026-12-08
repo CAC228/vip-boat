@@ -86,6 +86,8 @@ test("pointer and keyboard pauses follow the visitor's playback choice", async (
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const hero = await openHero(page);
   const timer = hero.locator(".carousel-timer i");
+  await page.bringToFront();
+  await page.locator(".burger").hover();
   await expect(timer).toHaveAttribute("data-playing", "true");
   await hero.locator("img").first().hover({ position: { x: 45, y: 145 } });
   await expect(timer).toHaveAttribute("data-playing", "false");

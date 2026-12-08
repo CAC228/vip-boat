@@ -1,5 +1,5 @@
 import { PageSchema } from "@/components/PageSchema";
-import { supplementary } from "@/data/pages";
+import { supplementary, vesselName } from "@/data/pages";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { editorial, documents, documentPreviews, isEditorialSection } from "@/data/editorial";
@@ -52,7 +52,7 @@ async function SectionContent({ language, params }: SectionProps & { language: L
     <>
       <InteriorHeading home={home} title={copy.favorites} />
       <div className="interior-content">
-        <FavoritesList language={language} vessels={(await fleetPaths()).map(({ name, href }) => ({ name, href }))} />
+        <FavoritesList language={language} vessels={(await fleetPaths()).map(vessel => ({ name: vesselName(vessel, language), href: vessel.href }))} />
       </div>
     </>
   );

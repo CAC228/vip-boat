@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
-import { boatSummary } from "@/data/pages";
+import { boatSummary, vesselName } from "@/data/pages";
 import { CatalogDetails } from "./CatalogDetails";
 import { CatalogRating } from "./CatalogRating";
 import { Reviews } from "../Reviews";
@@ -32,7 +32,8 @@ const copy = {
 };
 
 export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; language: Language }) {
-  const { name, section, images, length, capacity, price, priceOld, amenities, configuration } = vessel;
+  const { section, images, length, capacity, price, priceOld, amenities, configuration } = vessel;
+  const name = vesselName(vessel, language);
   const labels = copy[language];
   const assets = images.filter(asset => responsivePhoto(asset, "") || publicMediaUrl(asset));
   const inside = new Set(vessel.interiorImages);
