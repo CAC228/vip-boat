@@ -33,6 +33,40 @@
     "Салон яхты Meridian 381 — люкс-интерьер с панорамными окнами -4.webp": "meridian-381-salon-4"
   },
   "media": {
+    "cruise-moscow": {
+      "source": "https://storage.yandexcloud.net/vip-boat-images/spb_cruises_msk.webp",
+      "variants": {
+        "480": [
+          "/media/cruise-moscow-480.webp",
+          268
+        ],
+        "800": [
+          "/media/cruise-moscow-800.webp",
+          447
+        ],
+        "1440": [
+          "/media/cruise-moscow-1440.webp",
+          804
+        ]
+      }
+    },
+    "cruise-valaam": {
+      "source": "https://storage.yandexcloud.net/vip-boat-images/cruises_spb_valaam.webp",
+      "variants": {
+        "480": [
+          "/media/cruise-valaam-480.webp",
+          268
+        ],
+        "800": [
+          "/media/cruise-valaam-800.webp",
+          447
+        ],
+        "1440": [
+          "/media/cruise-valaam-1440.webp",
+          804
+        ]
+      }
+    },
     "nord": {
       "variants": {
         "480": [

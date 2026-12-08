@@ -1,3 +1,5 @@
+import { PageSchema } from "@/components/PageSchema";
+import { internationalHome } from "@/data/pages";
 import Link from "next/link";
 import { Hero } from "@/components/Hero";
 import { CategoryStrip } from "@/components/CategoryStrip";
@@ -15,22 +17,19 @@ import { BoatCard } from "@/components/rental/BoatCard";
 import { isEditorialSection } from "@/data/editorial";
 import { isFleetSection } from "@/data/rental";
 import { interfaceText, localized, type Language } from "@/data/locale";
-import { categories, site } from "@/data/site";
+import { categories } from "@/data/site";
 import { pageMetadata } from "@/lib/metadata";
 import { fleetContent, editorialContent } from "@/lib/content";
 
-const content = {
-  ru: { title: site.fullName, description: site.description },
-  en: { title: "Yacht and boat hire in St Petersburg | Vip Boat", description: "Choose a yacht, motorboat or event boat for a private charter in St Petersburg." },
-  zh: { title: "圣彼得堡游艇与船只租赁 | Vip Boat", description: "在圣彼得堡租赁游艇、快艇或宴会船，开启专属水上之旅。" },
-};
-
-
 export function homeMetadata(language: Language) {
-  return pageMetadata(language, "/", content[language].title, content[language].description);
+  return pageMetadata(language, "/");
 }
 
-export default async function Home({ language }: { language: Language }) {
+export default function Home({ language }: { language: Language }) {
+  return <><PageSchema language={language} path="/" /><HomeContent language={language} /></>;
+}
+
+async function HomeContent({ language }: { language: Language }) {
   if (language === "en" || language === "zh") {
     const copy = interfaceText[language];
     const [yachts, motorboats, ships] = await Promise.all([
@@ -47,8 +46,8 @@ export default async function Home({ language }: { language: Language }) {
           <div className="hero__media"><Photo src="hero" sizes="100vw" priority /><div className="hero__shade" /></div>
           <div className="hero__content">
             <p className="kicker">{language === "en" ? "St Petersburg" : "圣彼得堡"}</p>
-            <h1 className="hero__title">{language === "en" ? "Yacht and boat hire" : "游艇与船只租赁"}</h1>
-            <p className="hero__sub">{content[language].description}</p>
+            <h1 className="hero__title">{internationalHome[language].title}</h1>
+            <p className="hero__sub">{internationalHome[language].description}</p>
             <a href="#fleet" className="btn btn--solid">{copy.fleet} ↓</a>
           </div>
         </section>

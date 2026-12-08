@@ -6,7 +6,8 @@ import { MediaCarousel } from "../MediaCarousel";
 
 type PhotoArea = "exterior" | "interior";
 type Group = "all" | PhotoArea;
-export type VesselGalleryPhoto = { asset: string; area: PhotoArea; frame: ReactNode; thumbnail?: ReactNode };
+export type VesselGalleryPhoto = { asset: string; areas: PhotoArea[]; frame: ReactNode };
+type GalleryTile = { asset: string; area: PhotoArea; image: ReactNode };
 type Selection = { group: Group; index: number };
 
 const copy = {
@@ -15,26 +16,28 @@ const copy = {
   zh: { title: "船只照片", action: "打开相册", photo: "张照片", all: "全部照片", exterior: "外观", interior: "内部" },
 };
 
-export function VesselGallery({ name, photos, cover, galleryPreview, tour, previewVideo, language, children }: {
+export function VesselGallery({ name, photos, previews, cover, galleryPreview, tour, previewVideo, language, groupLabels, children }: {
   name: string;
   photos: VesselGalleryPhoto[];
+  previews: GalleryTile[];
   cover?: ReactNode;
   galleryPreview?: ReactNode;
   tour?: ReactNode;
   previewVideo?: ReactNode;
   language: Language;
+  groupLabels?: { title: string; exterior: string; interior: string };
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDialogElement>(null);
   const stack = useRef<HTMLUListElement>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const text = copy[language];
-  const exterior = photos.filter(photo => photo.area === "exterior");
-  const interior = photos.filter(photo => photo.area === "interior");
+  const text = { ...copy[language], ...groupLabels };
+  const exterior = photos.filter(photo => photo.areas.includes("exterior"));
+  const interior = photos.filter(photo => photo.areas.includes("interior"));
   const groups = { all: photos, exterior, interior };
-  const previews = photos.filter(photo => photo.thumbnail);
   const mobilePreview = previews.find(photo => photo.area === "interior") ?? previews[0];
-  const coverArea = (exterior[0] ?? interior[0])?.area;
+  const coverArea = groupLabels ? "all" : photos[0]?.areas[0] ?? "all";
+  const showRail = Boolean(tour || (groupLabels ? photos.length > 1 : photos.length));
 
   useEffect(() => {
     const list = stack.current;
@@ -48,25 +51,25 @@ export function VesselGallery({ name, photos, cover, galleryPreview, tour, previ
   }
 
   return (
-    <section className="vessel-gallery" data-has-tour={Boolean(tour)}>
+    <section className="vessel-gallery" data-has-tour={Boolean(tour)} data-cover-only={!showRail || undefined}>
       <div className="vessel-gallery__cover">
         {cover}
         {previewVideo}
         {children}
         {photos.length > 0 && (
           <button className="vessel-gallery__cover-action" type="button" aria-label={text.action} aria-haspopup="dialog"
-            onClick={() => open(coverArea ?? "all")}>
+            onClick={() => open(coverArea)}>
             <span className="gallery-expand" aria-hidden="true" />
           </button>
         )}
       </div>
-      {(photos.length > 0 || tour) && (
+      {showRail && (
         <div className="vessel-gallery__rail">
           {previews.map(photo => (
             <button type="button" className="vessel-gallery__tile vessel-gallery__thumbnail"
-              data-mobile={photo === mobilePreview} aria-haspopup="dialog" key={photo.asset}
-              onClick={() => open(photo.area, groups[photo.area].indexOf(photo))}>
-              {photo.thumbnail}
+              data-mobile={Boolean(groupLabels) || photo === mobilePreview} aria-haspopup="dialog" key={photo.area + photo.asset}
+              onClick={() => open(photo.area, groups[photo.area].findIndex(frame => frame.asset === photo.asset))}>
+              {photo.image}
               <span>{text[photo.area]}</span>
             </button>
           ))}

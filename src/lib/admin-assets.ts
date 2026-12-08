@@ -1,8 +1,79 @@
-import { listUploads } from "./uploads";
+import { getImageProps } from "next/image";
+import { uploadPage, type Asset } from "./uploads";
 import { escape } from "./admin-layout";
 
 export const uploadScript = `
 document.querySelectorAll("[data-upload], [data-copy-link]").forEach(el => { el.hidden = false; });
+let libraryRequest;
+async function loadAssetPage(href, navigation) {
+  const library = document.querySelector("[data-asset-list]");
+  if (!library) return;
+  libraryRequest?.abort();
+  const request = new AbortController();
+  libraryRequest = request;
+  try {
+    const response = await fetch(href, { headers: { "X-Asset-Page": "1" }, signal: request.signal });
+    if (!response.ok) throw Error();
+    const next = new DOMParser().parseFromString(await response.text(), "text/html").querySelector("[data-asset-list]");
+    if (!next) throw Error();
+    if (request.signal.aborted || !library.isConnected) return;
+    next.querySelectorAll("[data-copy-link]").forEach(button => { button.hidden = false; });
+    library.replaceWith(next);
+    if (navigation === "push") history.pushState(history.state, "", href);
+    if (navigation === "upload" && new URL(location.href).searchParams.has("assetPage")) history.replaceState(history.state, "", href);
+    if (navigation === "push" || navigation === "back") next.querySelector("h2").focus();
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    if (navigation === "back") history.replaceState(history.state, "", library.dataset.currentPage);
+    library.querySelector("[data-library-status]").textContent = "Не удалось обновить список файлов. Попробуйте ещё раз.";
+  } finally { if (libraryRequest === request) libraryRequest = null; }
+}
+window.addEventListener("popstate", () => {
+  const library = document.querySelector("[data-asset-list]");
+  if (!library) return;
+  libraryRequest?.abort();
+  const page = new URL(location.href).searchParams.get("assetPage") || "1";
+  if (page !== library.dataset.page) loadAssetPage(location.href, "back");
+});
+let localPreview;
+let selectionVersion = 0;
+document.addEventListener("change", event => {
+  if (!event.target.matches("[data-upload] input[type=file]")) return;
+  selectionVersion++;
+  const form = event.target.form;
+  const address = form.querySelector("[data-address]");
+  address.hidden = true;
+  address.querySelector("input").value = "";
+  address.querySelector("[role=status]").textContent = "";
+  form.querySelector("[data-upload-status]").textContent = "";
+  form.querySelector("button[type=submit]").disabled = false;
+  const figure = form.querySelector("[data-local-preview]");
+  const file = event.target.files[0];
+  if (localPreview) URL.revokeObjectURL(localPreview);
+  const extension = file?.name.split(".").pop().toLowerCase();
+  const mime = file?.type?.startsWith("image/") ? file.type : { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" }[extension];
+  localPreview = mime && ["image/jpeg", "image/png", "image/webp"].includes(mime) ? URL.createObjectURL(file.slice(0, file.size, mime)) : "";
+  figure.hidden = !localPreview;
+  const img = figure.querySelector("img");
+  if (localPreview) img.src = localPreview;
+  else img.removeAttribute("src");
+});
+document.addEventListener("click", event => {
+  const control = event.target.closest("[data-asset-page], [data-preview], [data-close-preview]");
+  if (!control || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (control.hasAttribute("data-asset-page")) {
+    event.preventDefault();
+    loadAssetPage(control.href, "push");
+    return;
+  }
+  const dialog = document.querySelector("[data-preview-dialog]");
+  if (control.hasAttribute("data-close-preview")) { dialog.close(); return; }
+  if (!dialog?.showModal) return;
+  event.preventDefault();
+  dialog.querySelector("img").src = control.href;
+  dialog.querySelector("h2").textContent = control.dataset.preview;
+  dialog.showModal();
+});
 document.addEventListener("click", async event => {
   const control = event.target.closest("[data-copy-link]");
   if (!control) return;
@@ -27,6 +98,8 @@ document.addEventListener("submit", async event => {
   const status = form.querySelector("[data-upload-status]");
   const address = form.querySelector("[data-address]");
   if (!file || button.disabled) return;
+  const version = selectionVersion;
+  const libraryAtStart = document.querySelector("[data-asset-list]");
   button.disabled = true;
   address.hidden = true;
   address.querySelector("[role=status]").textContent = "";
@@ -34,33 +107,65 @@ document.addEventListener("submit", async event => {
   try {
     const response = await fetch("/api/admin/uploads", { method:"POST", headers:{"X-File-Name":encodeURIComponent(file.name)}, body:file });
     const data = await response.json().catch(() => null);
+    const library = document.querySelector("[data-asset-list]");
+    if (version !== selectionVersion) {
+      if (response.ok && data?.url && library && !libraryRequest) await loadAssetPage(library.dataset.currentPage);
+      return;
+    }
     if (!response.ok || !data?.url) {
       status.textContent = data?.error || "Не удалось загрузить файл. Повторите загрузку.";
       return;
     }
-    status.textContent = "Файл загружен.";
+    status.textContent = data.duplicate ? "Такой файл уже есть в медиатеке. Можно использовать его ссылку." : "Файл загружен.";
     address.hidden = false;
     const input = address.querySelector("input");
     input.value = data.url;
-    input.focus();
-    input.select();
-  } catch { status.textContent = "Загрузка прервалась. Проверьте соединение и попробуйте ещё раз."; }
-  finally { button.disabled = false; }
+    if (form.contains(document.activeElement)) { input.focus(); input.select(); }
+    if (library && !libraryRequest) {
+      if (library === libraryAtStart) await loadAssetPage(library.dataset.firstPage, "upload");
+      else await loadAssetPage(library.dataset.currentPage);
+    }
+  } catch {
+    if (version === selectionVersion) status.textContent = "Загрузка прервалась. Проверьте соединение и попробуйте ещё раз.";
+  } finally { if (version === selectionVersion) button.disabled = false; }
 });`;
 function fileLink(name: string, value: string, fresh = false) {
   const label = escape(name).replaceAll("_", "_<wbr>");
   return `<div class="file-link"${fresh ? " data-address hidden" : ""}><label><span>${label}</span><input readonly value="${escape(value)}"></label><button type="button" class="secondary" data-copy-link hidden>Копировать ссылку</button><span role="status"></span></div>`;
 }
-export async function uploadPanel() {
-  const assets = (await listUploads()).slice(0, 30);
-  const recent = assets
-    .map((asset) => "<li>" + fileLink(asset.name, asset.url) + "</li>")
-    .join("");
+function assetRow(asset: Asset) {
+  const url = escape(asset.url);
+  const thumbnail = asset.type.startsWith("image/") && getImageProps({ src: asset.url, width: 88, height: 66, alt: "" }).props;
+  const preview = thumbnail
+    ? `<a class="asset-thumb" href="${url}" data-preview="${escape(asset.name)}" aria-label="Увеличить изображение · ${escape(asset.name)}"><img src="${escape(thumbnail.src)}" srcset="${escape(thumbnail.srcSet ?? thumbnail.src)}" alt="" loading="lazy" width="88" height="66"></a>`
+    : `<a class="asset-thumb" href="${url}" target="_blank" rel="noopener">${asset.type.startsWith("video/") ? "Видео" : "PDF"} ↗</a>`;
+  return `<li>${preview}${fileLink(asset.name, asset.url)}</li>`;
+}
+
+export async function assetLibrary(params: URLSearchParams) {
+  const { page, pages, total, items } = await uploadPage(params.get("assetPage"));
+  function href(next: number) {
+    const query = new URLSearchParams(params);
+    query.delete("saved");
+    query.set("assetPage", String(next));
+    return escape("/admin?" + query + "#media-library");
+  }
+  const link = (n: number, label: string) => `<a data-asset-page href="${href(n)}">${label}</a>`;
+  return `<section id="media-library" data-asset-list data-page="${page}" data-current-page="${href(page)}" data-first-page="${href(1)}"><h2 tabindex="-1">Медиатека</h2>
+    ${total ? `<ul class="asset-list">${items.map(assetRow).join("")}</ul>` : "<p>Загруженных файлов пока нет.</p>"}
+    ${pages > 1 ? `<nav class="pager" aria-label="Страницы медиатеки">${page > 1 ? link(page - 1, "← Назад") : ""}
+      <span>Страница ${page} из ${pages}</span>${page < pages ? link(page + 1, "Смотреть дальше →") : ""}</nav>` : ""}
+    <span role="status" data-library-status></span></section>`;
+}
+
+export async function uploadPanel(params: URLSearchParams) {
   return (
-    '<details class="sheet assets"><summary>Загрузка и ссылки на файлы</summary><noscript><p>Для загрузки файла включите JavaScript.</p></noscript><form data-upload hidden>' +
-    '<label>Фотография, видео или PDF до 128 МБ<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" required></label>' +
+    '<details class="sheet assets"' + (params.has("assetPage") ? " open" : "") + '><summary>Загрузка и ссылки на файлы</summary><noscript><p>Для загрузки файла включите JavaScript.</p></noscript><form data-upload hidden>' +
+    '<label>Фотография, видео или PDF до 128 МБ<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf,.jpg,.jpeg,.png,.webp,.mp4,.webm,.pdf" required></label>' +
+    '<figure data-local-preview hidden><img alt="Предпросмотр выбранного изображения"><figcaption>Выбранное изображение</figcaption></figure>' +
     '<button type="submit">Загрузить файл</button><span data-upload-status role="status"></span>' + fileLink("Ссылка на файл", "", true) + "</form>" +
-    (recent ? "<h2>Последние файлы</h2><ul>" + recent + "</ul>" : "") +
+    await assetLibrary(params) +
+    '<dialog data-preview-dialog aria-labelledby="asset-preview-title"><header><h2 id="asset-preview-title">Предпросмотр</h2><button type="button" class="secondary" data-close-preview>Закрыть</button></header><img alt=""></dialog>' +
     "</details>"
   );
 }

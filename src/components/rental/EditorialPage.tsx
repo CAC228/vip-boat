@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { type EditorialSection } from "@/data/editorial";
+import { type EditorialCard, type EditorialSection } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { readMediaSettings, editorialContent } from "@/lib/content";
 import { EnquireButton } from "../EnquireButton";
@@ -8,6 +8,11 @@ import { MediaCarousel } from "../MediaCarousel";
 import { Photo } from "../Photo";
 import { CateringPartners } from "./CateringPartners";
 import { InteriorHeading } from "./InteriorHeading";
+import { CruiseDetail, cruiseMaterials } from "./CruiseDetail";
+import { RouteMedia } from "./RouteMedia";
+import { fullSizePhoto, photoKey } from "@/lib/media";
+import { CatalogDetails } from "./CatalogDetails";
+import { ProgramTerms } from "./ProgramTerms";
 
 const copy = {
   ru: { details: "Подробнее", menu: "Скачать меню", choose: "Подобрать судно", format: "Обсудить формат" },
@@ -21,16 +26,30 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
   const nav = interfaceText[language];
   const selected = collection.items.find(item => item.slug === slug);
   const cruise = section === "cruises" ? await readMediaSettings() : undefined;
-  const cruisePhotos = cruise?.cruisePhotos ?? [];
-  const cruiseFrames = cruisePhotos.map((asset, index) => (
-    <Photo key={asset} src={asset} sizes="(max-width: 860px) 94vw, 56vw" priority={index === 0} />
-  ));
-  if (cruise?.cruiseVideo) cruiseFrames.push(<ExternalMedia key="video" src={cruise.cruiseVideo} title={collection.title[language]} language={language}
-    poster={cruisePhotos[0] && <Photo src={cruisePhotos[0]} sizes="(max-width: 860px) 94vw, 56vw" />} />);
-  const cruiseCarousel = cruise && cruiseFrames.length > 0 && <MediaCarousel frames={cruiseFrames} label={collection.title[language]} language={language}
-    autoplay className="editorial-carousel" />;
+  if (selected && section === "cruises") return <CruiseDetail item={selected} language={language}
+    sectionName={collection.title[language]} media={cruiseMaterials(selected, cruise)} />;
+  function cruiseCarousel(item: EditorialCard) {
+    if (!cruise) return null;
+    const media = cruiseMaterials(item, cruise);
+    if (media.images.length === 1 && !media.video) return null;
+    const frames = media.images.map(asset => <Photo key={asset} src={asset} label={item.name[language]} sizes="(max-width: 860px) 94vw, 56vw" />);
+    if (media.video) frames.push(<ExternalMedia key="video" src={media.video} title={item.name[language]} language={language}
+      poster={<Photo src={item.image} sizes="(max-width: 860px) 94vw, 56vw" />} />);
+    return <MediaCarousel frames={frames} label={item.name[language]} language={language} autoplay className="editorial-carousel" />;
+  }
   const path = localized(language, `/${section}`);
   const fleet = localized(language, section === "catering" || section === "events" ? "/arenda-teplohoda" : "/arenda-yachty");
+  const hasRouteMedia = section === "routes" && Boolean(selected?.video || selected?.routeMap);
+  const seen = new Set<string>();
+  const assets = selected ? [selected.image, ...(selected.photos ?? [])].filter(asset => {
+    const key = photoKey(asset);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }) : [];
+  const gallery = selected && assets.length > 1 && <MediaCarousel frames={assets.map((asset, i) =>
+    <Photo key={asset} src={asset} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority={!hasRouteMedia && i === 0} />)}
+    label={selected.name[language]} language={language} className="editorial-carousel" />;
   return (
     <>
       <InteriorHeading
@@ -42,10 +61,14 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
       <div className="interior-content editorial">
         {selected ? (
           <article className="editorial-feature">
-            {cruiseCarousel || <Photo src={selected.image} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority />}
+            {hasRouteMedia ? <RouteMedia video={selected.video} name={selected.name[language]} language={language}
+              image={selected.routeMap || selected.image} isMap={Boolean(selected.routeMap)}
+              href={fullSizePhoto(selected.routeMap || selected.image)} />
+              : gallery || <Photo src={selected.image} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority />}
             <div className="editorial-feature__body">
               {selected.duration && <p className="kicker">{selected.duration[language]}</p>}
               <p>{selected.description[language]}</p>
+              <ProgramTerms item={selected} language={language} />
               <div className="editorial-actions">
                 {selected.menu && <a className="plain-link" href={selected.menu} download>{labels.menu} ↓</a>}
                 <EnquireButton note={selected.name[language]}>{labels.format}</EnquireButton>
@@ -58,7 +81,7 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
             {collection.items.map(item => (
               <li key={item.slug}>
                 <article className="editorial-feature">
-                  {cruiseCarousel || <Link href={`${path}/${item.slug}`} aria-label={item.name[language]}>
+                  {cruiseCarousel(item) || <Link href={`${path}/${item.slug}`} aria-label={item.name[language]}>
                     <Photo src={item.image} sizes="(max-width: 860px) 94vw, 58vw" />
                   </Link>}
                   <div className="editorial-feature__body">
@@ -75,6 +98,9 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
             ))}
           </ul>
         )}
+        {hasRouteMedia && gallery}
+        {selected && <CatalogDetails item={selected} language={language} />}
+        {selected?.video && section !== "routes" && <div className="vessel-video__player"><ExternalMedia src={selected.video} title={selected.name[language]} language={language} /></div>}
         {section === "catering" && !selected && <CateringPartners language={language} />}
       </div>
     </>

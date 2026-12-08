@@ -121,6 +121,21 @@ test("a vertical touch across a vessel photo scrolls the catalog", async ({ page
   await expect(card.getByRole("button", { name: /^Открыть все фотографии/ })).toHaveText("Фото 1/15");
 });
 
+test("a swipe below the photo moves to the next related vessel", async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== "chromium", "CDP native touch input");
+  await page.goto("/arenda-yachty/majesty-44");
+  const rail = page.locator(".related-rail");
+  const first = rail.locator("[data-vessel]").first();
+  const body = first.locator(".card__body");
+  await body.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const position = page.locator(".related-pager span");
+  const before = await position.innerText();
+  await swipe(page, body);
+  await expect(position).not.toHaveText(before);
+  await expect(first.getByRole("button", { name: /^Открыть все фотографии/ })).toHaveText(/^Фото 1\//);
+  await expect(page).toHaveURL(/\/majesty-44$/);
+});
+
 test("card actions reflect the admin photo list, video fallback and catalog language", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Touch card actions");
   const embed = "https://vkvideo.ru/video_ext.php?oid=-100000000&id=1000";

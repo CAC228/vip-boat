@@ -4,8 +4,9 @@ import type { RentalVessel } from "@/data/rental";
 import { rub } from "@/lib/img";
 import { responsivePhoto } from "@/lib/media";
 import { publicMediaUrl, videoSource } from "@/lib/media-urls";
-import { Photo } from "../Photo";
 import { BoatCardMedia } from "./BoatCardMedia";
+import { CatalogRating } from "./CatalogRating";
+import { vesselName } from "@/data/pages";
 
 export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", priority = false }: {
   vessel: RentalVessel;
@@ -13,7 +14,8 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
   heading?: "h2" | "h3";
   priority?: boolean;
 }) {
-  const { capacity, configuration, href, images, length, name, price, priceOld } = vessel;
+  const { capacity, configuration, href, images, length, price, priceOld } = vessel;
+  const name = vesselName(vessel, language);
   const video = videoSource(vessel.previewVideo || "") ?? videoSource(vessel.video || "");
   const path = localized(language, href);
   const copy = {
@@ -28,11 +30,11 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
       <div className="card__media">
         <BoatCardMedia name={name} href={path} label={copy.media + " · " + name} language={language} video={video?.src}
           hoverIndex={interiorIndex > 0 ? interiorIndex : undefined}
-          photos={photos.map((asset, index) => <Photo key={asset} src={asset} priority={priority && index === 0} />)} />
+          assets={photos} priority={priority} />
       </div>
       <Link href={path} className="card__body" prefetch={false}>
         <Heading>{name}</Heading>
-        <p>{length && <>{length} {copy.metre} · </>}{capacity} {copy.guests}</p>
+        <p>{length && <>{length} {copy.metre} · </>}{capacity} {copy.guests}<CatalogRating value={vessel.catalogRating} language={language} /></p>
         <p className="card__price">{priceOld ? <s>{rub(priceOld)}</s> : null}{copy.from} {rub(price)} / {copy.hour}</p>
         {configuration && (configuration.buffet || configuration.banquet) ? (
           <dl className="fleet-card__specs">

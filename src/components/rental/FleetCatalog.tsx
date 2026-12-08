@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { fleetSectionCopy, fleetSections, type FleetSection, type RentalVessel } from "@/data/rental";
+import { defaultFleetPageSize, fleetSectionCopy, fleetSections, type FleetSection, type RentalVessel } from "@/data/rental";
 import { meetsVesselFilter, vesselFilters } from "@/data/fleet-filters";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { EnquireButton } from "../EnquireButton";
@@ -29,13 +29,7 @@ const text = {
     type: "船只类型", pager: "目录页码", pick: "咨询帆船" },
 } as const;
 
-export function FleetCatalog({ section, vessels, query, language }: {
-  section: FleetSection; vessels: RentalVessel[]; query: CatalogQuery; language: Language;
-}) {
-  const labels = text[language];
-  const nav = interfaceText[language];
-  const sections = Object.keys(fleetSections) as FleetSection[];
-  const copy = fleetSectionCopy(section, language);
+export function selectFleetPage(section: FleetSection, vessels: RentalVessel[], query: CatalogQuery) {
   const ships = section === "arenda-teplohoda";
   const choices = vesselFilters[section];
   const guestParam = query.guests ?? query.capacity;
@@ -45,14 +39,13 @@ export function FleetCatalog({ section, vessels, query, language }: {
   const premium = ships && query.premium === "1";
   const sort = query.sort === "price-asc" || query.sort === "price-desc" ? query.sort : "";
   const type = choices.find(choice => choice.id === query.type)?.id ?? "";
-  const size = query.size === "12" || query.size === "all" ? query.size : "6";
+  const size = query.size === "12" || query.size === "all" ? query.size : String(defaultFleetPageSize);
   const columns = query.columns === "2" || query.columns === "4" ? query.columns : "3";
   const items = vessels.filter(vessel => (guests === undefined || vessel.capacity >= guests) &&
     (!deck || vessel.configuration?.decks === Number(deck)) && (!premium || vessel.configuration?.premium) &&
     meetsVesselFilter(vessel, type));
   if (sort) items.sort((a, b) => sort === "price-asc" ? a.price - b.price : b.price - a.price);
 
-  const path = localized(language, "/" + section);
   const matching = items.length;
   const perPage = size === "all" ? Math.max(1, matching) : Number(size);
   const pages = Math.max(1, Math.ceil(matching / perPage));
@@ -65,8 +58,23 @@ export function FleetCatalog({ section, vessels, query, language }: {
   if (premium) parameters.set("premium", "1");
   if (sort) parameters.set("sort", sort);
   if (type) parameters.set("type", type);
-  if (size !== "6") parameters.set("size", size);
+  if (size !== String(defaultFleetPageSize)) parameters.set("size", size);
+  const numberedPage = parameters.size ? 1 : page;
   if (columns !== "3") parameters.set("columns", columns);
+  return { guests, deck, premium, sort, type, size, columns, visible, matching, pages, page, parameters, numberedPage, emptyFleet: !vessels.length };
+}
+
+export function FleetCatalog({ section, listing, language }: {
+  section: FleetSection; listing: ReturnType<typeof selectFleetPage>; language: Language;
+}) {
+  const { guests, deck, premium, sort, type, size, columns, visible, matching, pages, page, parameters, numberedPage, emptyFleet } = listing;
+  const labels = text[language];
+  const nav = interfaceText[language];
+  const sections = Object.keys(fleetSections) as FleetSection[];
+  const copy = fleetSectionCopy(section, language, numberedPage);
+  const ships = section === "arenda-teplohoda";
+  const choices = vesselFilters[section];
+  const path = localized(language, "/" + section);
   const active = parameters.size > 0;
   const pagination = Array.from({ length: pages }, (_, index) => index + 1);
 
@@ -89,7 +97,7 @@ export function FleetCatalog({ section, vessels, query, language }: {
               <label>{labels.sort}<select name="sort" defaultValue={sort}>
                 <option value="">{labels.recommended}</option><option value="price-asc">{labels.lower}</option><option value="price-desc">{labels.higher}</option>
               </select></label>
-              <details open={Boolean(deck || premium || type || size !== "6" || columns !== "3")}>
+              <details open={Boolean(deck || premium || type || size !== String(defaultFleetPageSize) || columns !== "3")}>
                 <summary>{labels.more}</summary>
                 {choices.length > 0 && (
                   <fieldset className="catalog-types">
@@ -111,7 +119,7 @@ export function FleetCatalog({ section, vessels, query, language }: {
                   <label className="catalog-checkbox"><input name="premium" type="checkbox" value="1" defaultChecked={premium} />{labels.premium}</label>
                 </>}
                 <label>{labels.size}<select name="size" defaultValue={size}>
-                  <option value="6">6</option><option value="12">12</option><option value="all">{labels.any}</option>
+                  <option value={defaultFleetPageSize}>{defaultFleetPageSize}</option><option value="12">12</option><option value="all">{labels.any}</option>
                 </select></label>
                 <label>{labels.columns}<select name="columns" defaultValue={columns}>
                   <option value="2">2</option><option value="3">3</option><option value="4">4</option>
@@ -133,7 +141,7 @@ export function FleetCatalog({ section, vessels, query, language }: {
             ) : (
               <div className="fleet-empty">
                 <h2>{labels.empty}</h2>
-                {section === "arenda-parusnyh-yacht" && vessels.length === 0
+                {section === "arenda-parusnyh-yacht" && emptyFleet
                   ? <EnquireButton note={labels.pick}>{labels.pick}</EnquireButton>
                   : <p>{labels.retry}</p>}
               </div>

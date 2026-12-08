@@ -59,6 +59,7 @@ document.querySelectorAll("form.edit:not(.password-form)").forEach(form => {
   form.addEventListener("submit", () => window.removeEventListener("beforeunload", warn));
   window.addEventListener("pageshow", sync);
 });
+document.querySelector(".invalid-field [autofocus]")?.focus();
 const invalidTable = document.querySelector("textarea[data-error-line]");
 if (invalidTable) {
   const index = Number(invalidTable.dataset.errorLine) - 1;
@@ -74,6 +75,7 @@ export class InvalidInput extends Error {
   constructor(
     message: string,
     readonly table?: { blockIndex: number; line?: number },
+    readonly fields?: ReadonlyMap<string, string>,
   ) {
     super(message);
   }

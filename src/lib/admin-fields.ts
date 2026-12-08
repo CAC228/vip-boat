@@ -2,10 +2,11 @@ import { serviceEditor, parseServices } from "./admin-calculators";
 import { defaultCalculator, type CalculatorConfig, type ExtraService } from "./estimate";
 import { categoryRates, type VesselRates } from "./vessel-rates";
 import { parseVesselRates, vesselRatesEditor } from "./admin-vessel-rates";
-import { documents } from "@/data/editorial";
+import { documents, isEditorialSection } from "@/data/editorial";
 import { fleetSections } from "@/data/rental";
 import { vesselFilters } from "@/data/fleet-filters";
-import { blockTable, editorGroup, escape, vesselEditors, type InvalidInput } from "./admin-layout";
+import { blockTable, editorGroup, escape, vesselEditors, InvalidInput } from "./admin-layout";
+import { ZodError } from "zod";
 import { photoKey } from "./media";
 import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { type Resource } from "./management";
@@ -41,6 +42,9 @@ const addresses = panel(
 );
 const title = field("name", "Название", "text", true);
 const description = field("description", "Описание", "area");
+const fullCopy = panel("Подробности карточки", field("bodyRu", "Полное описание на русском", "area"),
+  field("specifications", "Характеристики, по одной в строке", "lines"),
+  field("faqRu", "Вопросы и ответы на русском. Ответ пишите со следующей строки, между вопросами оставляйте пустую строку", "area"));
 const translated = (language: string, label: string) =>
   panel(
     label,
@@ -54,6 +58,13 @@ const article = [
   translated("en", "English"),
   translated("zh", "中文"),
   panel("Материалы", field("image", "Обложка", "text", true), field("menu", "Ссылка на меню")),
+  fullCopy,
+  panel("Стоимость и гости", field("priceFrom", "Стоимость от, ₽", "number"), field("priceOld", "Цена до скидки, ₽", "number"),
+    field("capacity", "Максимум гостей", "number")),
+];
+const programPhotos = field("photos", "Фотографии программы, по одной в строке", "lines");
+const cruiseCopy = (key: string, label: string, kind: Kind = "area") => [
+  field(key + ".ru", label, kind), field(key + ".en", label + " · EN", kind), field(key + ".zh", label + " · 中文", kind),
 ];
 const fee = (key: string, name: string) => field(key, name, "number", true);
 const hoursField = (key: string, label: string): Field => ({
@@ -74,7 +85,10 @@ const sections: Partial<Record<Resource, Section[]>> = {
       field("priceOld", "Цена до скидки, ₽/ч", "number"),
       description,
       field("amenities", "Удобства, по одному в строке", "lines"),
+      { ...field("catalogRating", "Оценка в каталоге от 1 до 5", "decimal"), range: [1, 5] },
+      select("companyReviews", "Отзывы о VIP Boat в карточке", { false: "Скрыть", true: "Показать" }),
     ),
+    fullCopy,
     panel(
       "Компоновка",
       select("configuration.decks", "Палубы", { "": "Не указано", "1": "Одна", "2": "Две" }),
@@ -88,7 +102,7 @@ const sections: Partial<Record<Resource, Section[]>> = {
     ),
     panel(
       "Фото и видео",
-      field("photos", "Фотографии экстерьера, первая — обложка", "lines"),
+      field("photos", "Фотографии экстерьера, по одной в строке", "lines"),
       field("interiorPhotos", "Фотографии интерьера", "lines"),
       field("previewVideo", "Превью, MP4 или WebM"),
       field("video", "Видеообзор, файл или ссылка VK/RuTube"),
@@ -129,10 +143,24 @@ const sections: Partial<Record<Resource, Section[]>> = {
       field("href", "Ссылка на предложение", "text", true),
     ),
   ],
-  routes: article,
-  events: article,
-  catering: article,
-  cruises: article,
+  routes: [...article, panel("Видео и схема маршрута",
+    field("video", "Видеообзор маршрута, MP4/WebM или ссылка VK/RuTube"), field("routeMap", "Схема маршрута, изображение"), programPhotos)],
+  events: [...article, panel("Фото и видео", programPhotos, field("video", "Видеообзор мероприятия"))],
+  catering: [...article, panel("Фото и видео", programPhotos, field("video", "Видеообзор программы"))],
+  cruises: [...article,
+    panel("Галерея круиза",
+      select("mediaMode", "Если фото второй галереи или видео не заданы", { own: "Использовать только материалы этого круиза", shared: "Взять недостающие из раздела «Медиа и документы»" }),
+      field("placePhotos", "Посещаемые места, по одной фотографии в строке", "lines"),
+      ...cruiseCopy("galleryTitle", "Название второй галереи", "text"),
+      field("galleryPhotos", "Фотографии второй галереи, по одной в строке", "lines"),
+      field("cabinTour", "3D-тур каюты, ссылка HTTPS")),
+    panel("Программа и каюта", ...cruiseCopy("cabinDescription", "Описание каюты"), field("cabinPhoto", "Фотография каюты"),
+      ...cruiseCopy("included", "Что входит, по одному пункту в строке"),
+      field("video", "Видеообзор круиза, MP4/WebM или ссылка VK/RuTube")),
+    panel("Причал отправления", field("pier.name", "Название или адрес причала"),
+      field("pier.lat", "Широта", "decimal"), field("pier.lon", "Долгота", "decimal"), field("pierVideo", "Видеообзор причала")),
+    panel("Схемы", field("routeMap", "Схема маршрута, изображение"), field("deckPlan", "Планировка судна, изображение")),
+  ],
   site: [
     panel(
       "Первый экран",
@@ -197,6 +225,19 @@ const sections: Partial<Record<Resource, Section[]>> = {
   ],
 };
 
+export function editorValidation(group: Resource, error: unknown) {
+  if (error instanceof InvalidInput) return error;
+  if (!(error instanceof ZodError) || (group !== "routes" && group !== "cruises")) return;
+  const keys = new Set(sections[group]?.flatMap(section => section.fields.map(f => f.key)));
+  const fields = new Map<string, string>();
+  for (const issue of error.issues) {
+    const key = issue.path.filter(part => typeof part !== "number").join(".");
+    if (!keys.has(key)) return;
+    if (!fields.has(key)) fields.set(key, issue.message);
+  }
+  if (fields.size) return new InvalidInput("Исправьте отмеченные поля и сохраните ещё раз.", undefined, fields);
+}
+
 type ObjectData = Record<string, unknown>;
 function child(value: unknown, key: string) {
   return value && typeof value === "object" ? (value as ObjectData)[key] : undefined;
@@ -232,8 +273,12 @@ function repeatValues(group: string, keys: string[], form: URLSearchParams) {
     .map((_, i) => Object.fromEntries(keys.map((k) => [k, form.getAll(group + "." + k)[i]?.trim() ?? ""])))
     .filter((row) => Object.values(row).some(Boolean));
 }
-function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
-  return Object.entries(repeating)
+const catalogRepeats = {
+  materials: { title: "Меню и дополнительные материалы", columns: { title: "Название", text: "Описание", photo: "Фотография", href: "Ссылка" } },
+  guestReviews: { title: "Отзывы гостей", columns: { name: "Имя гостя", text: "Отзыв", rating: "Оценка от 1 до 5" } },
+};
+function repeatEditors(data: ObjectData, draft?: URLSearchParams, sections: Record<string, {title: string; columns: Record<string, string>}> = repeating) {
+  return Object.entries(sections)
     .map(([group, spec]) => {
       const row = (values: ObjectData) =>
         "<div data-editor-row>" +
@@ -250,7 +295,7 @@ function repeatEditors(data: ObjectData, draft?: URLSearchParams) {
                   '">' +
                   escape(String(values[k] ?? "")) +
                   "</textarea>"
-                : '<input name="' + group + "." + k + '" value="' + escape(String(values[k] ?? "")) + '">') +
+                : '<input ' + (k === "rating" ? 'type="number" min="1" max="5" ' : '') + 'name="' + group + "." + k + '" value="' + escape(String(values[k] ?? "")) + '">') +
               "</label>",
           )
           .join("") +
@@ -283,17 +328,24 @@ export function renderFields(
   }
   if (group === "site" && Array.isArray(row.socials))
     values.socialLines = row.socials.map((s) => s.label + " | " + s.href);
+  let firstError = true;
   function control(f: Field) {
     const raw = read(values, f.key);
     const value = draft?.get(f.key) ?? (Array.isArray(raw) ? raw.join("\n") : String(raw ?? ""));
+    const message = invalid?.fields?.get(f.key);
+    const errorId = "error-" + f.key;
+    const invalidProps = message ? ` aria-invalid="true" aria-describedby="${errorId}"${firstError ? " autofocus" : ""}` : "";
+    if (message) firstError = false;
     const props =
       ' name="' +
       f.key +
       '"' +
+      invalidProps +
       (f.required ? " required" : "") +
       (f.range ? ` min="${f.range[0]}" max="${f.range[1]}"` : "") +
       (f.key === "slug" && row.slug ? " readonly" : "");
-    const label = "<label>" + escape(f.label);
+    const label = (message ? '<div class="invalid-field">' : "") + "<label>" + escape(f.label);
+    const end = message ? `</label><small id="${errorId}">${escape(message)}</small></div>` : "</label>";
     if (f.choices)
       return (
         label +
@@ -312,10 +364,10 @@ export function renderFields(
               "</option>",
           )
           .join("") +
-        "</select></label>"
+        "</select>" + end
       );
     if (f.kind === "area" || f.kind === "lines")
-      return label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea></label>";
+      return label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea>" + end;
     const numeric = f.kind === "number" || f.kind === "decimal";
     return (
       label +
@@ -324,7 +376,7 @@ export function renderFields(
       (numeric ? ' type="number" step="' + (f.kind === "number" ? "1" : "any") + '"' : "") +
       ' value="' +
       escape(value) +
-      '"></label>'
+      '">' + end
     );
   }
   const formSections = (sections[group] ?? []).map((s) => {
@@ -333,6 +385,7 @@ export function renderFields(
   });
   if (group === "pricing") formSections.unshift(serviceEditor(row.extras as ExtraService[], draft));
   if (group === "landing") formSections.push(...repeatEditors(row, draft));
+  if (group === "vessels" || isEditorialSection(group)) formSections.push(...repeatEditors(row, draft, catalogRepeats));
   if (group === "vessels") {
     const vessel = {
       descriptionBlocks: row.descriptionBlocks as VesselDescriptionBlock[],
@@ -414,6 +467,7 @@ export function parseFields(group: Resource, form: URLSearchParams) {
         value = raw === "" ? undefined : Number(raw);
       if (
         f.key === "published" ||
+        f.key === "companyReviews" ||
         f.key === "configuration.premium" ||
         f.key === "buffetEnabled" ||
         f.key === "banquetEnabled"
@@ -426,6 +480,11 @@ export function parseFields(group: Resource, form: URLSearchParams) {
       } else output[parent] = value;
     }
   if (group === "pricing") output.extras = parseServices(form);
+  if (group === "vessels" || isEditorialSection(group)) {
+    output.materials = repeatValues("materials", Object.keys(catalogRepeats.materials.columns), form);
+    output.guestReviews = repeatValues("guestReviews", Object.keys(catalogRepeats.guestReviews.columns), form)
+      .map(row => ({ ...row, rating: Number(row.rating) }));
+  }
   if (group === "vessels") {
     if (form.has("rateMode")) output.rentalRates = parseVesselRates(form);
     const { photos, interiorPhotos, tour } = output;
@@ -433,6 +492,8 @@ export function parseFields(group: Resource, form: URLSearchParams) {
     delete output.interiorPhotos;
     delete output.tour;
     output.priceOld ??= null;
+    output.catalogRating ??= null;
+    output.companyReviews ??= false;
     const inside = new Map(strings(interiorPhotos).map((p) => [photoKey(p), p]));
     const all = new Map([...strings(photos), ...inside.values()].map((p) => [photoKey(p), p]));
     output.images = [...all.values()];
@@ -464,10 +525,12 @@ export function parseFields(group: Resource, form: URLSearchParams) {
     });
     delete output.socialLines;
   } else if (["routes", "catering", "events", "cruises"].includes(group)) {
-    for (const key of ["name", "description", "duration"]) {
+    if (group === "cruises" && !Object.keys(output.pier as ObjectData).length) delete output.pier;
+    const localizedKeys = group === "cruises" ? ["name", "description", "duration", "galleryTitle", "cabinDescription", "included"] : ["name", "description", "duration"];
+    for (const key of localizedKeys) {
       const loc = output[key] as ObjectData;
-      if (key === "duration" && !Object.keys(loc).length) {
-        output.duration = undefined;
+      if (key !== "name" && key !== "description" && !Object.keys(loc).length) {
+        delete output[key];
         continue;
       }
       loc.en ??= loc.ru;

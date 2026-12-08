@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { collection, record, saveRecord, Conflict } from "./store";
+import { collection, openStore, record, saveRecord, Conflict } from "./store";
 import { Problem } from "./management";
 import { hasMp4Video } from "./mp4";
 
@@ -14,12 +14,27 @@ const types: Record<string, string> = {
   pdf: "application/pdf",
 };
 const limit = 128 * 1024 * 1024;
-type Asset = { name: string; url: string; type: string; bytes: number; createdAt: string };
+export type Asset = { name: string; url: string; type: string; bytes: number; createdAt: string };
 export const uploadDir = () => join(resolve(process.env.VIP_BOAT_DATA_DIR || "data"), "uploads");
 export const listUploads = async () =>
   (await collection<Asset>("assets"))
     .map((r) => r.value)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.url.localeCompare(b.url));
+export async function uploadPage(value: string | null) {
+  const requested = Number(value);
+  const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 2147483647) : 1;
+  const limit = 12;
+  const db = await openStore();
+  const result = await db.query<{ total: number; page: number; pages: number; items: Asset[] }>(`
+    WITH assets AS (SELECT key, payload FROM vip_boat_records WHERE key >= 'assets/' AND key < 'assets0'),
+    totals AS (SELECT count(*)::int AS total, greatest(1, ceil(count(*)::numeric / $2::int)::int) AS pages FROM assets),
+    bounds AS (SELECT total, pages, least($1::int, pages) AS page FROM totals),
+    batch AS (SELECT key, payload FROM assets ORDER BY payload->>'createdAt' DESC, key ASC
+      LIMIT $2::int OFFSET (SELECT (page - 1)::bigint * $2::int FROM bounds))
+    SELECT total, page, pages, COALESCE((SELECT jsonb_agg(payload ORDER BY payload->>'createdAt' DESC, key ASC) FROM batch), '[]'::jsonb) AS items
+    FROM bounds`, [page, limit]);
+  return { ...result.rows[0], limit };
+}
 export async function assetInfo(name: string) {
   return /^[a-f0-9]{64}\.(jpg|png|webp|mp4|webm|pdf)$/.test(name)
     ? (await record<Asset>("assets/" + name))?.value
@@ -79,7 +94,7 @@ export async function upload(request: Request) {
     if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");
     const id = digest.digest("hex") + "." + ext;
     const existing = await assetInfo(id);
-    if (existing) return existing;
+    if (existing) return { ...existing, duplicate: true };
     try {
       await link(tmp, join(dir, id));
     } catch (error) {
@@ -90,8 +105,9 @@ export async function upload(request: Request) {
       await saveRecord("assets/" + id, asset, 0);
     } catch (error) {
       if (!(error instanceof Conflict)) throw error;
+      return { ...(await assetInfo(id))!, duplicate: true };
     }
-    return (await assetInfo(id))!;
+    return asset;
   } finally {
     await unlink(tmp).catch((error) => {
       if (error.code !== "ENOENT") throw error;

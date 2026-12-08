@@ -1,16 +1,16 @@
 import { readMediaSettings, readSite, readLanding } from "@/lib/content";
 import { Reveal } from "./Reveal";
 
-export async function Reviews() {
+export async function Reviews({ onVessel = false }: { onVessel?: boolean }) {
   const { reviews } = await readLanding();
   const settings = await readMediaSettings();
   const reviewsUrl = settings.reviews || "https://yandex.ru/maps/?text=" + encodeURIComponent("Vip Boat vip-boat.ru " + (await readSite()).phone);
   return (
-    <section className="reviews">
-      <Reveal>
+    <section className={onVessel ? "reviews reviews--vessel" : "reviews"}>
+      {onVessel ? <h2 className="vessel-section-title">Отзывы о VIP Boat</h2> : <Reveal>
         <p className="kicker">Отзывы о нас</p>
         <h2 className="h2">Говорят гости</h2>
-      </Reveal>
+      </Reveal>}
       <ul className="reviews__grid">
         {reviews.map((r, i) => (
           <li key={r.name}>

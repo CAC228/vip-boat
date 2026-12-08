@@ -124,6 +124,10 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
     });
   }
 
+  function syncPlayback() {
+    setPaused(player.current?.paused ?? true);
+  }
+
   function seek(seconds: number) {
     const video = player.current;
     if (!video) return;
@@ -164,8 +168,8 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
 
   return <>
     <video ref={player} src={src} aria-label={title} controls={!compact} playsInline preload="none"
-      onLoadedData={onReady} onPlaying={() => { onReady(); setPaused(false); }}
-      onPause={() => setPaused(true)} onError={onError}
+      onLoadedData={onReady} onPlay={syncPlayback} onPlaying={() => { onReady(); syncPlayback(); }}
+      onPause={syncPlayback} onEnded={syncPlayback} onError={onError}
       onLoadedMetadata={event => {
         const video: VideoElement = event.currentTarget;
         setCanExpand(document.fullscreenEnabled || Boolean(video.webkitSupportsFullscreen && video.webkitEnterFullscreen));

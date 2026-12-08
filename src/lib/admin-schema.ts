@@ -27,6 +27,19 @@ const photos = z.array(photo).max(100);
 const nonemptyPhotos = photos.min(1, "Добавьте хотя бы одну фотографию.");
 const localized = z.strictObject({ ru: required(5000), en: required(5000), zh: required(5000) });
 const published = z.boolean().default(true);
+const originalCopy = {
+  bodyRu: text(60000).optional(),
+  faqRu: text(30000).optional(),
+  specifications: z.array(required(500)).max(100).optional(),
+  materials: z.array(z.strictObject({
+    title: required(500), text: text(6000).optional(),
+    href: z.union([z.literal("/"), z.literal(""), link]).optional(),
+    photo: z.union([z.literal(""), photo]).optional(),
+  })).max(80).optional(),
+  guestReviews: z.array(z.strictObject({
+    name: required(160), text: required(6000), rating: integer(1, 5),
+  })).max(200).optional(),
+};
 const section = z.enum(["arenda-yachty", "arenda-catera", "arenda-teplohoda", "arenda-parusnyh-yacht"]);
 const configuration = z.strictObject({
   decks: z.union([z.literal(1), z.literal(2)]).optional(),
@@ -83,6 +96,9 @@ export const vesselSchema = z
       .default(""),
     amenities: z.array(required(140)).max(80).default([]),
     description: text(12000).optional(),
+    ...originalCopy,
+    catalogRating: z.number().min(1).max(5).nullable().optional(),
+    companyReviews: z.boolean().optional(),
     images: nonemptyPhotos,
     interiorImages: photos.optional(),
     tags: z.array(text(60)).max(50).optional(),
@@ -148,6 +164,12 @@ export const partnerSchema = z.strictObject({
   menus: z.strictObject({ banquet: optionalLink, reception: optionalLink, lunch: optionalLink }).default({}),
 });
 export const editorialSchema = z.strictObject({
+  ...originalCopy,
+  photos: photos.optional(),
+  priceFrom: fee.optional(),
+  priceOld: fee.optional(),
+  capacity: integer(1, 1000).optional(),
+  video: optionalVideo,
   slug,
   published,
   name: localized,
@@ -155,6 +177,21 @@ export const editorialSchema = z.strictObject({
   image: photo,
   duration: localized.optional(),
   menu: optionalLink,
+});
+const optionalPhoto = z.union([z.literal(""), photo]).optional();
+export const routeSchema = editorialSchema.extend({ video: optionalVideo, routeMap: optionalPhoto });
+export const cruiseSchema = routeSchema.extend({
+  mediaMode: z.enum(["own", "shared"]).default("own"),
+  placePhotos: photos.optional(), galleryPhotos: photos.optional(), galleryTitle: localized.optional(),
+  cabinDescription: localized.optional(), included: localized.optional(),
+  cabinTour: text(1500).refine(v => !v || !!httpsUrl(v), "Для 3D-тура нужна ссылка HTTPS.").optional(),
+  deckPlan: optionalPhoto, cabinPhoto: optionalPhoto, pierVideo: optionalVideo,
+  pier: z.strictObject({ name: required(200), lat: z.number().min(-90).max(90).optional(), lon: z.number().min(-180).max(180).optional() })
+    .superRefine((pier, ctx) => {
+      if ((pier.lat === undefined) !== (pier.lon === undefined)) {
+        ctx.addIssue({ code: "custom", path: [pier.lat === undefined ? "lat" : "lon"], message: "Введите обе координаты причала." });
+      }
+    }).optional(),
 });
 export const saleSchema = z.strictObject({
   slug,

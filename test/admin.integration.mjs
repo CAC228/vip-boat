@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
+import { verifySeoCatalog } from "./seo-catalog.mjs";
 import { verifyVesselRates } from "./vessel-rates.mjs";
 import { testDatabase } from "./postgres.mjs";
 import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
@@ -23,6 +24,10 @@ let initialPassword = "";
 const auth = { Authorization: "Basic " + Buffer.from("admin:" + password).toString("base64") };
 const smtpMessages = [];
 const smtp = createServer((socket) => {
+  // Restarting the fixture can disconnect a sender before it completes the SMTP session.
+  socket.on("error", error => {
+    if (error.code !== "ECONNRESET" && error.code !== "EPIPE") throw error;
+  });
   socket.setEncoding("utf8");
   socket.write("220 localhost ESMTP\r\n");
   let buffer = "",
@@ -541,6 +546,7 @@ try {
     await browser.close();
   }
   const restart = async () => { await stop(); await start(); };
+  await verifySeoCatalog({base,password,call,json,version});
   await verifyCalculatorProfiles({base,password,call,json,version,restart});
   await verifyVesselRates({base,password,call,json,version,restart});
   initialPassword = randomUUID();

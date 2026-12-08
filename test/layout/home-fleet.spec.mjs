@@ -15,10 +15,12 @@ async function cardLayout(page, path) {
       return [Math.round(width), Math.round(height)];
     };
     const image = el.querySelector("img");
-    const grid = getComputedStyle(el.closest(".cards"));
+    const list = el.closest(".cards");
+    const grid = getComputedStyle(list);
+    const gap = parseFloat(grid.columnGap);
     return {
       card: size(el), cover: size(el.querySelector(".card__media")),
-      columns: grid.gridTemplateColumns.split(" ").length, gap: grid.gap,
+      columns: Math.round((list.clientWidth + gap) / (el.getBoundingClientRect().width + gap)), gap: grid.gap,
       source: image.getAttribute("src"), sizes: image.sizes, variants: image.srcset,
       avif: el.querySelector("picture source")?.srcset, crop: getComputedStyle(image).objectFit,
       heading: getComputedStyle(el.querySelector("h2, h3")).font, price: el.querySelector(".card__price").textContent,

@@ -1,13 +1,31 @@
 import type { Language } from "./locale";
+import type { CatalogCopy } from "./types";
 
 type Localized = Record<Language, string>;
-type EditorialCard = {
+export type EditorialCard = CatalogCopy & {
   slug: string;
   image: string;
   name: Localized;
   description: Localized;
+  photos?: string[];
+  priceFrom?: number;
+  priceOld?: number;
+  capacity?: number;
   duration?: Localized;
   menu?: string;
+  video?: string;
+  routeMap?: string;
+  mediaMode?: "own" | "shared";
+  placePhotos?: string[];
+  galleryPhotos?: string[];
+  galleryTitle?: Localized;
+  cabinDescription?: Localized;
+  cabinPhoto?: string;
+  included?: Localized;
+  cabinTour?: string;
+  deckPlan?: string;
+  pier?: { name: string; lat?: number; lon?: number };
+  pierVideo?: string;
 };
 
 export type EditorialSection = "routes" | "catering" | "events" | "cruises";
@@ -23,6 +41,8 @@ export const editorial: Record<EditorialSection, { title: Localized; description
     items: [
       {
         slug: "petrovskaya-venetsiya", image: "venice",
+        routeMap: "venice",
+        video: "https://storage.yandexcloud.net/vip-boat-images/Маршрут Петровская Венеция.mp4",
         name: { ru: "Петровская Венеция", en: "Venice of the North", zh: "北方威尼斯" },
         description: { ru: "Прогулка по водным путям исторического Петербурга. Маршрут и причал капитан уточняет перед выходом.", en: "A tour through the waterways of historic St Petersburg. Confirm your exact route and pier with the skipper.", zh: "沿圣彼得堡历史城区的水道巡游。具体航线和登船码头由船长确认。" },
         duration: { ru: "2–2,5 часа", en: "2–2.5 hours", zh: "2 至 2.5 小时" },
@@ -79,8 +99,39 @@ export const editorial: Record<EditorialSection, { title: Localized; description
     items: [
       {
         slug: "ladoga", image: "politruk-bocharov",
+        mediaMode: "shared",
+        placePhotos: ["cruise-valaam"],
+        cabinDescription: {
+          ru: "На теплоходе три каюты на пять спальных мест. В мастер-каюте и первой гостевой стоят двуспальные кровати, во второй гостевой — односпальная.",
+          en: "Five guests can stay overnight in three cabins. The master cabin and one guest cabin have double beds. The second guest cabin has a single bed.",
+          zh: "船上三间客舱共可供五人过夜。主舱和一间客舱配有双人床，另一间客舱配有单人床。",
+        },
         name: { ru: "Ладожские шхеры", en: "Lake Ladoga skerries", zh: "拉多加湖群岛" },
         description: { ru: "Круиз на ретро-теплоходе «Политрук Бочаров». Продолжительность и остановки подбираются под вашу поездку.", en: "Explore Lake Ladoga aboard the retro motor ship Politruk Bocharov. Tailor the cruise length and stops to your group.", zh: "搭乘复古的博恰罗夫号探索拉多加湖，行程时长和停靠点可按需安排。" },
+      },
+      {
+        slug: "sankt-peterburg-moskva", image: "cruise-moscow", mediaMode: "own",
+        placePhotos: ["cruise-moscow", "alta"],
+        galleryTitle: { ru: "Яхты для круиза", en: "Cruise yachts", zh: "可选游艇" },
+        galleryPhotos: ["reason-marina", "azimut-62"],
+        duration: { ru: "7 суток", en: "7 days", zh: "7 天" },
+        cabinDescription: {
+          ru: "На переходе гости живут в каютах выбранной яхты. Число кают и расположение спальных мест зависят от судна. Экипаж ежедневно убирает каюты.",
+          en: "Guests stay in cabins aboard their chosen yacht. Cabin numbers and berth layouts vary by vessel. The crew provides daily housekeeping.",
+          zh: "旅途中入住所选游艇的客舱。客舱数量与床位布局因船而异，船员每天清洁客舱。",
+        },
+        routeMap: "/media/showcase/petersburg-moscow-route.svg",
+        name: { ru: "Санкт-Петербург — Москва", en: "St Petersburg to Moscow", zh: "圣彼得堡至莫斯科" },
+        description: {
+          ru: "Путешествие на яхте от Невы до Москвы-реки по Волго-Балтийскому водному пути. На переходе чередуются озёрные просторы, речные города и шлюзы.\n\nПрограмму стоянок и время на берегу согласовывают при подготовке поездки.",
+          en: "Travel by yacht from the Neva to the Moskva River along the Volga–Baltic Waterway. Open lakes give way to riverside towns and locks.\n\nHarbour stops and time ashore are agreed when planning your trip.",
+          zh: "沿伏尔加–波罗的海水道从涅瓦河驶向莫斯科河，沿途经过湖泊、河畔小镇和船闸。\n\n停靠地点和岸上活动时间在行前商定。",
+        },
+        included: {
+          ru: "Постельное бельё и полотенца\nПитьевая вода, чай и кофе\nНастольные игры",
+          en: "Bed linen and towels\nDrinking water, tea and coffee\nBoard games",
+          zh: "床上用品和毛巾\n饮用水、茶和咖啡\n桌游",
+        },
       },
     ] satisfies EditorialCard[],
   },

@@ -1,6 +1,6 @@
 import { boats } from "./boats";
 import { interfaceText, type Language } from "./locale";
-import type { Boat, VesselDeckPlan, VesselDescriptionBlock } from "./types";
+import type { Boat, CatalogCopy, VesselDeckPlan, VesselDescriptionBlock } from "./types";
 import type { VesselRates } from "@/lib/vessel-rates";
 
 export const fleetSections = {
@@ -43,8 +43,10 @@ export const fleetSections = {
 } as const;
 
 export type FleetSection = keyof typeof fleetSections;
-export type RentalVessel = Boat & {
+export type RentalVessel = Boat & CatalogCopy & {
   section: FleetSection;
+  catalogRating?: number | null;
+  companyReviews?: boolean;
   rentalRates?: VesselRates | null;
   description?: string;
   seo?: { title?: string; description?: string };
@@ -64,12 +66,20 @@ export function isFleetSection(section: string): section is FleetSection {
   return Object.hasOwn(fleetSections, section);
 }
 
-export function fleetSectionCopy(section: FleetSection, language: Language) {
+export const defaultFleetPageSize = 6;
+
+export function fleetPagePath(section: FleetSection, page = 1) {
+  return "/" + section + (page > 1 ? "?page=" + page : "");
+}
+
+export function fleetSectionCopy(section: FleetSection, language: Language, page = 1) {
   const entry = fleetSections[section];
   const name = interfaceText[language][entry.nav];
+  const title = language === "ru" ? entry.title : name;
+  const pageLabel = { ru: "Страница " + page, en: "Page " + page, zh: "第 " + page + " 页" }[language];
   return {
     name,
-    title: language === "ru" ? entry.title : name,
+    title: page > 1 ? title + " · " + pageLabel : title,
     description: entry.description[language],
   };
 }

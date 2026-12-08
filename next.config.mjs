@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+const catalog = JSON.parse(readFileSync(new URL("./src/data/imported-catalog.json", import.meta.url), "utf8"));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -10,11 +13,10 @@ const nextConfig = {
     return [{ source: "/uploads/:file", destination: "/api/media/:file" }];
   },
   async redirects() {
-    return [{
-      source: "/product-category/routes/marshrut-petrovskaya-venetsiya",
-      destination: "/routes/petrovskaya-venetsiya",
-      permanent: true,
-    }];
+    return catalog.flatMap(card => {
+      const destination = "/" + card.section + "/" + card.slug;
+      return card.sourcePath === destination ? [] : [{ source: encodeURI(card.sourcePath), destination, permanent: true }];
+    });
   },
 };
 

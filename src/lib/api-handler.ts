@@ -16,6 +16,8 @@ import {
 import { leadPage } from "./store";
 import { readBody } from "./urlencoded";
 import { quote } from "./enquiry-service";
+import { listSeoPages } from "./admin-seo";
+import { pageEditor, robotsEditor, saveSeo, saveRobots } from "./seo-settings";
 
 export type Context = { params: Promise<{ path: string[] }> };
 export function pages(params: URLSearchParams) {
@@ -80,6 +82,26 @@ export function endpoint(admin: boolean) {
       }
       const [group, id] = path;
       if (path.length > 2) throw new Problem(404, "Адрес не найден.");
+      if (admin && group === "seo") {
+        const query = new URL(request.url).searchParams;
+        const address = query.get("path");
+        if (id && id !== "robots") throw new Problem(404, "Адрес не найден.");
+        if (request.method === "GET") {
+          if (id === "robots") return send(await robotsEditor());
+          if (address === null) return send(await listSeoPages(query));
+          const entry = await pageEditor(address);
+          if (!entry) throw new Problem(404, "Страница не найдена.");
+          return send({ ...entry.config, revision: entry.revision });
+        }
+        if (request.method !== "PATCH") throw new Problem(405, "Метод недоступен.");
+        const revision = version(request.headers.get("if-match"));
+        const changes = await json(request);
+        if (id === "robots") return send(await saveRobots(changes.rules, revision));
+        if (address === null) throw new Problem(400, "Укажите адрес страницы.");
+        const saved = await saveSeo(address, changes, revision);
+        if (!saved) throw new Problem(404, "Страница не найдена.");
+        return send(saved);
+      }
       if (!admin && group === "estimate" && !id && request.method === "POST")
         return send(await quote(await json(request)));
       if (!isResource(group) || (!admin && group === "enquiries")) throw new Problem(404, "Раздел не найден.");

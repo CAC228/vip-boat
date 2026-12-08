@@ -266,9 +266,18 @@ input::placeholder, textarea::placeholder { color: #60736f; opacity: 1; }
   align-items: end;
   gap: 15px 20px;
 }
-.fields > label:has(textarea) {
+.fields > label:has(textarea),
+.fields > .invalid-field:has(textarea) {
   grid-column: 1/-1;
 }
+.invalid-field { display: grid; gap: 4px; min-width: 0; color: #892f23; }
+.invalid-field small { font-size: 14px; }
+.seo-list { list-style: none; padding: 0; }
+.seo-list li { border-bottom: 1px solid var(--line); }
+.seo-list a { display: block; padding-block: 9px; overflow-wrap: anywhere; }
+.seo-list small { display: block; color: #435b58; }
+.seo-json { white-space: pre-wrap; overflow-wrap: anywhere; }
+.invalid-field [aria-invalid] { border-color: #892f23; }
 .edit,
 .edit > fieldset,
 [data-editor-rows],
@@ -549,6 +558,20 @@ details + details {
 .assets li {
   margin: 8px 0;
   overflow-wrap: anywhere;
+}
+.assets .asset-list li { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.asset-thumb { display: grid; place-items: center; width: 100%; min-height: 48px; color: var(--teal); }
+.asset-thumb img { display: block; width: 100%; height: 66px; object-fit: contain; background: #edf2f1; }
+.assets figure { margin: 0; }
+.assets figure img { max-width: 100%; max-height: 150px; display: block; }
+.assets figcaption { margin-top: 4px; font-size: 13px; }
+.assets dialog { width: fit-content; max-width: min(94vw, 1000px); max-height: 90dvh; padding: 12px; border: 0; }
+.assets dialog::backdrop { background: #10232bd9; }
+.assets dialog header { height: auto; padding: 0; background: transparent; color: inherit; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.assets dialog h2 { overflow-wrap: anywhere; }
+.assets dialog img { display: block; max-width: 100%; max-height: 72dvh; margin: 10px auto 0; object-fit: contain; }
+@media (max-width: 590px) {
+  .assets .asset-list li { grid-template-columns: 66px minmax(0, 1fr); gap: 8px; align-items: start; }
 }
 [hidden] {
   display: none !important;

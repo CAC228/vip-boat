@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-labelledby="title desc">
+  <title id="title">Водный маршрут из Санкт-Петербурга в Москву</title>
+  <desc id="desc">Нева, Ладожское озеро, Свирь, Онежское озеро, Волго-Балтийский водный путь, Белое озеро, Рыбинское водохранилище, Волга, канал имени Москвы.</desc>
+  <rect width="760" height="340" fill="#f3f5ef"/>
+  <g fill="#cfe2e2">
+    <path d="M183 115q-18-17 1-32l30-21q19-7 32 9t-6 28l-24 19q-17 8-33-3Z"/>
+    <path d="M399 94q-12-20 1-38l23-26q10-8 17 2l-4 23 12 16q9 20-9 30t-40-7Z"/>
+    <ellipse cx="457" cy="177" rx="26" ry="14" transform="rotate(-18 457 177)"/>
+    <path d="M502 233q-8-17 6-24l20-10 15 9 23 9q13 13-7 19l-26-6-15 9Z"/>
+  </g>
+  <path d="M55 139Q123 135 157 107T204 96Q248 111 290 91T414 80Q413 116 435 144T457 177Q475 201 531 220T614 252Q654 269 704 287"
+    fill="none" stroke="#31767b" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#fff" stroke="#245961" stroke-width="3">
+    <circle cx="55" cy="139" r="6"/><circle cx="204" cy="96" r="5"/><circle cx="414" cy="80" r="5"/>
+    <circle cx="457" cy="177" r="5"/><circle cx="531" cy="220" r="5"/><circle cx="704" cy="287" r="6"/>
+  </g>
+  <g font-family="Arial,sans-serif" fill="#19383d" font-size="18">
+    <text x="32" y="171" font-weight="bold">Санкт-Петербург</text><text x="204" y="46" text-anchor="middle">Ладожское озеро</text>
+    <text x="459" y="72">Онежское озеро</text><text x="484" y="173">Белое озеро</text>
+    <text x="501" y="262" text-anchor="end">Рыбинское водохранилище</text><text x="722" y="319" text-anchor="end" font-weight="bold">Москва</text>
+  </g>
+  <g font-family="Arial,sans-serif" font-size="15" font-style="italic" fill="#3a696f">
+    <text x="105" y="112">Нева</text><text x="302" y="78">Свирь</text><text x="294" y="151">Волго-Балт</text><text x="583" y="227">Волга</text><text x="564" y="298">Канал им. Москвы</text>
+  </g>
+</svg>
