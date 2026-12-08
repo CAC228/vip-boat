@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { collection, openStore, record, saveRecord, Conflict } from "./store";
+import { openStore, record, saveRecord, Conflict } from "./store";
 import { Problem } from "./management";
 import { hasMp4Video } from "./mp4";
 
@@ -14,25 +14,37 @@ const types: Record<string, string> = {
   pdf: "application/pdf",
 };
 const limit = 128 * 1024 * 1024;
-export type Asset = { name: string; url: string; type: string; bytes: number; createdAt: string };
+export type Asset = { name: string; url: string; type: string; bytes: number; createdAt: string | null };
 export const uploadDir = () => join(resolve(process.env.VIP_BOAT_DATA_DIR || "data"), "uploads");
-export const listUploads = async () =>
-  (await collection<Asset>("assets"))
-    .map((r) => r.value)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.url.localeCompare(b.url));
-export async function uploadPage(value: string | null) {
+const catalogPayload = "jsonb_build_object('name', name, 'url', url, 'type', type, 'bytes', bytes, 'createdAt', NULL)";
+// Old upload URLs remain valid when the same bytes also appear in the imported catalog.
+const library = `SELECT payload, payload->>'createdAt' AS uploaded, payload->>'name' AS name, payload->>'url' AS url
+  FROM vip_boat_records r WHERE key >= 'assets/' AND key < 'assets0'
+  AND position(lower($1) in lower(payload->>'name')) > 0
+  AND NOT EXISTS (SELECT FROM vip_boat_catalog_media c
+    WHERE c.hashes && ARRAY[substring(r.key FROM 8 FOR 64), substring(r.key FROM 8 FOR 24)])
+  UNION ALL SELECT ${catalogPayload}, NULL, name, url FROM vip_boat_catalog_media
+    WHERE position(lower($1) in lower(name || ' ' || titles)) > 0`;
+const assetOrder = "(position(lower($1) in lower(name)) > 0) DESC, uploaded DESC NULLS LAST, name, url";
+export async function listUploads(query = "") {
+  const db = await openStore();
+  const { rows } = await db.query<{ payload: Asset }>(`WITH assets AS (${library})
+    SELECT payload FROM assets ORDER BY ${assetOrder}`, [query.trim()]);
+  return rows.map(row => row.payload);
+}
+export async function uploadPage(value: string | null, query = "") {
   const requested = Number(value);
   const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 2147483647) : 1;
   const limit = 12;
   const db = await openStore();
   const result = await db.query<{ total: number; page: number; pages: number; items: Asset[] }>(`
-    WITH assets AS (SELECT key, payload FROM vip_boat_records WHERE key >= 'assets/' AND key < 'assets0'),
-    totals AS (SELECT count(*)::int AS total, greatest(1, ceil(count(*)::numeric / $2::int)::int) AS pages FROM assets),
-    bounds AS (SELECT total, pages, least($1::int, pages) AS page FROM totals),
-    batch AS (SELECT key, payload FROM assets ORDER BY payload->>'createdAt' DESC, key ASC
-      LIMIT $2::int OFFSET (SELECT (page - 1)::bigint * $2::int FROM bounds))
-    SELECT total, page, pages, COALESCE((SELECT jsonb_agg(payload ORDER BY payload->>'createdAt' DESC, key ASC) FROM batch), '[]'::jsonb) AS items
-    FROM bounds`, [page, limit]);
+    WITH assets AS (${library}),
+    totals AS (SELECT count(*)::int AS total, greatest(1, ceil(count(*)::numeric / $3::int)::int) AS pages FROM assets),
+    bounds AS (SELECT total, pages, least($2::int, pages) AS page FROM totals),
+    batch AS (SELECT * FROM assets ORDER BY ${assetOrder}
+      LIMIT $3::int OFFSET (SELECT (page - 1)::bigint * $3::int FROM bounds))
+    SELECT total, page, pages, COALESCE((SELECT jsonb_agg(payload ORDER BY ${assetOrder}) FROM batch), '[]'::jsonb) AS items
+    FROM bounds`, [query.trim(), page, limit]);
   return { ...result.rows[0], limit };
 }
 export async function assetInfo(name: string) {
@@ -89,10 +101,15 @@ export async function upload(request: Request) {
       reader.releaseLock();
       await file.close();
     }
+    const hash = digest.digest("hex");
+    const db = await openStore();
+    const catalogMatch = await db.query<{ asset: Asset }>(`SELECT ${catalogPayload} AS asset FROM vip_boat_catalog_media
+      WHERE hashes && ARRAY[$1::text, left($1, 24)] ORDER BY url LIMIT 1`, [hash]);
+    if (catalogMatch.rows.length) return { ...catalogMatch.rows[0].asset, duplicate: true };
     if (!ext && /\.mp4$/i.test(name))
       throw new Problem(415, "Не удалось прочитать видеодорожку MP4. Проверьте исходный ролик или экспортируйте его в MP4 (H.264).");
     if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");
-    const id = digest.digest("hex") + "." + ext;
+    const id = hash + "." + ext;
     const existing = await assetInfo(id);
     if (existing) return { ...existing, duplicate: true };
     try {

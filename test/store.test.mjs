@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { testDatabase } from "./postgres.mjs";
+import { moscowCruiseMedia } from "../src/data/showcase.ts";
 import { closeStore, record, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
 
 async function isolated(t) {
@@ -31,6 +32,29 @@ test("an invalid legacy volume cannot be marked as migrated", async t => {
   await assert.rejects(record("media"), error => ["EEXIST", "ENOTDIR"].includes(error.code));
   const result = await db.pool.query("SELECT to_regclass('vip_boat_migrations') AS relation");
   assert.equal(result.rows[0].relation, null);
+});
+
+test("the upgrade supplies missing cruise materials once and preserves the editor's replacements", async t => {
+  const { db } = await isolated(t);
+  const key = "catalog-cruises/sankt-peterburg-moskva";
+  await record(key);
+  await closeStore();
+  // Restore the preceding schema with a real editorial record already present.
+  await db.pool.query("DROP TABLE vip_boat_catalog_media");
+  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version=2");
+  await db.pool.query("DELETE FROM vip_boat_records WHERE key='index/catalog-media'");
+  const saved = { slug: "sankt-peterburg-moskva", mediaMode: "shared", cabinPhoto: "/uploads/manager.webp", pier: { name: "Причал заказчика" } };
+  await db.pool.query("INSERT INTO vip_boat_records VALUES($1,$2,7)", [key, saved]);
+  const migrated = await record(key);
+  assert.equal(migrated.revision, 8);
+  assert.equal(migrated.value.cabinPhoto, saved.cabinPhoto);
+  assert.deepEqual(migrated.value.pier, saved.pier);
+  assert.equal(migrated.value.cabinTour, moscowCruiseMedia.cabinTour);
+  assert.equal(migrated.value.deckPlan, moscowCruiseMedia.deckPlan);
+  assert.equal(migrated.value.video, undefined);
+  await db.pool.query("UPDATE vip_boat_records SET payload = payload - 'cabinTour' WHERE key=$1", [key]);
+  await closeStore();
+  assert.equal((await record(key)).value.cabinTour, undefined);
 });
 
 test("legacy import rolls back, concurrent enquiries share one receipt and workers keep their leases", async t => {

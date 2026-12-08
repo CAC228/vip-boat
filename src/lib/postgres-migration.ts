@@ -2,6 +2,8 @@ import type { PoolClient } from "pg";
 import { constants } from "node:fs";
 import { access, mkdir, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { moscowCruiseMedia } from "../data/showcase.ts";
+import catalogLibrary from "../data/catalog-library.json" with { type: "json" };
 
 async function importLegacy(client: PoolClient, root: string) {
   const insert = (key: string, payload: string, revision: number) => {
@@ -51,7 +53,7 @@ export async function migrate(client: PoolClient, root: string) {
     await client.query("CREATE TABLE IF NOT EXISTS vip_boat_migrations (version integer PRIMARY KEY)");
     const versions = await client.query<{ version: number }>("SELECT version FROM vip_boat_migrations ORDER BY version DESC LIMIT 1");
     const version = versions.rows[0]?.version ?? 0;
-    if (version > 1) throw new Error("Unsupported Vip Boat PostgreSQL version");
+    if (version > 2) throw new Error("Unsupported Vip Boat PostgreSQL version");
     if (version === 0) {
       await client.query(`CREATE TABLE vip_boat_records (
         key text COLLATE "C" PRIMARY KEY, payload jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0)
@@ -71,6 +73,29 @@ export async function migrate(client: PoolClient, root: string) {
         ]);
       }
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (1)");
+    }
+    if (version < 2) {
+      await client.query(`CREATE TABLE vip_boat_catalog_media (
+        url text PRIMARY KEY, name text NOT NULL, type text NOT NULL, bytes integer NOT NULL,
+        hashes text[] NOT NULL, titles text NOT NULL);
+        CREATE INDEX vip_boat_catalog_media_hashes ON vip_boat_catalog_media USING gin(hashes)`);
+      // Fill missing demonstration media once. Subsequent edits and removals belong to the editor.
+      await client.query(`WITH updated AS (
+        SELECT key, (CASE WHEN payload->>'mediaMode' = 'own' THEN $1::jsonb
+                     ELSE $1::jsonb - 'video' END) || payload AS value
+        FROM vip_boat_records WHERE key = 'catalog-cruises/sankt-peterburg-moskva')
+        UPDATE vip_boat_records r SET payload = updated.value, revision = r.revision + 1
+        FROM updated WHERE r.key = updated.key AND r.payload IS DISTINCT FROM updated.value`,
+        [JSON.stringify(moscowCruiseMedia)]);
+      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (2)");
+    }
+    const index = await client.query("SELECT payload FROM vip_boat_records WHERE key='index/catalog-media'");
+    if (index.rows[0]?.payload !== catalogLibrary.digest) {
+      await client.query("DELETE FROM vip_boat_catalog_media");
+      await client.query(`INSERT INTO vip_boat_catalog_media SELECT * FROM jsonb_to_recordset($1)
+        AS item(url text, name text, type text, bytes integer, hashes text[], titles text)`, [JSON.stringify(catalogLibrary.assets)]);
+      await client.query(`INSERT INTO vip_boat_records(key,payload,revision) VALUES ('index/catalog-media',to_jsonb($1::text),1)
+        ON CONFLICT (key) DO UPDATE SET payload=EXCLUDED.payload, revision=vip_boat_records.revision+1`, [catalogLibrary.digest]);
     }
     await client.query("COMMIT");
   } catch (error) {

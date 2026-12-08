@@ -3,7 +3,7 @@ import sharp from "sharp";
 
 test.use({ deviceScaleFactor: 2 });
 
-test("the footer keeps the wordmark legible during compositor scrolling without a strip outside the plate", async ({ page }, info) => {
+for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wordmark legible during compositor scrolling without a strip outside the plate", async ({ page }, info) => {
   await page.addInitScript(() => {
     window.addEventListener("scroll", event => {
       if (window.holdWordmarkScroll) event.stopImmediatePropagation();
@@ -13,12 +13,22 @@ test("the footer keeps the wordmark legible during compositor scrolling without 
   const logo = page.locator(".header-logo");
   await expect(logo).toHaveAttribute("data-cutout-ready", "");
   const plate = await logo.boundingBox();
-  // Give short desktop footers enough scroll range to pass under the fixed header.
+  // Give both ends of the page enough scroll range for an independent compositor scroll.
   await page.addStyleTag({ content: "body::after{content:'';display:block;height:100vh;flex:none}" });
-  await page.locator(".footer__phone").evaluate((phone, top) =>
-    scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" }), plate.y);
+  if (scene === "footer") {
+    await page.locator(".footer__phone").evaluate((phone, top) =>
+      scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" }), plate.y);
+    await expect(logo).toHaveAttribute("data-footer-contrast", "");
+  } else {
+    await page.locator("main").evaluate(main => {
+      const section = document.createElement("section");
+      section.style.cssText = "height:150vh;background:white";
+      main.prepend(section);
+      scrollTo({ top: scrollY + section.getBoundingClientRect().top + 140, behavior: "instant" });
+    });
+    await expect(logo).not.toHaveAttribute("data-footer-contrast", "");
+  }
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await expect(logo).toHaveAttribute("data-footer-contrast", "");
   // Touch scrolling can move the page before the main thread gets its next frame.
   await page.evaluate(() => { window.holdWordmarkScroll = true; });
   const crop = { x: Math.ceil(plate.x + 5), y: 0, width: Math.floor(plate.width - 10), height: Math.ceil(plate.y + plate.height + 80) };
@@ -42,9 +52,8 @@ test("the footer keeps the wordmark legible during compositor scrolling without 
     expect(ink.length, "visible letter strokes").toBeGreaterThan(crop.width * .6);
     expect(Math.max(...ink) - Math.min(...ink), "letters span the plate").toBeGreaterThan(crop.width * .6);
   }
-  await info.attach("footer-scroll", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
-  await expect(page.locator("[data-wordmark-paint]")).toHaveCount(0);
-  await page.addStyleTag({ content: ".header-logo{visibility:hidden} [data-wordmark-paint]{background-image:none!important;-webkit-text-fill-color:currentColor!important}" });
+  await info.attach(scene + "-scroll", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await page.addStyleTag({ content: ".header-logo{visibility:hidden}" });
   for (const { top, actual } of frames) {
     await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
     const reference = await captured();
@@ -64,23 +73,11 @@ test("the footer keeps the wordmark legible during compositor scrolling without 
   }
 });
 
-test("overlapping text changes color when the browser only supports legacy RGB colors", async ({ page }) => {
+test("the logo inverts only overlapping type and dark UI, including where both cross a photograph", async ({ page }) => {
   await page.addInitScript(() => {
     const supports = CSS.supports.bind(CSS);
-    CSS.supports = (...args) => {
-      if (args.some(arg => arg.includes("rgb(from"))) return false;
-      return supports(...args);
-    };
+    CSS.supports = (...args) => !args.some(arg => arg.includes("rgb(from")) && supports(...args);
   });
-  await page.goto("/", { waitUntil: "networkidle" });
-  const title = page.locator(".hero__title span").last();
-  await title.evaluate(el => scrollTo({ top: scrollY + el.getBoundingClientRect().top - 18, behavior: "instant" }));
-  await expect(title).toHaveAttribute("data-wordmark-paint", "text");
-  await expect.poll(() => title.evaluate(el => getComputedStyle(el).backgroundImage))
-    .toMatch(/linear-gradient\(rgb\(0, 0, 0\)/);
-});
-
-test("the logo inverts only overlapping type and dark UI, including where both cross a photograph", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
   // Wait for the header to hydrate before inserting a scene into the page.
@@ -126,11 +123,9 @@ test("the logo inverts only overlapping type and dark UI, including where both c
       });
     }
     await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
-    const text = page.locator(top === 47 ? "#wordmark-scene h2 a" : "#wordmark-scene h2");
-    await expect(text).toHaveAttribute("data-wordmark-paint", "text");
     const displayed = await sample();
     // Read the original page glyphs at precisely the same location.
-    const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important} [data-wordmark-paint] {transition:none!important;background-image:none!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important}" });
+    const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important}" });
     await expect(page.getByRole("banner")).toHaveCSS("opacity", "0");
     const backdrop = await sample();
     await unpaint.evaluate(style => style.remove());

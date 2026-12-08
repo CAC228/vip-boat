@@ -1,142 +1,145 @@
-// Paint the page ink at its source so photographs still show through the SVG cutout.
-const media = "picture,img,video,iframe,canvas,svg,dialog,script,style,.photo";
+// The only pixels we change belong to a small, fixed canvas below the letter cutouts.
+const photographic = "picture,img,video,iframe,canvas,svg,.photo";
+const overlaps = (a: DOMRect, b: DOMRect) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
-function contrastColor(color: string, surface = false) {
-  const rgba = color.match(/^rgba?\(([\d.,\s/]+)\)$/)?.[1].trim().split(/[\s,/]+/).map(Number);
-  if (!rgba) return "";
-  const [red, green, blue, alpha = 1] = rgba;
-  if (surface) {
-    if (alpha < .85) return "";
-    // Let photos cover the ink naturally. Only solid paper needs a legible fill.
-    if (Math.min(red, green, blue) >= 210) return "var(--ink)";
-    if (Math.max(red, green, blue) > 64) return "";
-  }
-  // A full inverse of a dark panel would disappear into the white plate.
-  const brightness = surface ? .45 : 1;
-  const rgb = [red, green, blue].map(channel => Math.round((255 - channel) * brightness));
-  return `rgba(${rgb.join(", ")}, ${alpha})`;
+function rgb(value: string) {
+  return value.match(/^rgba?\(([\d.,\s/]+)\)$/)?.[1].trim().split(/[\s,/]+/).map(Number);
 }
 
-type Brush = { color: string; clip: "text" | "border-box"; position: string; size: string };
+function inverse(channels: number[], strength = 1) {
+  return `rgba(${channels.slice(0, 3).map(v => Math.round((255 - v) * strength)).join(",")},${channels[3] ?? 1})`;
+}
 
-function brushesFor(element: HTMLElement, area: DOMRect, textInk: string, surface: string): Brush[] {
-  const ink: Brush[] = [];
-  const background: Brush[] = [];
-  let advance = 0;
-  // An inline link can wrap. Its decoration is laid out in one strip, then sliced across lines.
-  for (const line of element.getClientRects()) {
-    const left = Math.max(line.left, area.left), right = Math.min(line.right, area.right);
-    const top = Math.max(line.top, area.top), bottom = Math.min(line.bottom, area.bottom);
-    if (left < right && top < bottom) {
-      const position = `${advance + left - line.left}px ${top - line.top}px`;
-      const size = `${right - left}px ${bottom - top}px`;
-      if (textInk) ink.push({ color: textInk, clip: "text", position, size });
-      if (surface) background.push({ color: surface, clip: "border-box", position, size });
-    }
-    advance += line.width;
+function paintWords(ctx: CanvasRenderingContext2D, node: Text, style: CSSStyleDeclaration, plate: DOMRect) {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  if (!overlaps(range.getBoundingClientRect(), plate)) return;
+  const color = rgb(style.color);
+  if (!color) return;
+  ctx.fillStyle = inverse(color);
+  ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
+  const metrics = ctx.measureText("Hg");
+  const ascent = metrics.fontBoundingBoxAscent, descent = metrics.fontBoundingBoxDescent;
+  for (const match of node.data.matchAll(/\S+/gu)) {
+    const start = match.index;
+    range.setStart(node, start);
+    range.setEnd(node, start + match[0].length);
+    const rects = range.getClientRects();
+    if (rects.length > 1) {
+      // A word broken by overflow-wrap can occupy several lines.
+      let offset = start;
+      for (const ch of match[0]) {
+        range.setStart(node, offset);
+        offset += ch.length;
+        range.setEnd(node, offset);
+        draw(ch, range.getBoundingClientRect());
+      }
+    } else if (rects.length) draw(match[0], rects[0]);
   }
-  if (!ink.length && !background.length) return [];
-  if (textInk) ink.push({ color: "currentColor", clip: "text", position: "0 0", size: "100% 100%" });
-  // The last layer sets the clip for the element's original background color.
-  return [...ink, ...background, { color: "", clip: "border-box", position: "0 0", size: "auto" }];
+  function draw(word: string, rect: DOMRect) {
+    if (!overlaps(rect, plate)) return;
+    if (style.textTransform === "uppercase") word = word.toUpperCase();
+    if (style.textTransform === "lowercase") word = word.toLowerCase();
+    ctx.fillText(word, rect.left, rect.top + (rect.height + ascent - descent) / 2);
+  }
 }
 
 export function trackWordmarkContrast(logo: HTMLElement) {
-  if (!CSS.supports("background-clip", "text") && !CSS.supports("-webkit-background-clip", "text")) return;
-  const relativeColors = CSS.supports("color", "rgb(from white calc(255 - r) g b)");
-  const roots = document.querySelectorAll<HTMLElement>("main, footer");
-  const footer = document.querySelector("footer.footer");
-  const active = new Set<HTMLElement>();
+  const canvas = logo.querySelector("canvas");
+  const display = canvas?.getContext("2d");
+  // A canvas in the wordmark inherits its tracking in Blink. Measure page text independently.
+  const buffer = document.createElement("canvas");
+  const ctx = buffer.getContext("2d");
+  if (!canvas || !display || !ctx) return;
+  const roots = Array.from(document.querySelectorAll<HTMLElement>("main, footer"));
+  const footer = roots.find(el => el.matches("footer.footer"));
   let frame = 0;
-
-  function clear(element: HTMLElement) {
-    element.removeAttribute("data-wordmark-paint");
-    for (const prop of ["--wm-images", "--wm-clips", "--wm-positions", "--wm-sizes"]) {
-      element.style.removeProperty(prop);
-    }
-  }
-
+  let live = true;
   function paint() {
     frame = 0;
-    const plate = logo.getBoundingClientRect();
-    const footerBox = footer?.getBoundingClientRect();
-    const onFooter = !!footerBox && footerBox.top < plate.bottom && footerBox.bottom > plate.top;
-    logo.toggleAttribute("data-footer-contrast", onFooter);
-    if (onFooter) {
-      // The compositor can scroll the footer while JS is idle. Keep all ink on the fixed plate.
-      active.forEach(clear);
-      active.clear();
-      logo.toggleAttribute("data-cutout-ready", true);
-      return;
+    if (!canvas || !display || !ctx) return;
+    const plate = canvas.getBoundingClientRect();
+    if (!plate.width || !plate.height) return;
+    const scale = window.devicePixelRatio || 1;
+    const w = Math.round(plate.width * scale), h = Math.round(plate.height * scale);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = buffer.width = w;
+      canvas.height = buffer.height = h;
     }
-    // Keep the entire paint window behind the opaque rim, including at fractional zoom.
-    const inset = 5;
-    const area = new DOMRect(plate.left + inset, plate.top + inset, plate.width - 2 * inset, plate.height - 2 * inset);
-    const next = new Map<HTMLElement, { text: boolean; brushes: Brush[] }>();
-
-    function visit(element: HTMLElement) {
-      if (element.matches(media)) return;
-      const rect = element.getBoundingClientRect();
-      if (rect.width && rect.height) {
-        if (rect.right <= area.left || rect.left >= area.right || rect.bottom <= area.top || rect.top >= area.bottom) return;
-        const style = getComputedStyle(element);
-        if (active.has(element) || style.backgroundImage === "none") {
-          const hasText = Array.from(element.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
-          let textInk = "";
-          if (hasText) textInk = relativeColors ? "var(--wm-negative)" : contrastColor(style.color);
-          const surface = contrastColor(style.backgroundColor, true);
-          if (textInk || surface) {
-            const brushes = brushesFor(element, area, textInk, surface);
-            if (brushes.length) next.set(element, { text: Boolean(textInk), brushes });
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, w, h);
+    const footerBox = footer?.getBoundingClientRect();
+    const onFooter = Boolean(footerBox && overlaps(footerBox, plate));
+    logo.toggleAttribute("data-footer-contrast", onFooter);
+    if (!onFooter) {
+      ctx.scale(w / plate.width, h / plate.height);
+      ctx.translate(-plate.left, -plate.top);
+      const ink = getComputedStyle(logo).color;
+      const draw = (element: Element, box: DOMRect, style: CSSStyleDeclaration) => {
+        if (style.visibility !== "visible" || style.opacity === "0") return;
+        const { left, top, width, height } = box;
+        if (element.matches(photographic)) { ctx.clearRect(left, top, width, height); return; }
+        const color = rgb(style.backgroundColor);
+        if (style.backgroundImage !== "none") ctx.clearRect(left, top, width, height);
+        else if (color && (color[3] ?? 1) >= .85) {
+          const channels = color.slice(0, 3);
+          if (Math.min(...channels) >= 210 || Math.max(...channels) <= 64) {
+            ctx.fillStyle = Math.min(...channels) >= 210 ? ink : inverse(color, .45);
+            ctx.fillRect(left, top, width, height);
+          } else ctx.clearRect(left, top, width, height);
+        }
+        ctx.save();
+        if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+          ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
+        }
+        const children = [];
+        for (const child of element === document.body ? roots : element.childNodes) {
+          if (child instanceof Text) {
+            if (child.data.trim()) paintWords(ctx, child, style, plate);
+          } else if (child instanceof Element && !child.matches("dialog,script,style")) {
+            const rect = child.getBoundingClientRect();
+            const childStyle = overlaps(rect, plate) || !rect.width && !rect.height ? getComputedStyle(child) : null;
+            if (childStyle && (overlaps(rect, plate) || childStyle.display === "contents"))
+              children.push({ child, rect, style: childStyle, order: Number.parseInt(childStyle.zIndex) || 0 });
           }
         }
-      } else if (getComputedStyle(element).display !== "contents") {
-        return;
-      }
-      for (const child of element === document.body ? roots : element.children) {
-        if (child instanceof HTMLElement) visit(child);
-      }
+        for (const item of children.sort((a, b) => a.order - b.order)) draw(item.child, item.rect, item.style);
+        ctx.restore();
+      };
+      draw(document.body, document.body.getBoundingClientRect(), getComputedStyle(document.body));
     }
-
-    visit(document.body);
-    // Finish all layout reads before updating paint-only custom properties.
-    for (const element of active) {
-      if (!next.has(element)) clear(element);
-    }
-    active.clear();
-    for (const [element, { text, brushes }] of next) {
-      active.add(element);
-      element.dataset.wordmarkPaint = text ? "text" : "surface";
-      element.style.setProperty("--wm-images", brushes.map(b => b.color ? `linear-gradient(${b.color}, ${b.color})` : "none").join(","));
-      element.style.setProperty("--wm-clips", brushes.map(b => b.clip).join(","));
-      element.style.setProperty("--wm-positions", brushes.map(b => b.position).join(","));
-      element.style.setProperty("--wm-sizes", brushes.map(b => b.size).join(","));
-    }
-    logo.toggleAttribute("data-cutout-ready", true);
+    display.clearRect(0, 0, w, h);
+    if (!onFooter) display.drawImage(buffer, 0, 0);
+    logo.setAttribute("data-cutout-ready", "");
   }
-
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(paint);
+    if (live && !frame) frame = requestAnimationFrame(paint);
   }
   const sizes = new ResizeObserver(schedule);
   sizes.observe(logo);
-  const content = new MutationObserver(schedule);
+  const changes = new MutationObserver(schedule);
   for (const root of roots) {
     sizes.observe(root);
-    content.observe(root, { subtree: true, childList: true, characterData: true, attributeFilter: ["class", "open", "hidden"] });
+    changes.observe(root, { subtree: true, childList: true, characterData: true, attributeFilter: ["class", "style", "open", "hidden"] });
     root.addEventListener("transitionend", schedule);
+    root.addEventListener("load", schedule, true);
   }
   window.addEventListener("scroll", schedule, { passive: true, capture: true });
   window.addEventListener("resize", schedule);
+  void document.fonts.ready.then(schedule);
   schedule();
   return () => {
+    live = false;
     window.removeEventListener("scroll", schedule, true);
     window.removeEventListener("resize", schedule);
     sizes.disconnect();
-    roots.forEach(root => root.removeEventListener("transitionend", schedule));
-    content.disconnect();
+    changes.disconnect();
+    for (const root of roots) {
+      root.removeEventListener("transitionend", schedule);
+      root.removeEventListener("load", schedule, true);
+    }
     cancelAnimationFrame(frame);
-    active.forEach(clear);
     logo.removeAttribute("data-cutout-ready");
     logo.removeAttribute("data-footer-contrast");
   };

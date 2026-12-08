@@ -75,7 +75,7 @@ test("the letters reveal a photograph without an outline and stay filled on plai
     el.style.backgroundColor = "white";
     el.classList.add("paper");
   });
-  await expect(swatch).toHaveAttribute("data-wordmark-paint", "surface");
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const white = await sharp(await logo.screenshot()).removeAlpha().raw().toBuffer();
   const { width, height, channels } = first.info;
   let paper = 0, outline = 0, filled = 0;

@@ -97,6 +97,7 @@ export function Header({ language, site }: { language: Language; site: Pick<type
 
           <Link href={localized(language)} ref={logo} className="logo header-logo" aria-label={site.name} prefetch={false}>
             <span className="header-logo__label" aria-hidden="true">{site.name}</span>
+            <canvas className="header-logo__contrast" aria-hidden="true" />
             <svg className="header-logo__plate" aria-hidden="true" focusable="false">
               <defs>
                 <mask id="vip-boat-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">

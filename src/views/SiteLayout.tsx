@@ -13,6 +13,18 @@ import { origin } from "@/lib/metadata";
 
 export const metadata: Metadata = { metadataBase: origin };
 const fontPreload = { as: "font", type: "font/woff2", crossOrigin: "anonymous" } as const;
+// Preserve the user gesture if a visitor presses play before React has hydrated.
+const earlyMedia = `document.addEventListener("click",function(event){
+  var button=event.target.closest && event.target.closest("[data-media-start]");
+  var host=button && button.closest("[data-media-boot]");
+  if(!host) return;
+  var player=host.querySelector("video,iframe");
+  if(!player) return;
+  event.stopImmediatePropagation();
+  host.setAttribute("data-media-started","");
+  if(!player.hasAttribute("src")) player.src=player.dataset.src;
+  if(player.tagName==="VIDEO") player.play().catch(function(){});
+},true);`;
 
 export default async function SiteLayout({ children, language }: { children: React.ReactNode; language: Language }) {
   await connection();
@@ -22,6 +34,7 @@ export default async function SiteLayout({ children, language }: { children: Rea
   return (
     <html lang={language === "zh" ? "zh-Hans" : language}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: earlyMedia }} />
         <a className="skip-link" href="#main-content">{interfaceText[language].skip}</a>
         <EnquireProvider language={language}>
           <Header language={language} site={{ name, phone, phoneHref, socials }} />

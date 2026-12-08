@@ -7,7 +7,8 @@ export async function GET(request: Request) {
   const denied = await authorize(request);
   if (denied) return denied;
   const params = new URL(request.url).searchParams;
-  try { return Response.json(params.has("page") ? await uploadPage(params.get("page")) : { items: await listUploads() }, { headers }); }
+  const query = params.get("q") || "";
+  try { return Response.json(params.has("page") ? await uploadPage(params.get("page"), query) : { items: await listUploads(query) }, { headers }); }
   catch (error) { const f = problem(error); return Response.json({ error: f.message }, { status: f.status, headers }); }
 }
 export async function POST(request: Request) {

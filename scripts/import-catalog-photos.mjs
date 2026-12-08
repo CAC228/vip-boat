@@ -164,3 +164,4 @@ for (const [file, contents] of [["imported-images.json", ordered], ["imported-do
 }
 console.log("Verified", pdfUrls.length, "PDF menus.");
 console.log("Available:", index.size - missing.size, "photographs. Unavailable at the source:", missing.size);
+await import("./index-catalog-media.mjs");

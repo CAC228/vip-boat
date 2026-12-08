@@ -33,8 +33,8 @@ function Icon({ name }: { name: keyof typeof icons }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>;
 }
 
-export function InlineVideo({ player, src, title, language, onReady, onError }: {
-  player: RefObject<HTMLVideoElement | null>; src: string; title: string; language: Language; onReady: () => void; onError: () => void;
+export function InlineVideo({ player, src, standby = false, title, language, onReady, onError }: {
+  player: RefObject<HTMLVideoElement | null>; src: string; standby?: boolean; title: string; language: Language; onReady: () => void; onError: () => void;
 }) {
   const [narrow, setNarrow] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -54,6 +54,10 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
   const compact = narrow && !fullscreen;
   const copy = labels[language];
   const separateUrl = position >= 1 && !src.includes("#") ? src + "#t=" + Math.floor(position) : src;
+  useLayoutEffect(() => {
+    const video = player.current;
+    if (!standby && video && video.getAttribute("src") !== src) video.src = src;
+  }, [player, src, standby]);
 
   const showControls = useCallback(() => {
     clearTimeout(timer.current);
@@ -92,8 +96,13 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
   }, [compact, settingsOpen]);
 
   useLayoutEffect(() => {
-    const video = player.current;
+    const video: VideoElement | null = player.current;
     if (!video || typeof ResizeObserver === "undefined") return;
+    setPaused(video.paused);
+    setDuration(Number.isFinite(video.duration) ? video.duration : 0);
+    setMuted(video.muted || video.volume === 0);
+    setSpeed(video.playbackRate);
+    setCanExpand(document.fullscreenEnabled || Boolean(video.webkitSupportsFullscreen && video.webkitEnterFullscreen));
     const sizeChanged = () => {
       setNarrow(video.clientWidth > 0 && video.clientWidth < 480);
       setPosition(video.currentTime);
@@ -167,7 +176,7 @@ export function InlineVideo({ player, src, title, language, onReady, onError }: 
   }
 
   return <>
-    <video ref={player} src={src} aria-label={title} controls={!compact} playsInline preload="none"
+    <video ref={player} data-src={src} suppressHydrationWarning aria-label={title} controls={!compact} playsInline preload="none"
       onLoadedData={onReady} onPlay={syncPlayback} onPlaying={() => { onReady(); syncPlayback(); }}
       onPause={syncPlayback} onEnded={syncPlayback} onError={onError}
       onLoadedMetadata={event => {
