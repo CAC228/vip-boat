@@ -1,14 +1,20 @@
 import { readSite } from "@/lib/content";
 import { Photo } from "./Photo";
 import { MediaCarousel } from "./MediaCarousel";
+import { heroMediaType, heroPoster } from "@/lib/hero-media";
 
 export async function Hero() {
   const site = await readSite();
+  const valid = site.heroPhotos.filter(asset => heroMediaType(asset));
+  const slides = valid.length ? valid : ["hero"];
+  const videos = slides.map(asset => heroMediaType(asset) === "video" ? asset : null);
+  const poster = heroPoster(slides);
   return (
     <section className="hero hero--carousel">
       <div className="hero__media">
-        <MediaCarousel label="Флот Vip Boat" autoplay frames={site.heroPhotos.map((asset, index) =>
-          <Photo key={asset} src={asset} sizes="100vw" priority={index === 0} />
+        <MediaCarousel label="Флот Vip Boat" autoplay backgroundVideos={videos} fallback={<Photo src="hero" sizes="100vw" priority />}
+          frames={slides.map((asset, index) =>
+          <Photo key={asset} src={videos[index] ? poster : asset} sizes="100vw" priority={index === 0} />
         )} />
       </div>
       <div className="hero__content">

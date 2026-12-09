@@ -23,7 +23,10 @@ const earlyMedia = `document.addEventListener("click",function(event){
   event.stopImmediatePropagation();
   host.setAttribute("data-media-started","");
   if(!player.hasAttribute("src")) player.src=player.dataset.src;
-  if(player.tagName==="VIDEO") player.play().catch(function(){});
+  if(player.tagName==="VIDEO"){
+    if(player.classList.contains("hero__video")) player.addEventListener("playing",function(){player.dataset.visible="";},{once:true});
+    player.play().catch(function(){});
+  }
 },true);`;
 
 export default async function SiteLayout({ children, language }: { children: React.ReactNode; language: Language }) {

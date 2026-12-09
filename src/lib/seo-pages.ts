@@ -7,6 +7,7 @@ import { showcaseText } from "@/data/showcase-copy";
 import { enquiryText } from "@/data/enquiries";
 import { fleetContent, vesselRows, editorialRows, readSite, partnerRows, readMediaSettings } from "./content";
 import { sourceSeo } from "./imported-catalog";
+import { heroPoster } from "./hero-media";
 
 export const origin = new URL(process.env.VIP_BOAT_SITE_URL || "https://rentmarine.ru");
 
@@ -26,7 +27,7 @@ export const pageInfo = cache(async (language: Language, path: string): Promise<
   if (path === "/") {
     const site = await readSite();
     const text = language === "ru" ? { title: site.heroTitle.join(" "), description: site.heroText } : internationalHome[language];
-    return { name: text.title, description: text.description, image: site.heroPhotos[0] };
+    return { name: text.title, description: text.description, image: heroPoster(site.heroPhotos) };
   }
   const paged = /^\/([a-z0-9-]+)\?page=([1-9]\d*)$/.exec(path);
   const [section, slug, sub] = paged ? [paged[1]] : path.slice(1).split("/");

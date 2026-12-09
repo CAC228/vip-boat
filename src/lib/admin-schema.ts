@@ -3,6 +3,7 @@ import { documents } from "@/data/editorial";
 import { vesselFilters } from "@/data/fleet-filters";
 import { publicMediaUrl, httpsUrl, videoSource } from "./media-urls";
 import { responsivePhoto } from "./media";
+import { heroMediaType } from "./hero-media";
 import { inSeason, seasonNames } from "./vessel-rates";
 
 z.config(z.locales.ru());
@@ -297,7 +298,8 @@ export const siteSchema = z.strictObject({
   socials: z.array(z.strictObject({ label: required(50), href: link.refine((v) => !!httpsUrl(v)) })).max(15),
   heroTitle: z.tuple([required(100), required(200)]),
   heroText: required(500),
-  heroPhotos: nonemptyPhotos,
+  heroPhotos: z.array(required(1500).refine(v => !!heroMediaType(v),
+    "Укажите одно изображение или прямую ссылку на MP4/WebM. Проверьте конец ссылки.")).min(1, "Добавьте хотя бы один кадр.").max(100),
 });
 export const leadUpdate = z
   .strictObject({ status: z.enum(["new", "in_progress", "done", "cancelled"]), note: text(4000) })

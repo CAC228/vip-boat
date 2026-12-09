@@ -18,6 +18,20 @@ export const editorScript = `document.addEventListener("click", event => {
     (next?.querySelector("summary, input:not([type=hidden]), textarea") || editor.querySelector("button[data-editor-action='add']")).focus();
   }
 });
+document.addEventListener("paste", event => {
+  const field = event.target;
+  if (!field.matches?.("textarea[data-hero-slides]")) return;
+  const url = event.clipboardData?.getData("text/plain").trim();
+  const newline = String.fromCharCode(10);
+  if (!url || !(url.startsWith("/") || url.toLowerCase().startsWith("https://")) || url.includes(newline) || url.includes(String.fromCharCode(13))) return;
+  const { value, selectionStart: start, selectionEnd: end } = field;
+  if (value.slice(start, end).includes(newline)) return;
+  const lineStart = value.slice(0, start).lastIndexOf(newline) + 1;
+  const nextLine = value.indexOf(newline, end);
+  event.preventDefault();
+  field.setRangeText(url, lineStart, nextLine < 0 ? value.length : nextLine, "end");
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+});
 let firstInvalid = null;
 document.addEventListener("invalid", event => {
   if (firstInvalid) {

@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { restoreHeroSlide } from "./hero-media";
 import { fleetSections, fleet, type FleetSection, type RentalVessel } from "@/data/rental";
 import { mediaExamples, partnerExamples, sailingExamples, vesselExamples } from "@/data/showcase";
 import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
@@ -148,7 +149,7 @@ export const readSite = cache(async () => {
     heroTitle: site.heroTitle, heroText: "Прогулки с капитаном по Петербургу, Неве и Финскому заливу.",
     heroPhotos: ["hero", "meridian-381", "alta"],
   });
-  return { ...site, ...config, phoneHref: "tel:" + config.phone.replace(/[^+0-9]/g, "") };
+  return { ...site, ...config, heroPhotos: config.heroPhotos.map(restoreHeroSlide), phoneHref: "tel:" + config.phone.replace(/[^+0-9]/g, "") };
 });
 
 export const findVessel = cache(async (section: FleetSection, slug: string) =>
