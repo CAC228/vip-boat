@@ -31,8 +31,34 @@ async function cardLayout(page, path) {
 test("the same yacht has the catalog dimensions and cover on the home and related lists", async ({ page }) => {
   const catalog = await cardLayout(page, "/arenda-yachty");
   expect(catalog.crop).toBe("cover");
+  if (page.viewportSize().width === 1440) expect(catalog.cover).toEqual([334, 180]);
   for (const path of ["/", "/arenda-yachty/kalifornia-62"]) {
     expect(await cardLayout(page, path)).toEqual(catalog);
+  }
+});
+
+test("the first six rental photographs fit in two rows on a laptop at normal zoom", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The compact grid uses one or two columns.");
+  for (const [width, height] of [[1280, 720], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    for (const catalog of ["arenda-yachty", "arenda-catera", "arenda-teplohoda"]) {
+      await page.goto("/" + catalog);
+      await page.evaluate(() => document.fonts.ready);
+      const covers = await page.locator(".catalog-results .card__media").evaluateAll(nodes =>
+        nodes.map(node => {
+          const { left, top, width, height, bottom } = node.getBoundingClientRect();
+          return { left, top, width, height, bottom };
+        }));
+      expect(covers).toHaveLength(6);
+      expect(Math.abs(covers[0].height - width / 8)).toBeLessThan(1);
+      for (let column = 0; column < 3; column++) {
+        expect(covers[column].top).toBe(covers[0].top);
+        expect(covers[column + 3].top).toBe(covers[3].top);
+        expect(covers[column + 3].left).toBe(covers[column].left);
+      }
+      expect(covers[3].top).toBeGreaterThan(covers[0].bottom);
+      expect(covers[3].bottom, catalog + " at " + width + "×" + height).toBeLessThanOrEqual(height);
+    }
   }
 });
 

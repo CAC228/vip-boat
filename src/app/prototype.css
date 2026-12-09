@@ -76,7 +76,7 @@ section[id], footer[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 .featured__tabs button:hover, .featured__tabs button.is-active { color: var(--ink); }
 
 .fleet-content { padding-top: clamp(12px, 1.5vw, 20px); }
-.fleet-nav { display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 4.5vw, 32px); border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.fleet-nav { display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 4.5vw, 32px); }
 .fleet-nav a { padding: 10px 0; border-bottom: 2px solid transparent; font-size: 15px; }
 .fleet-nav a[aria-current] { color: var(--accent-hover); border-color: var(--accent); }
 .estimate__fields label {
@@ -99,9 +99,7 @@ section[id], footer[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
   padding: 8px;
 }
 .estimate input { accent-color: var(--accent); }
-.fleet-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0; color: var(--ink-soft); font-size: 14px; }
-.fleet-summary a { margin-inline-start: auto; }
-.fleet-summary small { flex-basis: 100%; }
+.fleet-summary { margin: 0; color: var(--ink-soft); font-size: 14px; }
 .fleet-empty { padding: 42px 0; }
 .fleet-empty p { margin-top: 6px; }
 .fleet-card__specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; margin: 10px 0 0; font-size: 13px; }
