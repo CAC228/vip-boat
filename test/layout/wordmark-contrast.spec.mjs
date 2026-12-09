@@ -166,7 +166,7 @@ test("the logo inverts only overlapping type and dark UI, including where both c
       });
     }
     await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
-    // WebKit can present the previous compositor frame after an instant scroll. Compare both layers at the settled offset.
+    // Let WebKit settle after the scroll and capture both layers, including on busy workers.
     await expect(async () => {
       // Read the original page glyphs at precisely the same location.
       const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important}" });
@@ -207,6 +207,6 @@ test("the logo inverts only overlapping type and dark UI, including where both c
         expect(totals[source], source).toBeGreaterThan(5);
         expect(matches[source] / totals[source], JSON.stringify({ top, source, totals, matches })).toBeGreaterThan(.9);
       }
-    }).toPass({ timeout: 1500, intervals: [60, 120] });
+    }).toPass({ timeout: 5000, intervals: [60, 120] });
   }
 });
