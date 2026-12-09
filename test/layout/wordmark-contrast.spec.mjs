@@ -123,43 +123,47 @@ test("the logo inverts only overlapping type and dark UI, including where both c
       });
     }
     await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
-    const displayed = await sample();
-    // Read the original page glyphs at precisely the same location.
-    const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important}" });
-    await expect(page.getByRole("banner")).toHaveCSS("opacity", "0");
-    const backdrop = await sample();
-    await unpaint.evaluate(style => style.remove());
-    const { width, height, channels } = reference.info;
-    const totals = { photo: 0, surface: 0, text: 0 };
-    const matches = { ...totals };
-    for (let y = 2; y < height - 2; y++) {
-      for (let x = 2; x < width - 2; x++) {
-        const i = (y * width + x) * channels;
-        // Two opposite backgrounds distinguish a fully open letter from its anti-aliased rim.
-        if (reference.data.readUIntBE(i, 3) !== solid || lightReference.data.readUIntBE(i, 3) !== (0xffffff ^ solid)) continue;
-        if (Math.abs(x - width / 2) < 4) continue;
-        const raw = backdrop.data.readUIntBE(i, 3);
-        const observed = displayed.data.readUIntBE(i, 3);
-        if (raw !== solid && raw !== 0xffffff) continue;
-        if ([i - channels, i + channels, i - width * channels, i + width * channels]
-          .some(adjacent => backdrop.data.readUIntBE(adjacent, 3) !== raw)) continue;
-        const source = raw === 0xffffff ? "text" : x < width / 2 ? "photo" : "surface";
-        totals[source]++;
-        if (source === "surface") {
-          const r = observed >> 16, g = (observed >> 8) & 255, b = observed & 255;
-          // A dark teal surface becomes warm ink with at least 4.5:1 contrast on white.
-          if (r > g && g > b && b > (solid & 255) && r <= 118) matches.surface++;
-          continue;
+    // WebKit can present the previous compositor frame after an instant scroll. Compare both layers at the settled offset.
+    await expect(async () => {
+      // Read the original page glyphs at precisely the same location.
+      const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important}" });
+      await expect(page.getByRole("banner")).toHaveCSS("opacity", "0");
+      const backdrop = await sample();
+      await unpaint.evaluate(style => style.remove());
+      await expect(page.getByRole("banner")).toHaveCSS("opacity", "1");
+      const displayed = await sample();
+      const { width, height, channels } = reference.info;
+      const totals = { photo: 0, surface: 0, text: 0 };
+      const matches = { ...totals };
+      for (let y = 2; y < height - 2; y++) {
+        for (let x = 2; x < width - 2; x++) {
+          const i = (y * width + x) * channels;
+          // Two opposite backgrounds distinguish a fully open letter from its anti-aliased rim.
+          if (reference.data.readUIntBE(i, 3) !== solid || lightReference.data.readUIntBE(i, 3) !== (0xffffff ^ solid)) continue;
+          if (Math.abs(x - width / 2) < 4) continue;
+          const raw = backdrop.data.readUIntBE(i, 3);
+          const observed = displayed.data.readUIntBE(i, 3);
+          if (raw !== solid && raw !== 0xffffff) continue;
+          if ([i - channels, i + channels, i - width * channels, i + width * channels]
+            .some(adjacent => backdrop.data.readUIntBE(adjacent, 3) !== raw)) continue;
+          const source = raw === 0xffffff ? "text" : x < width / 2 ? "photo" : "surface";
+          totals[source]++;
+          if (source === "surface") {
+            const r = observed >> 16, g = (observed >> 8) & 255, b = observed & 255;
+            // A dark teal surface becomes warm ink with at least 4.5:1 contrast on white.
+            if (r > g && g > b && b > (solid & 255) && r <= 118) matches.surface++;
+            continue;
+          }
+          const expected = source === "photo" ? solid : 0xffffff ^ raw;
+          if (Math.abs((observed >> 16) - (expected >> 16)) <= 3 &&
+              Math.abs((observed >> 8 & 255) - (expected >> 8 & 255)) <= 3 &&
+              Math.abs((observed & 255) - (expected & 255)) <= 3) matches[source]++;
         }
-        const expected = source === "photo" ? solid : 0xffffff ^ raw;
-        if (Math.abs((observed >> 16) - (expected >> 16)) <= 3 &&
-            Math.abs((observed >> 8 & 255) - (expected >> 8 & 255)) <= 3 &&
-            Math.abs((observed & 255) - (expected & 255)) <= 3) matches[source]++;
       }
-    }
-    for (const source of Object.keys(totals)) {
-      expect(totals[source], source).toBeGreaterThan(5);
-      expect(matches[source] / totals[source], JSON.stringify({ top, source, totals, matches })).toBeGreaterThan(.9);
-    }
+      for (const source of Object.keys(totals)) {
+        expect(totals[source], source).toBeGreaterThan(5);
+        expect(matches[source] / totals[source], JSON.stringify({ top, source, totals, matches })).toBeGreaterThan(.9);
+      }
+    }).toPass({ timeout: 1500, intervals: [60, 120] });
   }
 });
