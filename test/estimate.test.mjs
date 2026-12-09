@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultCalculator, estimateRental, nextRentalStart } from "../src/lib/estimate.ts";
+import { defaultCalculator, estimateRental, moscowRentalTime, nextRentalStart } from "../src/lib/estimate.ts";
 
 const vessel = { price: 23_000, capacity: 50, configuration: { banquet: 35, buffet: 50 } };
 const selection = { date: "2027-06-17", hour: 16, hours: 2, guests: 8, catering: "none", extras: [] };
 
 test("charters start at the next St Petersburg hour across days and years", () => {
+  assert.equal(moscowRentalTime(new Date("2026-12-31T20:59:59Z")).date, "2026-12-31");
+  assert.equal(moscowRentalTime(new Date("2026-12-31T21:00:00Z")).date, "2027-01-01");
   assert.deepEqual(nextRentalStart(new Date("2026-12-04T10:27:12Z")), { date: "2026-12-04", hour: 14 });
   assert.deepEqual(nextRentalStart(new Date("2026-12-31T20:45:00Z")), { date: "2027-01-01", hour: 0 });
   assert.deepEqual(nextRentalStart(new Date("2026-12-31T21:00:00Z")), { date: "2027-01-01", hour: 1 });

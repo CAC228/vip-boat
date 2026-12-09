@@ -1,3 +1,4 @@
+import { rentalYear } from "./fixtures/rental-dates.mjs";
 import assert from "node:assert/strict";
 import { chromium, webkit } from "@playwright/test";
 
@@ -8,7 +9,7 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
   const yacht = common + "/arenda-yachty";
   const sailing = common + "/arenda-parusnyh-yacht";
   const publicPricing = "/api/v1/pricing/";
-  const selection = { date: "2027-01-11", hour: 12, hours: 3, guests: 4, catering: "none", extras: [] };
+  const selection = { date: `${rentalYear}-01-11`, hour: 12, hours: 3, guests: 4, catering: "none", extras: [] };
   const first = await json(scoped);
   assert.equal(first.inherited, true);
   assert.equal((await call(common + "/unknown")).status, 404);
@@ -108,12 +109,12 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
     );
 
     const customer = await browser.newPage({ timezoneId: "America/Los_Angeles" });
-    await customer.clock.setFixedTime(new Date("2026-12-31T20:45:00Z"));
+    await customer.clock.setFixedTime(new Date(`${rentalYear - 1}-12-31T20:45:00Z`));
     await customer.goto(base + "/arenda-catera/demo-boat#estimate");
     const calc = customer.locator("#estimate-drawer");
     const hours = calc.getByLabel("Часов", { exact: true });
     assert.equal(await hours.inputValue(), "3");
-    assert.equal(await calc.locator("[name=date]").inputValue(), "2027-01-01");
+    assert.equal(await calc.locator("[name=date]").inputValue(), `${rentalYear}-01-01`);
     assert.equal(await calc.getByLabel("Начало", { exact: true }).inputValue(), "0");
     assert.doesNotMatch(await calc.locator(".estimate__header p").innerText(), /демонстрац|тестов|прототип/i);
     assert.deepEqual(await hours.locator("option").allTextContents(), ["3", "4", "5", "6"]);
@@ -191,11 +192,11 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
         timezoneId: "Asia/Shanghai",
         httpCredentials: { username: "admin", password },
       });
-      await mobile.clock.setFixedTime(new Date("2027-01-01T18:35:00Z"));
+      await mobile.clock.setFixedTime(new Date(`${rentalYear}-01-01T18:35:00Z`));
       await mobile.goto(base + "/en/arenda-catera/demo-boat#estimate");
       const mobileCalc = mobile.locator("#estimate-drawer");
       await mobileCalc.getByRole("checkbox", { name: /Onboard instructor/ }).waitFor();
-      assert.equal(await mobileCalc.locator("[name=date]").inputValue(), "2027-01-01");
+      assert.equal(await mobileCalc.locator("[name=date]").inputValue(), `${rentalYear}-01-01`);
       assert.equal(await mobileCalc.getByLabel("Departure", { exact: true }).inputValue(), "22");
       assert.doesNotMatch(await mobileCalc.locator(".estimate__header p").innerText(), /\b(demo|test|sample)\b/i);
       assert.equal(await mobileCalc.getByRole("checkbox", { name: /Photographer/ }).count(), 0);

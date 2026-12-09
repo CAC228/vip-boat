@@ -17,7 +17,7 @@ export const vesselExamples: VesselMedia[] = [
   {
     slug: "meridian-381", tags: ["river", "flybridge"], photos: [],
     previewVideo: assets + "meridian-preview.mp4", video: assets + "meridian-tour.mp4",
-    tourUrl: azimutTour, deckPlans: charismaPlans,
+    deckPlans: charismaPlans,
     pier: { name: "Крестовский остров, Южная дорога, 4", lat: 59.96668457, lon: 30.24732890 },
     pierVideo: pierFilm,
     descriptionBlocks: [{

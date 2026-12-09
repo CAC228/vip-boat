@@ -1,9 +1,10 @@
+import { rentalYear } from "./fixtures/rental-dates.mjs";
 import assert from "node:assert/strict";
 import { devices, webkit } from "@playwright/test";
 
 export async function verifyVesselRates({ base, password, call, json, version, restart }) {
   const path = "/api/admin/vessels/nord";
-  const trip = { date: "2027-05-09", hour: 19, hours: 2, guests: 4, catering: "none", extras: ["serving"] };
+  const trip = { date: `${rentalYear}-05-09`, hour: 19, hours: 2, guests: 4, catering: "none", extras: ["serving"] };
   const quote = (slug, selection = trip) => json("/api/v1/estimate", "POST", { slug, selection });
   const others = ["moulin-rouge", "meridian-381"];
   const before = await Promise.all(["nord", ...others].map(slug => quote(slug)));
@@ -33,8 +34,8 @@ export async function verifyVesselRates({ base, password, call, json, version, r
     await rates.getByRole("button", { name: "Добавить событие" }).click();
     const forum = rates.locator("[data-editor-row]").last();
     await forum.getByLabel("Название события").fill("Форум");
-    await forum.getByLabel("Первый день").fill("2027-06-03");
-    await forum.getByLabel("Последний день, если их несколько").fill("2027-06-05");
+    await forum.getByLabel("Первый день").fill(`${rentalYear}-06-03`);
+    await forum.getByLabel("Последний день, если их несколько").fill(`${rentalYear}-06-05`);
     await forum.getByLabel("Цена за час, ₽").fill("14000");
     assert.ok(await manager.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const save = async (expected = 303) => {
@@ -61,7 +62,7 @@ export async function verifyVesselRates({ base, password, call, json, version, r
     const actual = await quote("nord");
     assert.equal(actual.hire, 24000);
     assert.equal(actual.total, 29000);
-    for (const date of ["2027-06-03", "2027-06-04", "2027-06-05"]) {
+    for (const date of [`${rentalYear}-06-03`, `${rentalYear}-06-04`, `${rentalYear}-06-05`]) {
       assert.equal((await quote("nord", { ...trip, date })).hire, 28000);
     }
     assert.deepEqual(await Promise.all(others.map(slug => quote(slug))), before.slice(1));
@@ -93,7 +94,7 @@ export async function verifyVesselRates({ base, password, call, json, version, r
       { seasons: { ...rules.seasons, spring: { ...rules.seasons.spring, to: "02-30" } } },
       { seasons: { ...rules.seasons, spring: { ...rules.seasons.spring, to: "05-22" } } },
       { specialDates: [special, { ...special, label: "Другой тариф" }] },
-      { specialDates: [{ ...special, to: "2027-05-08" }] },
+      { specialDates: [{ ...special, to: `${rentalYear}-05-08` }] },
       { timeBand: { ...rules.timeBand, endHour: rules.timeBand.startHour } },
     ]) {
       const response = await call(path, "PATCH", { rentalRates: { ...rules, ...invalid } }, version(saved.revision));
@@ -104,7 +105,7 @@ export async function verifyVesselRates({ base, password, call, json, version, r
     await forum.getByRole("button", { name: "Удалить событие" }).click();
     await save();
     assert.equal((await json(path)).rentalRates.specialDates.length, 1);
-    assert.notEqual((await quote("nord", { ...trip, date: "2027-06-04" })).hire, 28000);
+    assert.notEqual((await quote("nord", { ...trip, date: `${rentalYear}-06-04` })).hire, 28000);
     await manager.goto(base + "/admin?boat=nord");
     await rates.getByLabel("Тарифы аренды").selectOption("category");
     await save();

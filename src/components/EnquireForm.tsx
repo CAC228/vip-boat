@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { consentDocuments, enquiryText } from "@/data/enquiries";
+import { consentDocuments, enquiryText, pastRentalDateText } from "@/data/enquiries";
 import { interfaceText, type Language } from "@/data/locale";
 import { rub } from "@/lib/img";
 import { visitCampaign } from "@/lib/campaign";
@@ -50,6 +50,11 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
     try {
       if (attempt.current.body !== body.toString()) attempt.current = { body: body.toString(), key: crypto.randomUUID() };
       const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json", "Idempotency-Key": attempt.current.key } });
+      if (quote && response.status === 422 && (await response.json()).code === "past_date") {
+        setError(pastRentalDateText[language]);
+        setPending(false);
+        return;
+      }
       if (quote && response.status === 409) {
         setError(labels.stale);
         setPending(false);

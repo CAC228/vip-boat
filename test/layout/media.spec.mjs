@@ -355,6 +355,8 @@ test("loading, failure and retry preserve the review frame", async ({ page }) =>
 test("the vessel gallery, tour and estimate fit the viewport and can be closed", async ({ page }) => {
   await page.route("https://3dmytour.ru/**", route => route.fulfill({ contentType: "text/html", body: "<title>Tour</title>" }));
   await open(page, meridian);
+  await expect(page.locator(".vessel-gallery__tour")).toHaveCount(0);
+  await open(page, "/arenda-yachty/azimut-62");
   for (const [trigger, selector] of [
     [".vessel-gallery__all", ".vessel-lightbox"],
     [".vessel-gallery__tour", ".vessel-tour"],

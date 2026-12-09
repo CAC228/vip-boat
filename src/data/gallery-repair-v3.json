@@ -1,0 +1,59 @@
+{
+  "kalifornia-62": {
+    "images": [
+      "kalifornia-62",
+      "kalifornia-62-salon",
+      "/media/catalog/925edf16d654e03c575584e8-1200x800.webp",
+      "/media/catalog/a6abcd2e0ee0b6e6ed20cb9a-1200x800.webp",
+      "/media/catalog/060bfc38a1b24d8e19c40d5a-1200x800.webp",
+      "/media/catalog/149ffaa82e8468069937a926-1200x800.webp",
+      "/media/catalog/703cd18f1c4731cbcb94b540-1440x960.webp",
+      "/media/catalog/f32dca04d1c274ad2f1b8190-1200x800.webp",
+      "/media/catalog/a99ac57ef06bc229b9f7ca33-1200x800.webp",
+      "/media/catalog/be0c347ec263159c446ce71f-1200x800.webp",
+      "/media/catalog/c2f608a0d94afe2759503396-1224x816.webp",
+      "/media/catalog/250dff699fae3931f9dd4143-1200x800.webp",
+      "/media/catalog/2f5200f1ffbb16bb3aa3f25a-1200x800.webp",
+      "/media/catalog/a66ae1bc20820b8b4320ecc5-1224x816.webp",
+      "/media/catalog/d49fe0bca22b829d9a4d6b21-1200x800.webp",
+      "/media/catalog/bf1f4b493f43cd23c558e661-1224x816.webp",
+      "/media/catalog/eafa90f5bd709cb94e3bc947-1200x800.webp",
+      "/media/catalog/f6ec7eb5e0c435c35ff552cf-1200x800.webp",
+      "/media/catalog/1a8feea25225b569fbc036da-1200x800.webp",
+      "/media/catalog/d0f5942fd1d24dfd6c686c08-1224x816.webp",
+      "/media/catalog/a4f3af6709326cbf9b6a4db0-1224x816.webp",
+      "/media/catalog/cf35adcf1b99961f3ff463b4-1200x800.webp",
+      "/media/catalog/1c415338d92406baa27a65d9-1280x853.webp",
+      "/media/catalog/8aec2229b0df48d476c4fed8-1280x852.webp",
+      "/media/catalog/24c226635a0d745f32bd9ae8-960x1440.webp"
+    ],
+    "interiorImages": [
+      "kalifornia-62-salon"
+    ]
+  },
+  "montferrand": {
+    "images": [
+      "montferrand",
+      "/media/catalog/a09402dae0006c74b30c996c-1100x733.webp",
+      "/media/catalog/5d506aeb60805de656189332-1100x733.webp",
+      "/media/catalog/f0ac7d957454d8f8f4064313-1100x733.webp",
+      "montferrand-salon",
+      "/media/catalog/554ffea8e215d17d19138007-1100x733.webp",
+      "/media/catalog/47f21baca4c6a7c24e4dbcb6-1100x733.webp",
+      "/media/catalog/c9982335c7c443c1bc959ba8-1100x733.webp",
+      "/media/catalog/c9fd59adaf9cc6518e7a5ea7-1100x733.webp",
+      "/media/catalog/4ee2e0f2ddcaa4c6f156559d-1100x733.webp",
+      "/media/catalog/0edb72ef4eaa9518257d991b-1100x733.webp",
+      "/media/catalog/356fd3f64334b3d8a4fc9c5c-1100x733.webp",
+      "/media/catalog/ddea8f79a50257b98245c9ad-1100x733.webp",
+      "/media/catalog/b87b32ff90b9896319263d69-1100x733.webp",
+      "/media/catalog/fb80636f8c6ce725a1254ce0-1100x733.webp",
+      "/media/catalog/a1b3404a3050ab41dc7ccaa4-1100x733.webp",
+      "/media/catalog/0618756666fb05fe02576de6-1100x733.webp",
+      "/media/catalog/180a3ca22a3207f5b6609ed6-733x1100.webp"
+    ],
+    "interiorImages": [
+      "montferrand-salon"
+    ]
+  }
+}

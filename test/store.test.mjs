@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { testDatabase } from "./postgres.mjs";
 import { moscowCruiseMedia } from "../src/data/showcase.ts";
+import repair from "../src/data/gallery-repair-v3.json" with { type: "json" };
 import { closeStore, record, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
 
 async function isolated(t) {
@@ -41,7 +42,7 @@ test("the upgrade supplies missing cruise materials once and preserves the edito
   await closeStore();
   // Restore the preceding schema with a real editorial record already present.
   await db.pool.query("DROP TABLE vip_boat_catalog_media");
-  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version=2");
+  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version>=2");
   await db.pool.query("DELETE FROM vip_boat_records WHERE key='index/catalog-media'");
   const saved = { slug: "sankt-peterburg-moskva", mediaMode: "shared", cabinPhoto: "/uploads/manager.webp", pier: { name: "Причал заказчика" } };
   await db.pool.query("INSERT INTO vip_boat_records VALUES($1,$2,7)", [key, saved]);
@@ -55,6 +56,41 @@ test("the upgrade supplies missing cruise materials once and preserves the edito
   await db.pool.query("UPDATE vip_boat_records SET payload = payload - 'cabinTour' WHERE key=$1", [key]);
   await closeStore();
   assert.equal((await record(key)).value.cabinTour, undefined);
+});
+
+test("v3 restores the two shortened galleries once and retires only the Meridian demo tour", async t => {
+  const { db } = await isolated(t);
+  const california = "catalog-vessels/kalifornia-62", legacy = "vessels/montferrand";
+  const custom = "catalog-vessels/montferrand", meridian = "catalog-vessels/meridian-381";
+  const managerPhoto = "/uploads/manager.webp", managerTour = "https://example.org/meridian";
+  await record(california);
+  await closeStore();
+  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version=3");
+  for (const [key, payload] of [
+    [california, { images: ["kalifornia-62", "kalifornia-62-salon"], interiorImages: ["kalifornia-62-salon"], price: 78900 }],
+    [legacy, { replacePhotos: true, photos: ["montferrand"], interiorPhotos: ["montferrand-salon"], video: "https://vkvideo.ru/video-232653947_456239024?list=old" }],
+    [custom, { images: [managerPhoto, "montferrand-salon", "montferrand"], interiorImages: [managerPhoto], video: "/uploads/manager.mp4", published: false }],
+    [meridian, { tourUrl: "https://3dmytour.ru/3d/azimut62s", video: "/uploads/own.mp4" }],
+    ["vessels/meridian-381", { tourUrl: managerTour }],
+  ]) await db.pool.query("INSERT INTO vip_boat_records VALUES($1,$2,7)", [key, payload]);
+  const restored = await record(california);
+  assert.deepEqual(restored.value.images, repair["kalifornia-62"].images);
+  assert.equal(restored.value.price, 78900);
+  assert.equal(restored.revision, 8);
+  assert.deepEqual((await record(legacy)).value.photos, repair.montferrand.images);
+  assert.match((await record(legacy)).value.video, /Монферран vip-boat\.mp4$/);
+  const editor = (await record(custom)).value;
+  assert.deepEqual(editor.images.slice(0, 3), [managerPhoto, "montferrand-salon", "montferrand"]);
+  assert.equal(new Set(editor.images).size, 19);
+  assert.deepEqual(editor.interiorImages, [managerPhoto]);
+  assert.equal(editor.published, false);
+  assert.equal(editor.video, "/uploads/manager.mp4");
+  assert.deepEqual((await record(meridian)).value, { video: "/uploads/own.mp4" });
+  assert.equal((await record("vessels/meridian-381")).value.tourUrl, managerTour);
+  await db.pool.query("UPDATE vip_boat_records SET payload=jsonb_set(payload,'{images}',$2) WHERE key=$1",
+    [california, JSON.stringify([managerPhoto])]);
+  await closeStore();
+  assert.deepEqual((await record(california)).value.images, [managerPhoto]);
 });
 
 test("legacy import rolls back, concurrent enquiries share one receipt and workers keep their leases", async t => {

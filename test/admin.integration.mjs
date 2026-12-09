@@ -1,3 +1,4 @@
+import { rentalYear } from "./fixtures/rental-dates.mjs";
 import assert from "node:assert/strict";
 import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
 import { verifySeoCatalog } from "./seo-catalog.mjs";
@@ -221,7 +222,7 @@ try {
   assert.equal(v.extras.find(s=>s.id==="decor").price,9123);
   assert.equal((await json("/api/admin/pricing/arenda-catera")).decor,9123);
   await json("/api/admin/pricing", "PATCH", { decor: 12345 }, version(v.revision));
-  const selection = { date: "2027-01-11", hour: 12, hours: 2, guests: 4, catering: "none", extras: ["decor"] };
+  const selection = { date: `${rentalYear}-01-11`, hour: 12, hours: 2, guests: 4, catering: "none", extras: ["decor"] };
   const quote = { slug: fields.slug, selection };
   const total = await json("/api/v1/estimate", "POST", quote);
   assert.equal(total.total, 26345);
@@ -239,6 +240,17 @@ try {
     utm_source: "local",
   };
   const retryHeaders = { "Idempotency-Key": randomUUID() };
+  const past = { ...quote, selection: { ...selection, date: "2001-01-01" } };
+  const countLeads = async () => (await database.pool.query("SELECT count(*) FROM vip_boat_records WHERE key LIKE 'leads/%'")).rows[0].count;
+  const countBefore = await countLeads();
+  assert.equal((await call("/api/v1/estimate", "POST", past)).status, 422);
+  const invalid = await call("/api/v1/enquiries", "POST", { ...input, estimate: past });
+  assert.equal(invalid.status, 422);
+  const invalidForm = await fetch(base + "/api/enquiries", { method: "POST", headers: { Accept: "application/json" },
+    body: new URLSearchParams({ name: input.name, contact: input.contact, privacy: "1", terms: "1", data: "1", estimate: JSON.stringify(past) }) });
+  assert.equal(invalidForm.status, 422);
+  assert.equal((await invalidForm.json()).code, "past_date");
+  assert.equal(await countLeads(), countBefore);
   testId = (await json("/api/v1/enquiries", "POST", input, retryHeaders, 201)).id;
   assert.equal(
     (await json("/api/v1/enquiries", "POST", input, retryHeaders, 201)).id,
