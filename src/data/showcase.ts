@@ -52,9 +52,19 @@ export const partnerExamples: Partner[] = [
     photos: [assets + "unity-group.webp"], menus: { banquet: storage + "unity.pdf" } },
 ];
 
+export const bocharovVideo = storage + "Аренда теплохода Политрук Бочаров в Санкт-Петербур.mp4";
 export const mediaExamples: MediaSettings = {
   social: assets + "meridian-tour.mp4",
   reviews: "https://yandex.ru/maps/org/spbkater_ru/192123962816/reviews/",
   cruisePhotos: ["/media/politruk-bocharov-800.webp", assets + "bocharov-deck.webp", "/media/politruk-bocharov-salon-800.webp"],
-  cruiseVideo: storage + "Аренда теплохода Политрук Бочаров в Санкт-Петербур.mp4",
+  cruiseVideo: bocharovVideo,
+};
+
+export const moscowCruiseMedia = {
+  cabinTour: azimutTour,
+  cabinPhoto: "azimut-62-salon",
+  video: bocharovVideo,
+  pier: { name: "Вариант посадки — Крестовский остров, Южная дорога, 4. Точный причал согласуют при бронировании.", lat: 59.9667882, lon: 30.2473904 },
+  pierVideo: pierFilm,
+  deckPlan: charismaPlans[1].photo,
 };

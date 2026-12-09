@@ -1,6 +1,6 @@
 "use client";
 
-import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import type { Language } from "@/data/locale";
 import { videoSource } from "@/lib/media-urls";
@@ -17,11 +17,17 @@ export type ExternalMediaHandle = { play: () => void };
 export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
   src: string; title: string; language?: Language; poster?: ReactNode; ref?: Ref<ExternalMediaHandle>;
 }) {
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle");
+  const [status, setStatus] = useState<"boot" | "idle" | "loading" | "ready" | "failed">("boot");
+  const host = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const source = videoSource(src);
   const copy = labels[language];
   const active = status === "loading" || status === "ready";
+  useLayoutEffect(() => {
+    if (!host.current?.hasAttribute("data-media-started")) { setStatus("idle"); return; }
+    const player = video.current;
+    setStatus(player?.error ? "failed" : player && !player.paused && player.readyState < 2 ? "loading" : "ready");
+  }, []);
 
   function play() {
     if (!source) return;
@@ -42,16 +48,20 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
   useImperativeHandle(ref, () => ({ play }));
   if (!source) return null;
   return (
-    <div className="external-media">
+    <div className="external-media" ref={host} data-media-boot={status === "boot" ? "" : undefined} suppressHydrationWarning>
       {status !== "ready" && poster && <div className="external-media__poster">{poster}</div>}
       {status === "loading" && <span className="media-carousel__loading" role="status">{copy.loading}</span>}
-      {active ? (
-        source.direct ? <InlineVideo player={video} src={source.src} title={title} language={language}
+      {(active || status === "boot") && (
+        source.direct ? <InlineVideo player={video} src={source.src} standby={status === "boot"} title={title} language={language}
           onReady={() => setStatus("ready")} onError={() => setStatus("failed")} /> :
-          <iframe src={source.src} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen onLoad={() => setStatus("ready")} />
-      ) : <div className="external-media__action">
+          <iframe data-src={source.src} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
+            suppressHydrationWarning ref={frame => {
+              if (frame && active && frame.getAttribute("src") !== source.src) frame.src = source.src;
+            }} onLoad={event => { if (event.currentTarget.hasAttribute("src")) setStatus("ready"); }} />
+      )}
+      {!active && <div className="external-media__action">
         {status === "failed" && <p role="alert">{copy.unavailable}</p>}
-        <button className="btn btn--solid" type="button" onClick={play}>{status === "failed" ? copy.retry : copy.play}</button>
+        <button className="btn btn--solid" type="button" data-media-start="" onClick={play}>{status === "failed" ? copy.retry : copy.play}</button>
       </div>}
     </div>
   );

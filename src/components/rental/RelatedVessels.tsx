@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "@/data/locale";
 
 const labels = {
@@ -9,23 +9,33 @@ const labels = {
   zh: ["上一组船只", "下一组船只"],
 };
 
+function visibleRange(list: HTMLUListElement, count: number) {
+  const first = list.firstElementChild;
+  if (!first) return null;
+  const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+  const stride = first.getBoundingClientRect().width + gap;
+  if (stride <= 0) return null;
+  const size = Math.min(count, Math.max(1, Math.round((list.clientWidth + gap) / stride)));
+  const start = Math.max(0, Math.min(count - size, Math.round(list.scrollLeft / stride)));
+  return { start, size };
+}
+
+function rangeLabel(start: number, size: number, count: number) {
+  return (start + 1) + (size > 1 ? "–" + (start + size) : "") + " / " + count;
+}
+
 export function RelatedVessels({ title, language, count, children }: {
   title: string; language: Language; count: number; children: ReactNode;
 }) {
   const rail = useRef<HTMLUListElement>(null);
-  const [range, setRange] = useState({ start: 0, size: Math.min(count, 3) });
-  useEffect(() => {
+  const [range, setRange] = useState<ReturnType<typeof visibleRange>>(null);
+  useLayoutEffect(() => {
     const list = rail.current;
     if (!list) return;
-    function measure() {
-      if (!list?.firstElementChild) return;
-      const gap = parseFloat(getComputedStyle(list).columnGap);
-      const stride = list.firstElementChild.getBoundingClientRect().width + gap;
-      if (stride <= 0) return;
-      const size = Math.min(count, Math.max(1, Math.round((list.clientWidth + gap) / stride)));
-      const start = Math.max(0, Math.min(count - size, Math.round(list.scrollLeft / stride)));
-      setRange(previous => previous.start === start && previous.size === size ? previous : { start, size });
-    }
+    const measure = () => {
+      const current = visibleRange(list, count);
+      if (current) setRange(previous => previous?.start === current.start && previous.size === current.size ? previous : current);
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(list);
     measure();
@@ -35,18 +45,22 @@ export function RelatedVessels({ title, language, count, children }: {
 
   function move(direction: number) {
     const list = rail.current;
-    const target = Math.max(0, Math.min(count - range.size, range.start + direction * range.size));
-    const card = list?.children[target];
-    if (list && card) list.scrollBy({ left: card.getBoundingClientRect().left - list.getBoundingClientRect().left,
+    if (!list) return;
+    const current = visibleRange(list, count);
+    if (!current) return;
+    const target = Math.max(0, Math.min(count - current.size, current.start + direction * current.size));
+    const card = list.children[target];
+    if (card) list.scrollBy({ left: card.getBoundingClientRect().left - list.getBoundingClientRect().left,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
   return <section className="related-vessels fleet-preview" aria-label={title}>
     <h2 className="vessel-section-title">{title}</h2>
     <ul className="cards fleet-grid related-rail" ref={rail} aria-label={title} tabIndex={0}>{children}</ul>
-    {range.size < count && <div className="related-pager">
-      <button type="button" aria-label={labels[language][0]} disabled={range.start === 0} onClick={() => move(-1)}>‹</button>
-      <span aria-live="polite">{range.start + 1}{range.size > 1 && "–" + (range.start + range.size)} / {count}</span>
-      <button type="button" aria-label={labels[language][1]} disabled={range.start + range.size >= count} onClick={() => move(1)}>›</button>
+    {count > 1 && (!range || range.size < count) && <div className="related-pager" data-initial-count={range ? undefined : count}>
+      <button type="button" aria-label={labels[language][0]} disabled={!range || range.start === 0} onClick={() => move(-1)}>‹</button>
+      <span aria-live="polite">{range ? rangeLabel(range.start, range.size, count) : [1, 2, 3].map(size =>
+        <b key={size} data-slots={size}>{rangeLabel(0, Math.min(count, size), count)}</b>)}</span>
+      <button type="button" aria-label={labels[language][1]} disabled={!range || range.start + range.size >= count} onClick={() => move(1)}>›</button>
     </div>}
   </section>;
 }

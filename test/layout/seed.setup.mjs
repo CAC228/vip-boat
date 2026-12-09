@@ -1,5 +1,6 @@
 import { expect, test as setup } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import sharp from "sharp";
+import { fileURLToPath } from "node:url";
 
 setup.use({ httpCredentials: { username: "admin", password: process.env.VIP_BOAT_ADMIN_PASSWORD } });
 
@@ -47,12 +48,13 @@ setup("save replacement media through the local admin", async ({ page, request }
 setup("prepare two pages of real photographs in the local library", async ({ request }) => {
   for (const name of ["alta", "alta-salon", "ameli", "ameli-salon", "azimut-62", "azimut-62-salon", "fairline-65",
     "fairline-65-salon", "galeon-440", "galeon-440-salon", "cruise-moscow", "cruise-valaam", "hero"]) {
-    const data = await readFile(new URL("../../public/media/" + name + "-480.webp", import.meta.url));
-    const response = await request.post("/api/admin/uploads", { data, headers: { "X-File-Name": name + ".webp" } });
+    const file = fileURLToPath(new URL("../../public/media/" + name + "-480.webp", import.meta.url));
+    const data = await sharp(file).resize(97).webp().toBuffer();
+    const response = await request.post("/api/admin/uploads", { data, headers: { "X-File-Name": "qa-library-" + name + ".webp" } });
     expect(response.status()).toBe(201);
   }
-  const first = await (await request.get("/api/admin/uploads?page=1")).json();
-  const last = await (await request.get("/api/admin/uploads?page=999")).json();
+  const first = await (await request.get("/api/admin/uploads?q=qa-library-&page=1")).json();
+  const last = await (await request.get("/api/admin/uploads?q=qa-library-&page=999")).json();
   expect([first.total, first.items.length, last.page, last.items.length]).toEqual([13, 12, 2, 1]);
   expect(new Set([...first.items, ...last.items].map(row => row.url)).size).toBe(13);
 });

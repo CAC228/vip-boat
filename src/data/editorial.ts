@@ -1,5 +1,6 @@
 import type { Language } from "./locale";
 import type { CatalogCopy } from "./types";
+import { moscowCruiseMedia } from "./showcase";
 
 type Localized = Record<Language, string>;
 export type EditorialCard = CatalogCopy & {
@@ -111,6 +112,7 @@ export const editorial: Record<EditorialSection, { title: Localized; description
       },
       {
         slug: "sankt-peterburg-moskva", image: "cruise-moscow", mediaMode: "own",
+        ...moscowCruiseMedia,
         placePhotos: ["cruise-moscow", "alta"],
         galleryTitle: { ru: "Яхты для круиза", en: "Cruise yachts", zh: "可选游艇" },
         galleryPhotos: ["reason-marina", "azimut-62"],

@@ -64,6 +64,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 }
 .header-logo__label { visibility: hidden; }
 .header-logo__ink { display: none; }
+.header-logo__contrast { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); pointer-events: none; }
 .header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @media screen and (forced-colors: none) {
   /* The first server-rendered frame already has open letters over the hero photo. */
@@ -79,27 +80,11 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   }
   /* The ink stays on the SVG even when a mobile browser skips a backdrop frame. */
   .header-logo[data-footer-contrast] .header-logo__ink { display: inline; }
-  :is(#main-content, footer) [data-wordmark-paint], :is(body, #main-content, footer)[data-wordmark-paint] {
-    background-image: var(--wm-images);
-    -webkit-background-clip: var(--wm-clips);
-    background-clip: var(--wm-clips);
-    background-origin: border-box;
-    background-repeat: no-repeat;
-    background-position: var(--wm-positions);
-    background-size: var(--wm-sizes);
-    /* A button's hover transition must not trail the fixed plate while scrolling. */
-    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
-  }
-  [data-wordmark-paint="text"] {
-    --wm-negative: rgb(from currentColor calc(255 - r) calc(255 - g) calc(255 - b));
-    -webkit-text-fill-color: transparent;
-  }
-  :where([data-wordmark-paint="text"]) > :where(*) { -webkit-text-fill-color: currentColor; }
 }
 @media (forced-colors: active) {
   .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; }
   .header-logo__label { visibility: visible; }
-  .header-logo__plate { display: none; }
+  .header-logo__plate, .header-logo__contrast { display: none; }
 }
 .header__contact {
   position: fixed;
@@ -201,6 +186,8 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   border: 0;
 }
 .external-media > video { object-fit: contain; }
+.external-media[data-media-boot]:not([data-media-started]) > :is(video, iframe, .video-controls),
+.external-media[data-media-boot][data-media-started] > :is(.external-media__poster, .external-media__action) { visibility: hidden; }
 .video-controls {
   position: absolute;
   z-index: 2;
@@ -325,12 +312,12 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 @media (prefers-reduced-motion: reduce) {
   .video-controls { transition: none; }
 }
-.media-carousel:has(.external-media > :is(video, iframe)) {
+.media-carousel:has(.external-media:not([data-media-boot]) > :is(video, iframe), [data-media-started] > :is(video, iframe)) {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   background: #172e35;
 }
-.media-carousel:has(.external-media > :is(video, iframe)) > .media-carousel__controls {
+.media-carousel:has(.external-media:not([data-media-boot]) > :is(video, iframe), [data-media-started] > :is(video, iframe)) > .media-carousel__controls {
   position: static;
   justify-self: center;
   margin-block: 4px;
@@ -543,6 +530,19 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .cruise-detail__story li + li { margin-top: 4px; }
 .cruise-detail__story .vessel-story__body h2 { font-size: clamp(26px, 2.4vw, 38px); }
 .cruise-detail__story .vessel-story__body h3 { margin-top: 20px; font-size: 18px; }
+.cruise-program { display: flow-root; }
+.cruise-program > .photo {
+  float: inline-start;
+  width: min(41%, 320px);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  margin: 0 clamp(18px, 2.4vw, 36px) 16px 0;
+}
+.cruise-program .vessel-story__body { width: auto; }
+.cruise-program h3, .cruise-program ul { clear: both; }
+@media (max-width: 620px) {
+  .cruise-program > .photo { float: none; width: 100%; margin: 0 0 18px; }
+}
 .cruise-detail .vessel-plans { margin-top: clamp(32px, 5vw, 70px); }
 .route-media { min-width: 0; align-self: start; }
 .route-media__frame { aspect-ratio: 16 / 9; background: #e6eceb; }
@@ -570,6 +570,16 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .related-pager { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .related-pager button { width: 44px; height: 44px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 24px; }
 .related-pager button:disabled { opacity: .35; cursor: default; }
+.related-pager [data-slots] { display: none; font-weight: inherit; }
+@media (width > 860px) {
+  .related-pager [data-slots="3"] { display: inline; }
+  .related-pager:is([data-initial-count="2"], [data-initial-count="3"]) { display: none; }
+}
+@media (680px < width <= 860px) {
+  .related-pager [data-slots="2"] { display: inline; }
+  .related-pager[data-initial-count="2"] { display: none; }
+}
+@media (max-width: 680px) { .related-pager [data-slots="1"] { display: inline; } }
 .vessel-story, .vessel-plans, .vessel-video { margin-top: clamp(34px, 5.6vw, 78px); }
 .vessel-story { display: grid; gap: clamp(22px, 4vw, 52px); }
 .vessel-detail__body > .vessel-story { margin-top: 0; }

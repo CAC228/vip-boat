@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { EditorialCard } from "@/data/editorial";
+import { azimutTour, bocharovVideo } from "@/data/showcase";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import type { MediaSettings } from "@/lib/content";
 import { fullSizePhoto, photoKey } from "@/lib/media";
@@ -65,7 +66,8 @@ export function CruiseDetail({ item, sectionName, media, language }: {
     <VesselGallery name={name} language={language} groupLabels={groupLabels} photos={photos} previews={previews}
       cover={<Photo src={item.image} label={name} sizes="(max-width: 680px) 94vw, 64vw" priority />}
       galleryPreview={<Photo src={media.images.at(-1)!} sizes="(max-width: 680px) 44vw, 18vw" />}
-      tour={item.cabinTour && <VirtualTour url={item.cabinTour} name={name} caption={l.tour} language={language}
+      tour={item.cabinTour && <VirtualTour url={item.cabinTour} name={item.cabinTour === azimutTour ? "Azimut 62S" : name}
+        caption={l.tour} showModel={item.cabinTour === azimutTour} language={language}
         preview={<Photo src={item.cabinPhoto || media.onboard[0] || item.image} sizes="(max-width: 680px) 44vw, 18vw" />} />}>
       <div className="vessel-panorama__info"><h1>{name}</h1>
         {item.duration && <p className="vessel-panorama__facts">{item.duration[language]}</p>}
@@ -81,9 +83,9 @@ export function CruiseDetail({ item, sectionName, media, language }: {
         {item.cabinDescription && <section><h2 className="vessel-section-title">{l.cabin}</h2>
           {paragraphs(item.cabinDescription?.[language]).map((line, i) => <p key={i}>{line}</p>)}
         </section>}
-        <section className="vessel-story__block">
+        <section className="cruise-program">
           {programPhoto && <Photo src={programPhoto} label={(item.cabinPhoto ? l.cabin : groupLabels.interior) + " · " + name}
-            sizes="(max-width: 860px) 90vw, 32vw" />}
+            sizes="(max-width: 620px) 90vw, 320px" />}
           <div className="vessel-story__body"><h2 className="vessel-section-title">{l.story}</h2>
             {paragraphs(item.description[language]).map((line, i) => <p key={i}>{line}</p>)}
             {included.length > 0 && <><h3>{l.included}</h3>
@@ -93,6 +95,10 @@ export function CruiseDetail({ item, sectionName, media, language }: {
         {media.video && <section id="cruise-video"><h2 className="vessel-section-title">{l.video}</h2>
           <div className="vessel-video__player"><ExternalMedia src={media.video} title={l.video + " · " + name} language={language}
             poster={<Photo src={item.image} sizes="(max-width: 860px) 90vw, 55vw" />} /></div>
+          {media.video === bocharovVideo && <p className="media-credit">{{
+            ru: "В кадре — прогулка на теплоходе «Политрук Бочаров».",
+            en: "Filmed aboard the motor ship Politruk Bocharov.", zh: "拍摄于博恰罗夫号游船。",
+          }[language]}</p>}
         </section>}
       </div>
       <PierMap title={l.pier} pier={item.pier} video={item.pierVideo} language={language} />

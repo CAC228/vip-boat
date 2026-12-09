@@ -1,6 +1,53 @@
 import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
+test("the first route play gesture works before scripts arrive and survives hydration", async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/_next/static/chunks/**", async route => { await gate; await route.continue().catch(() => {}); });
+  try {
+    await page.goto("/routes/finskiy-zaliv", { waitUntil: "commit" });
+    const media = page.locator(".route-media");
+    const movie = media.locator("video");
+    const play = media.getByRole("button", { name: "Смотреть видео", exact: true });
+    await expect(play).toBeVisible();
+    expect(await movie.evaluate(v => v.networkState === v.NETWORK_LOADING)).toBe(false);
+    await play.click();
+    await expect.poll(() => movie.evaluate(v => v.currentTime)).toBeGreaterThan(.1);
+    await movie.evaluate(v => { window.earlyVideo = v; });
+    release();
+    await expect(media.locator("[data-media-boot]")).toHaveCount(0);
+    expect(await movie.evaluate(v => v === window.earlyVideo)).toBe(true);
+    await media.getByRole("button", { name: "Схема маршрута" }).click();
+    await expect(movie).toHaveCount(0);
+  } finally { release(); }
+});
+
+test("a cold first click opens the provider once and the embedded player survives hydration", async ({ page }) => {
+  const embed = "https://rutube.ru/play/embed/00000000000000000000000000000000/";
+  let release, requests = 0;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/_next/static/chunks/**", async route => { await gate; await route.continue().catch(() => {}); });
+  await page.route(embed, route => {
+    requests++;
+    return route.fulfill({ contentType: "text/html", body: "<button>Play</button>" });
+  });
+  try {
+    await page.goto("/arenda-catera/moulin-rouge", { waitUntil: "commit" });
+    const film = page.locator(".pier-film__player");
+    const play = film.getByRole("button", { name: "Смотреть видео" });
+    await expect(play).toBeVisible();
+    expect(requests).toBe(0);
+    await play.click();
+    const player = film.frameLocator("iframe").getByRole("button", { name: "Play" });
+    await expect(player).toBeVisible();
+    release();
+    await expect(film.locator("[data-media-boot]")).toHaveCount(0);
+    await expect(player).toBeVisible();
+    expect(requests).toBe(1);
+  } finally { release(); }
+});
+
 test("a route plays the saved video, then opens its scheme and stops the video", async ({ page }) => {
   await page.goto("/routes/finskiy-zaliv");
   const media = page.locator(".route-media");
@@ -83,9 +130,11 @@ test("the other vessels rail reaches every yacht independently of card photograp
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   });
   expect(await next.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point)).toBe(true);
-  const firstRange = await range.textContent();
+  const slots = await rail.evaluate(list => Math.round(list.clientWidth / list.firstElementChild.clientWidth));
+  const label = start => start + (slots > 1 ? "–" + (start + slots - 1) : "") + " / " + ids.length;
+  await expect(range).toHaveText(label(1));
   await page.mouse.click(point.x, point.y);
-  await expect(range).not.toHaveText(firstRange);
+  await expect(range).toHaveText(label(1 + slots));
   for (let n = 0; n < ids.length && await next.isEnabled(); n++) {
     const before = await range.textContent();
     await next.click();
@@ -100,6 +149,25 @@ test("the other vessels rail reaches every yacht independently of card photograp
 
 test.describe("media library", () => {
   test.use({ httpCredentials: { username: "admin", password: process.env.VIP_BOAT_ADMIN_PASSWORD } });
+  test("finds the existing Princess 58 photographs and reuses the public file after a renamed upload", async ({ page, request }) => {
+    const boat = await (await request.get("/api/v1/vessels/princess-58")).json();
+    const url = boat.images[0];
+    const before = await (await request.get("/api/admin/uploads?q=Princess%2058&page=1")).json();
+    expect(before.total).toBeGreaterThanOrEqual(boat.images.length);
+    await page.goto("/admin?section=media&assetQuery=Princess%2058");
+    const library = page.locator("#media-library");
+    await expect(library.locator("li").first()).toContainText(/Princess 58/i);
+    await library.locator("[data-preview]").first().click();
+    const dialog = page.locator("[data-preview-dialog]");
+    await expect.poll(() => dialog.locator("img").evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
+    await dialog.getByRole("button", { name: "Закрыть" }).click();
+    const upload = page.locator("[data-upload]");
+    await upload.locator('input[type="file"]').setInputFiles({ name: "another-name.webp", mimeType: "image/webp", buffer: await (await request.get(url)).body() });
+    await upload.getByRole("button", { name: "Загрузить файл" }).click();
+    await expect(upload.locator("[data-upload-status]")).toContainText("уже есть в медиатеке");
+    await expect(upload.locator("[data-address] input")).toHaveValue(url);
+    expect((await (await request.get("/api/admin/uploads?q=Princess%2058&page=1")).json()).total).toBe(before.total);
+  });
   test("invalid route video focuses the field and retains the unsaved title", async ({ page }) => {
     await page.goto("/admin?section=routes&id=finskiy-zaliv&assetPage=2#media-library");
     const form = page.locator("#routes form");
@@ -117,6 +185,9 @@ test.describe("media library", () => {
     const form = page.locator("#routes form");
     await form.locator('[name="name.ru"]').fill("Несохранённое название");
     const library = page.locator("#media-library");
+    await library.getByRole("searchbox").fill("qa-library-");
+    await library.getByRole("button", { name: "Найти" }).click();
+    await expect(library).toHaveAttribute("data-query", "qa-library-");
     await expect(library.locator("li")).toHaveCount(12);
     await library.getByRole("link", { name: /Смотреть дальше/ }).click();
     await expect(library.locator("li")).toHaveCount(1);
@@ -162,9 +233,8 @@ test.describe("media library", () => {
     await (await completed).finished();
     await expect(link).toBeHidden();
     await upload.getByRole("button", { name: "Загрузить файл" }).click();
-    const { items } = await (await request.get("/api/admin/uploads?page=1")).json();
-    await expect(link.locator("input")).toHaveValue(items.find(asset => asset.name === "cruise-valaam.webp").url);
-    expect((await (await request.get("/api/admin/uploads?page=1")).json()).total).toBe(13);
+    await expect(link.locator("input")).toHaveValue(/^\/media\/cruise-valaam-\d+\.webp$/);
+    expect((await (await request.get("/api/admin/uploads?q=qa-library-&page=1")).json()).total).toBe(13);
     await expect(form.locator('[name="name.ru"]')).toHaveValue("Несохранённое название");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });

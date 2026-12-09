@@ -32,8 +32,9 @@ window.addEventListener("popstate", () => {
   const library = document.querySelector("[data-asset-list]");
   if (!library) return;
   libraryRequest?.abort();
-  const page = new URL(location.href).searchParams.get("assetPage") || "1";
-  if (page !== library.dataset.page) loadAssetPage(location.href, "back");
+  const params = new URL(location.href).searchParams;
+  if ((params.get("assetPage") || "1") !== library.dataset.page || (params.get("assetQuery") || "").trim() !== library.dataset.query)
+    loadAssetPage(location.href, "back");
 });
 let localPreview;
 let selectionVersion = 0;
@@ -91,6 +92,13 @@ document.addEventListener("click", async event => {
 });
 document.addEventListener("submit", async event => {
   const form = event.target;
+  if (form.matches("[data-asset-search]")) {
+    event.preventDefault();
+    const url = new URL(form.action);
+    url.search = new URLSearchParams(new FormData(form)).toString();
+    loadAssetPage(url.href, "push");
+    return;
+  }
   if (!form.matches("[data-upload]")) return;
   event.preventDefault();
   const file = form.querySelector("input[type=file]").files[0];
@@ -143,7 +151,10 @@ function assetRow(asset: Asset) {
 }
 
 export async function assetLibrary(params: URLSearchParams) {
-  const { page, pages, total, items } = await uploadPage(params.get("assetPage"));
+  const search = (params.get("assetQuery") || "").trim();
+  const { page, pages, total, items } = await uploadPage(params.get("assetPage"), search);
+  const fields = Array.from(params).filter(([key]) => !["assetPage", "assetQuery", "saved"].includes(key))
+    .map(([key, value]) => `<input type="hidden" name="${escape(key)}" value="${escape(value)}">`).join("");
   function href(next: number) {
     const query = new URLSearchParams(params);
     query.delete("saved");
@@ -151,8 +162,9 @@ export async function assetLibrary(params: URLSearchParams) {
     return escape("/admin?" + query + "#media-library");
   }
   const link = (n: number, label: string) => `<a data-asset-page href="${href(n)}">${label}</a>`;
-  return `<section id="media-library" data-asset-list data-page="${page}" data-current-page="${href(page)}" data-first-page="${href(1)}"><h2 tabindex="-1">Медиатека</h2>
-    ${total ? `<ul class="asset-list">${items.map(assetRow).join("")}</ul>` : "<p>Загруженных файлов пока нет.</p>"}
+  return `<section id="media-library" data-asset-list data-page="${page}" data-query="${escape(search)}" data-current-page="${href(page)}" data-first-page="${href(1)}"><h2 tabindex="-1">Медиатека</h2>
+    <form action="/admin#media-library" method="get" data-asset-search>${fields}<label>Название файла или судна<input type="search" name="assetQuery" value="${escape(search)}"></label><button type="submit" class="secondary">Найти</button></form>
+    ${total ? `<p>Файлов: ${total}</p><ul class="asset-list">${items.map(assetRow).join("")}</ul>` : "<p>Файлы не найдены.</p>"}
     ${pages > 1 ? `<nav class="pager" aria-label="Страницы медиатеки">${page > 1 ? link(page - 1, "← Назад") : ""}
       <span>Страница ${page} из ${pages}</span>${page < pages ? link(page + 1, "Смотреть дальше →") : ""}</nav>` : ""}
     <span role="status" data-library-status></span></section>`;
@@ -160,7 +172,7 @@ export async function assetLibrary(params: URLSearchParams) {
 
 export async function uploadPanel(params: URLSearchParams) {
   return (
-    '<details class="sheet assets"' + (params.has("assetPage") ? " open" : "") + '><summary>Загрузка и ссылки на файлы</summary><noscript><p>Для загрузки файла включите JavaScript.</p></noscript><form data-upload hidden>' +
+    '<details class="sheet assets"' + (params.has("assetPage") || params.has("assetQuery") ? " open" : "") + '><summary>Загрузка и ссылки на файлы</summary><noscript><p>Для загрузки файла включите JavaScript.</p></noscript><form data-upload hidden>' +
     '<label>Фотография, видео или PDF до 128 МБ<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf,.jpg,.jpeg,.png,.webp,.mp4,.webm,.pdf" required></label>' +
     '<figure data-local-preview hidden><img alt="Предпросмотр выбранного изображения"><figcaption>Выбранное изображение</figcaption></figure>' +
     '<button type="submit">Загрузить файл</button><span data-upload-status role="status"></span>' + fileLink("Ссылка на файл", "", true) + "</form>" +
