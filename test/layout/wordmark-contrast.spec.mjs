@@ -9,7 +9,7 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
       if (window.holdWordmarkScroll) event.stopImmediatePropagation();
     }, { capture: true, passive: true });
   });
-  await page.goto("/arenda-yachty", { waitUntil: "networkidle" });
+  await page.goto(scene === "footer" ? "/arenda-yachty/azimut-62" : "/arenda-yachty", { waitUntil: "networkidle" });
   const logo = page.locator(".header-logo");
   await expect(logo).toHaveAttribute("data-cutout-ready", "");
   const plate = await logo.boundingBox();
@@ -18,7 +18,8 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
   if (scene === "footer") {
     await page.locator(".footer__phone").evaluate((phone, top) =>
       scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" }), plate.y);
-    await expect(logo).toHaveAttribute("data-footer-contrast", "");
+    await expect.poll(() => page.locator(".footer__phone").evaluate((el, y) => Math.abs(el.getBoundingClientRect().top - y), plate.y))
+      .toBeLessThan(1);
   } else {
     await page.locator("main").evaluate(main => {
       const section = document.createElement("section");
@@ -26,7 +27,6 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
       main.prepend(section);
       scrollTo({ top: scrollY + section.getBoundingClientRect().top + 140, behavior: "instant" });
     });
-    await expect(logo).not.toHaveAttribute("data-footer-contrast", "");
   }
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   // Touch scrolling can move the page before the main thread gets its next frame.
@@ -70,6 +70,48 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
     }
     // Text antialiasing can differ around individual strokes. A leaked brush spans the plate.
     expect(longestStrip, "no visible strip above or below the logo").toBeLessThan(crop.width / 8);
+  }
+});
+
+test("the Azimut wordmark keeps its white plate and shows the original photo colours across the footer boundary", async ({ page }) => {
+  await page.goto("/arenda-yachty/azimut-62", { waitUntil: "networkidle" });
+  const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
+  await expect(logo).toHaveAttribute("data-cutout-ready", "");
+  const colours = [0x1689b2, 0xee6b2a];
+  const photo = await sharp(Buffer.from([0x16, 0x89, 0xb2, 0xee, 0x6b, 0x2a]), { raw: { width: 2, height: 1, channels: 3 } }).png().toBuffer();
+  await page.evaluate(async src => {
+    const makePhoto = () => {
+      const img = new Image();
+      img.src = src;
+      img.style.cssText = "display:block;width:100%;height:220px;object-fit:fill;image-rendering:pixelated";
+      return img;
+    };
+    const footer = document.querySelector("footer.footer");
+    footer.style.paddingTop = "0";
+    const before = makePhoto(), after = makePhoto();
+    document.querySelector("main").append(before);
+    footer.prepend(after);
+    await Promise.all([before.decode(), after.decode()]);
+  }, "data:image/png;base64," + photo.toString("base64"));
+  const plate = await logo.boundingBox();
+  const footer = page.locator("footer.footer");
+  for (const offset of [-80, 12, 80, -20]) {
+    await footer.evaluate((el, y) => scrollTo({ top: scrollY + el.getBoundingClientRect().top + y, behavior: "instant" }), offset - plate.y);
+    await expect(async () => {
+      const { data, info } = await sharp(await logo.screenshot({ scale: "css" })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const seen = [0, 0];
+      let paper = 0;
+      for (let y = 2; y < info.height - 2; y++) {
+        for (let x = 2; x < info.width - 2; x++) {
+          const pixel = data.readUIntBE((y * info.width + x) * 3, 3);
+          const half = x < info.width / 2 ? 0 : 1;
+          if (pixel === colours[half]) seen[half]++;
+          if (pixel === 0xffffff) paper++;
+        }
+      }
+      for (const count of seen) expect(count, "original photo through each half of the name").toBeGreaterThan(12);
+      expect(paper / ((info.width - 4) * (info.height - 4)), "white area outside the lettering").toBeGreaterThan(.75);
+    }).toPass({ timeout: 5000 });
   }
 });
 

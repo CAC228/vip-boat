@@ -97,16 +97,22 @@ export function Header({ language, site }: { language: Language; site: Pick<type
 
           <Link href={localized(language)} ref={logo} className="logo header-logo" aria-label={site.name} prefetch={false}>
             <span className="header-logo__label" aria-hidden="true">{site.name}</span>
-            <canvas className="header-logo__contrast" aria-hidden="true" />
             <svg className="header-logo__plate" aria-hidden="true" focusable="false">
               <defs>
+                <text id="vip-boat-glyphs" x="50%" y="50%" dy=".33em" textAnchor="middle">{site.name.toUpperCase()}</text>
                 <mask id="vip-boat-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
                   <rect width="100%" height="100%" fill="white" />
-                  <text x="50%" y="50%" dy=".33em" textAnchor="middle" fill="black">{site.name.toUpperCase()}</text>
+                  <use href="#vip-boat-glyphs" fill="black" />
                 </mask>
+                <clipPath id="vip-boat-ink"><use href="#vip-boat-glyphs" /></clipPath>
               </defs>
-              <rect className="header-logo__ink" x="3%" y="8%" width="94%" height="84%" fill="currentColor" opacity=".68" />
               <rect width="100%" height="100%" fill="white" mask="url(#vip-boat-cutout)" />
+              <use className="header-logo__fallback" href="#vip-boat-glyphs" fill="currentColor" />
+              <g clipPath="url(#vip-boat-ink)">
+                <foreignObject width="100%" height="100%">
+                  <canvas className="header-logo__contrast" />
+                </foreignObject>
+              </g>
             </svg>
           </Link>
 

@@ -57,34 +57,22 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   border: 1px solid #fff;
   /* Overlap the SVG fill and the border when their edges round to different pixels. */
   box-shadow: inset 0 0 0 2px #fff;
-  background-color: var(--ink);
   color: var(--ink);
   line-height: 1;
   white-space: nowrap;
 }
 .header-logo__label { visibility: hidden; }
-.header-logo__ink { display: none; }
-.header-logo__contrast { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); pointer-events: none; }
-.header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.header-logo__contrast { display: block; width: 100%; height: 100%; }
 @media screen and (forced-colors: none) {
   /* The first server-rendered frame already has open letters over the hero photo. */
-  body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo,
-  .header-logo[data-cutout-ready] { background-color: transparent; }
-  .header-logo[data-footer-contrast]::before {
-    content: "";
-    position: absolute;
-    inset: 4px;
-    -webkit-backdrop-filter: invert(1);
-    backdrop-filter: invert(1);
-    pointer-events: none;
-  }
-  /* The ink stays on the SVG even when a mobile browser skips a backdrop frame. */
-  .header-logo[data-footer-contrast] .header-logo__ink { display: inline; }
+  body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo__fallback,
+  .header-logo[data-cutout-ready] .header-logo__fallback { display: none; }
 }
 @media (forced-colors: active) {
   .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; }
   .header-logo__label { visibility: visible; }
-  .header-logo__plate, .header-logo__contrast { display: none; }
+  .header-logo__plate { display: none; }
 }
 .header__contact {
   position: fixed;

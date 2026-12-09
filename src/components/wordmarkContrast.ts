@@ -1,4 +1,4 @@
-// The only pixels we change belong to a small, fixed canvas below the letter cutouts.
+// The SVG clips this canvas to the letters before it is composited over the page.
 const photographic = "picture,img,video,iframe,canvas,svg,.photo";
 const overlaps = (a: DOMRect, b: DOMRect) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
@@ -53,7 +53,6 @@ export function trackWordmarkContrast(logo: HTMLElement) {
   const ctx = buffer.getContext("2d");
   if (!canvas || !display || !ctx) return;
   const roots = Array.from(document.querySelectorAll<HTMLElement>("main, footer"));
-  const footer = roots.find(el => el.matches("footer.footer"));
   let frame = 0;
   let live = true;
   function paint() {
@@ -69,48 +68,43 @@ export function trackWordmarkContrast(logo: HTMLElement) {
     }
     ctx.resetTransform();
     ctx.clearRect(0, 0, w, h);
-    const footerBox = footer?.getBoundingClientRect();
-    const onFooter = Boolean(footerBox && overlaps(footerBox, plate));
-    logo.toggleAttribute("data-footer-contrast", onFooter);
-    if (!onFooter) {
-      ctx.scale(w / plate.width, h / plate.height);
-      ctx.translate(-plate.left, -plate.top);
-      const ink = getComputedStyle(logo).color;
-      const draw = (element: Element, box: DOMRect, style: CSSStyleDeclaration) => {
-        if (style.visibility !== "visible" || style.opacity === "0") return;
-        const { left, top, width, height } = box;
-        if (element.matches(photographic)) { ctx.clearRect(left, top, width, height); return; }
-        const color = rgb(style.backgroundColor);
-        if (style.backgroundImage !== "none") ctx.clearRect(left, top, width, height);
-        else if (color && (color[3] ?? 1) >= .85) {
-          const channels = color.slice(0, 3);
-          if (Math.min(...channels) >= 210 || Math.max(...channels) <= 64) {
-            ctx.fillStyle = Math.min(...channels) >= 210 ? ink : inverse(color, .45);
-            ctx.fillRect(left, top, width, height);
-          } else ctx.clearRect(left, top, width, height);
+    ctx.scale(w / plate.width, h / plate.height);
+    ctx.translate(-plate.left, -plate.top);
+    const ink = getComputedStyle(logo).color;
+    const draw = (element: Element, box: DOMRect, style: CSSStyleDeclaration) => {
+      if (style.visibility !== "visible" || style.opacity === "0") return;
+      const { left, top, width, height } = box;
+      if (element.matches(photographic)) { ctx.clearRect(left, top, width, height); return; }
+      const color = rgb(style.backgroundColor);
+      if (style.backgroundImage !== "none") ctx.clearRect(left, top, width, height);
+      else if (color && (color[3] ?? 1) >= .85) {
+        const channels = color.slice(0, 3);
+        if (Math.min(...channels) >= 210 || Math.max(...channels) <= 64) {
+          ctx.fillStyle = Math.min(...channels) >= 210 ? ink : inverse(color, .45);
+          ctx.fillRect(left, top, width, height);
+        } else ctx.clearRect(left, top, width, height);
+      }
+      ctx.save();
+      if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+        ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
+      }
+      const children = [];
+      for (const child of element === document.body ? roots : element.childNodes) {
+        if (child instanceof Text) {
+          if (child.data.trim()) paintWords(ctx, child, style, plate);
+        } else if (child instanceof Element && !child.matches("dialog,script,style")) {
+          const rect = child.getBoundingClientRect();
+          const childStyle = overlaps(rect, plate) || !rect.width && !rect.height ? getComputedStyle(child) : null;
+          if (childStyle && (overlaps(rect, plate) || childStyle.display === "contents"))
+            children.push({ child, rect, style: childStyle, order: Number.parseInt(childStyle.zIndex) || 0 });
         }
-        ctx.save();
-        if (style.overflowX !== "visible" || style.overflowY !== "visible") {
-          ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
-        }
-        const children = [];
-        for (const child of element === document.body ? roots : element.childNodes) {
-          if (child instanceof Text) {
-            if (child.data.trim()) paintWords(ctx, child, style, plate);
-          } else if (child instanceof Element && !child.matches("dialog,script,style")) {
-            const rect = child.getBoundingClientRect();
-            const childStyle = overlaps(rect, plate) || !rect.width && !rect.height ? getComputedStyle(child) : null;
-            if (childStyle && (overlaps(rect, plate) || childStyle.display === "contents"))
-              children.push({ child, rect, style: childStyle, order: Number.parseInt(childStyle.zIndex) || 0 });
-          }
-        }
-        for (const item of children.sort((a, b) => a.order - b.order)) draw(item.child, item.rect, item.style);
-        ctx.restore();
-      };
-      draw(document.body, document.body.getBoundingClientRect(), getComputedStyle(document.body));
-    }
+      }
+      for (const item of children.sort((a, b) => a.order - b.order)) draw(item.child, item.rect, item.style);
+      ctx.restore();
+    };
+    draw(document.body, document.body.getBoundingClientRect(), getComputedStyle(document.body));
     display.clearRect(0, 0, w, h);
-    if (!onFooter) display.drawImage(buffer, 0, 0);
+    display.drawImage(buffer, 0, 0);
     logo.setAttribute("data-cutout-ready", "");
   }
   function schedule() {
@@ -141,6 +135,5 @@ export function trackWordmarkContrast(logo: HTMLElement) {
     }
     cancelAnimationFrame(frame);
     logo.removeAttribute("data-cutout-ready");
-    logo.removeAttribute("data-footer-contrast");
   };
 }
