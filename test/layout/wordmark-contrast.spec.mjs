@@ -16,10 +16,11 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
   // Give both ends of the page enough scroll range for an independent compositor scroll.
   await page.addStyleTag({ content: "body::after{content:'';display:block;height:100vh;flex:none}" });
   if (scene === "footer") {
-    await page.locator(".footer__phone").evaluate((phone, top) =>
-      scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" }), plate.y);
-    await expect.poll(() => page.locator(".footer__phone").evaluate((el, y) => Math.abs(el.getBoundingClientRect().top - y), plate.y))
-      .toBeLessThan(1);
+    await expect.poll(() => page.locator(".footer__phone").evaluate(async (phone, top) => {
+      scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return Math.abs(phone.getBoundingClientRect().top - top);
+    }, plate.y)).toBeLessThan(1);
   } else {
     await page.locator("main").evaluate(main => {
       const section = document.createElement("section");
