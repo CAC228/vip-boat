@@ -138,7 +138,7 @@ test("a swipe below the photo moves to the next related vessel", async ({ page, 
 
 test("card actions reflect the admin photo list, video fallback and catalog language", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Touch card actions");
-  const embed = "https://vkvideo.ru/video_ext.php?oid=-100000000&id=1000";
+  const embed = "https://vkvideo.ru/video_ext.php?oid=-100000000&id=1000&js_api=1";
   let requests = 0;
   await page.route(url => url.href === embed, route => {
     requests++;

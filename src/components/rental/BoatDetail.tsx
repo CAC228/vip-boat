@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
+import { similarVessels } from "@/data/fleet-filters";
 import { boatSummary, vesselName } from "@/data/pages";
 import { CatalogDetails } from "./CatalogDetails";
 import { CatalogRating } from "./CatalogRating";
@@ -65,9 +66,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
     photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 1066px) 90vw, 960px" />,
     href: fullSizePhoto(plan.photo),
   }));
-  const fleet = await fleetContent(section);
-  const current = fleet.findIndex(item => item.slug === vessel.slug);
-  const related = current < 0 ? fleet : [...fleet.slice(current + 1), ...fleet.slice(0, current)];
+  const related = similarVessels(vessel, await fleetContent(section));
   const description = boatSummary(vessel, language);
   const specs = [configuration?.buffet, configuration?.banquet, configuration?.tables, configuration?.chairs];
 

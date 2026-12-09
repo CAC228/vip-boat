@@ -27,7 +27,34 @@ const earlyMedia = `document.addEventListener("click",function(event){
     if(player.classList.contains("hero__video")) player.addEventListener("playing",function(){player.dataset.visible="";},{once:true});
     player.play().catch(function(){});
   }
-},true);`;
+},true);
+// The VK player may finish before the page hydrates, including on a replay.
+document.addEventListener("load",function(event){
+  var frame=event.target;
+  if(frame.matches && frame.matches("iframe[data-vk-review][src]")){
+    frame.contentWindow.postMessage({method:"init"},new URL(frame.src).origin);
+  }
+},true);
+window.addEventListener("message",function(event){
+  var data=event.data;
+  if(!data || !["https://vk.ru","https://vkvideo.ru","https://vk.com"].includes(event.origin)) return;
+  // VK can move straight from the final timeupdate to the next video's inited event.
+  var finished=data.event==="ended" || (data.event==="timeupdate" && Number.isFinite(data.time) &&
+    Number.isFinite(data.duration) && data.duration>0 && data.time>=data.duration);
+  var selected=data.event==="inited" && /^-?[0-9]+_[0-9]+$/.test(data.videoId) && data.videoId;
+  if(!finished && !selected) return;
+  var frames=document.querySelectorAll("iframe[data-vk-review][src]");
+  for(var i=0;i<frames.length;i++){
+    var frame=frames[i];
+    if(frame.contentWindow!==event.source) continue;
+    if(!finished && selected===frame.dataset.vkReview) return;
+    var host=frame.closest(".external-media");
+    frame.removeAttribute("src");
+    host.removeAttribute("data-media-started");
+    host.dispatchEvent(new Event("vk-review-ended"));
+    break;
+  }
+});`;
 
 export default async function SiteLayout({ children, language }: { children: React.ReactNode; language: Language }) {
   await connection();

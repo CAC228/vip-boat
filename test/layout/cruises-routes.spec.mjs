@@ -49,7 +49,12 @@ test("a cold first click opens the provider once and the embedded player survive
 });
 
 test("a route plays the saved video, then opens its scheme and stops the video", async ({ page }) => {
-  await page.goto("/routes/finskiy-zaliv");
+  await page.goto("/routes");
+  const listing = page.locator(".editorial-list li").filter({ has: page.getByRole("heading", { name: "Финский залив" }) });
+  await listing.getByRole("button", { name: "Смотреть видео", exact: true }).click();
+  await expect.poll(() => listing.locator("video").evaluate(el => el.currentTime)).toBeGreaterThan(0.08);
+  await listing.getByRole("link", { name: /Подробнее/ }).click();
+  await expect(page).toHaveURL(/\/routes\/finskiy-zaliv$/);
   const media = page.locator(".route-media");
   await expect(media.locator("video")).toHaveCount(0);
   await media.getByRole("button", { name: "Смотреть видео", exact: true }).click();
@@ -117,9 +122,12 @@ test("the other vessels rail reaches every yacht independently of card photograp
   const section = page.locator(".related-vessels");
   const rail = section.locator(".related-rail");
   const ids = await rail.locator("[data-vessel]").evaluateAll(cards => cards.map(c => c.dataset.vessel));
-  const index = fleet.indexOf("majesty-44");
-  expect(index).toBeGreaterThanOrEqual(0);
-  expect(ids).toEqual([...fleet.slice(index + 1), ...fleet.slice(0, index)]);
+  expect([...ids].sort()).toEqual(fleet.filter(slug => slug !== "majesty-44").sort());
+  const list = await (await page.request.get("/api/v1/vessels?section=arenda-yachty&limit=100")).json();
+  const current = list.items.find(v => v.slug === "majesty-44");
+  const first = list.items.find(v => v.slug === ids[0]);
+  expect(first.capacity).toBe(current.capacity);
+  expect(first.tags).toContain("flybridge");
   const back = section.getByRole("button", { name: "Предыдущие суда" });
   const next = section.getByRole("button", { name: "Следующие суда" });
   await expect(back).toBeDisabled();

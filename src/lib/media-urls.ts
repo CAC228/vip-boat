@@ -20,10 +20,24 @@ export function videoSource(value: string) {
     const id = url.pathname.match(/^\/(?:video|play\/embed)\/([a-z0-9]+)\/?$/i)?.[1];
     if (id) return { src: "https://rutube.ru/play/embed/" + id + "/", direct: false };
   }
-  if (["vk.com", "vkvideo.ru"].includes(url.hostname)) {
+  if (["vk.com", "vk.ru", "vkvideo.ru"].includes(url.hostname)) {
     const id = url.pathname.match(/^\/video(-?\d+)_(\d+)\/?$/);
-    if (id) return { src: "https://vkvideo.ru/video_ext.php?oid=" + id[1] + "&id=" + id[2], direct: false };
-    if (url.pathname === "/video_ext.php" && /^-?\d+$/.test(url.searchParams.get("oid") ?? "") &&
-      /^\d+$/.test(url.searchParams.get("id") ?? "")) return { src: url.href, direct: false };
+    if (!id && url.pathname !== "/video_ext.php") return;
+    const owner = id?.[1] ?? url.searchParams.get("oid") ?? "";
+    const clip = id?.[2] ?? url.searchParams.get("id") ?? "";
+    if (!/^-?\d+$/.test(owner) || !/^\d+$/.test(clip)) return;
+    const embed = new URL("/video_ext.php", url.origin);
+    if (id) {
+      embed.search = new URLSearchParams({ oid: owner, id: clip }).toString();
+      for (const key of ["hash", "access_key", "hd", "t", "autoplay"]) {
+        const value = url.searchParams.get(key);
+        if (value) embed.searchParams.set(key, value);
+      }
+    } else {
+      embed.search = url.search;
+      for (const key of ["loop", "list", "playlist", "playlist_id"]) embed.searchParams.delete(key);
+    }
+    embed.searchParams.set("js_api", "1");
+    return { src: embed.href, direct: false, vkId: owner + "_" + clip };
   }
 }

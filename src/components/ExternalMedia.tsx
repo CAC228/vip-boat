@@ -24,9 +24,14 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
   const copy = labels[language];
   const active = status === "loading" || status === "ready";
   useLayoutEffect(() => {
-    if (!host.current?.hasAttribute("data-media-started")) { setStatus("idle"); return; }
-    const player = video.current;
-    setStatus(player?.error ? "failed" : player && !player.paused && player.readyState < 2 ? "loading" : "ready");
+    const container = host.current;
+    const reset = () => setStatus("idle");
+    container?.addEventListener("vk-review-ended", reset);
+    if (container?.hasAttribute("data-media-started")) {
+      const player = video.current;
+      setStatus(player?.error ? "failed" : player && !player.paused && player.readyState < 2 ? "loading" : "ready");
+    } else reset();
+    return () => container?.removeEventListener("vk-review-ended", reset);
   }, []);
 
   function play() {
@@ -54,7 +59,8 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
       {(active || status === "boot") && (
         source.direct ? <InlineVideo player={video} src={source.src} standby={status === "boot"} title={title} language={language}
           onReady={() => setStatus("ready")} onError={() => setStatus("failed")} /> :
-          <iframe data-src={source.src} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
+          <iframe data-src={source.src} data-vk-review={source.vkId}
+            title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
             suppressHydrationWarning ref={frame => {
               if (frame && active && frame.getAttribute("src") !== source.src) frame.src = source.src;
             }} onLoad={event => { if (event.currentTarget.hasAttribute("src")) setStatus("ready"); }} />

@@ -38,6 +38,11 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
     return <MediaCarousel frames={frames} label={item.name[language]} language={language} autoplay className="editorial-carousel" />;
   }
   const path = localized(language, `/${section}`);
+  function routeMedia(item: EditorialCard, priority = false) {
+    const image = item.routeMap || item.image;
+    return <RouteMedia video={item.video} name={item.name[language]} language={language} priority={priority}
+      image={image} cover={item.image} isMap={Boolean(item.routeMap)} href={fullSizePhoto(image)} />;
+  }
   const fleet = localized(language, section === "catering" || section === "events" ? "/arenda-teplohoda" : "/arenda-yachty");
   const hasRouteMedia = section === "routes" && Boolean(selected?.video || selected?.routeMap);
   const seen = new Set<string>();
@@ -61,9 +66,7 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
       <div className="interior-content editorial">
         {selected ? (
           <article className="editorial-feature">
-            {hasRouteMedia ? <RouteMedia video={selected.video} name={selected.name[language]} language={language}
-              image={selected.routeMap || selected.image} isMap={Boolean(selected.routeMap)}
-              href={fullSizePhoto(selected.routeMap || selected.image)} />
+            {hasRouteMedia ? routeMedia(selected, true)
               : gallery || <Photo src={selected.image} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority />}
             <div className="editorial-feature__body">
               {selected.duration && <p className="kicker">{selected.duration[language]}</p>}
@@ -78,10 +81,10 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
           </article>
         ) : (
           <ul className="editorial-list">
-            {collection.items.map(item => (
+            {collection.items.map((item, index) => (
               <li key={item.slug}>
                 <article className="editorial-feature">
-                  {cruiseCarousel(item) || <Link href={`${path}/${item.slug}`} aria-label={item.name[language]}>
+                  {(section === "routes" && item.video && routeMedia(item, index === 0)) || cruiseCarousel(item) || <Link href={`${path}/${item.slug}`} aria-label={item.name[language]}>
                     <Photo src={item.image} sizes="(max-width: 860px) 94vw, 58vw" />
                   </Link>}
                   <div className="editorial-feature__body">

@@ -36,3 +36,21 @@ export function meetsVesselFilter(vessel: RentalVessel, filter: string) {
     default: return false;
   }
 }
+
+export function similarVessels(vessel: RentalVessel, fleet: RentalVessel[]) {
+  const features = vesselFilters[vessel.section].filter(({ id }) =>
+    id !== "large-group" && meetsVesselFilter(vessel, id));
+  // Compare features within similar party sizes, including large passenger ships.
+  const capacityStep = Math.max(2, Math.ceil(vessel.capacity / 4));
+  const index = fleet.findIndex(item => item.slug === vessel.slug);
+  const ordered = index < 0 ? fleet : [...fleet.slice(index + 1), ...fleet.slice(0, index)];
+  return ordered.filter(item => item.section === vessel.section && item.slug !== vessel.slug)
+    .map(item => {
+      const difference = Math.abs(item.capacity - vessel.capacity);
+      return { item, band: Math.floor(difference / capacityStep), difference,
+        matches: features.filter(({ id }) => meetsVesselFilter(item, id)).length };
+    })
+    .sort((a, b) => a.band - b.band || b.matches - a.matches || a.difference - b.difference ||
+      b.item.capacity - a.item.capacity)
+    .map(({ item }) => item);
+}
