@@ -82,17 +82,20 @@ export function FleetCatalog({ section, listing, language }: {
     <>
       <InteriorHeading compact title={copy.title} subtitle={copy.description} home={{ href: localized(language), label: nav.home }} />
       <section className="interior-content fleet-content" aria-label={nav.fleet}>
-        <nav className="fleet-nav" aria-label={nav.fleet}>
-          {sections.map(item => (
-            <Link key={item} href={localized(language, "/" + item)} aria-current={item === section ? "page" : undefined} prefetch={false}>
-              {fleetSectionCopy(item, language).name}
-            </Link>
-          ))}
-        </nav>
         <div className="catalog-layout">
+          <div className="fleet-toolbar">
+            <nav className="fleet-nav" aria-label={nav.fleet}>
+              {sections.map(item => (
+                <Link key={item} href={localized(language, "/" + item)} aria-current={item === section ? "page" : undefined} prefetch={false}>
+                  {fleetSectionCopy(item, language).name}
+                </Link>
+              ))}
+            </nav>
+            <p className="fleet-summary">{labels.results} · <strong>{matching}</strong></p>
+          </div>
           <aside>
             <form className="catalog-filters" action={path} method="get">
-              <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" list={ships ? "fleet-party-sizes" : undefined} defaultValue={guests} placeholder={labels.guestHint} /></label>
+              <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" list={ships ? "fleet-party-sizes" : undefined} defaultValue={guests} placeholder={labels.guestHint} aria-describedby={ships && matching > 0 ? "fleet-guest-note" : undefined} /></label>
               {ships && <datalist id="fleet-party-sizes">{[10, 30, 50, 100, 150].map(size => <option key={size} value={size} />)}</datalist>}
               <label>{labels.sort}<select name="sort" defaultValue={sort}>
                 <option value="">{labels.recommended}</option><option value="price-asc">{labels.lower}</option><option value="price-desc">{labels.higher}</option>
@@ -128,12 +131,9 @@ export function FleetCatalog({ section, listing, language }: {
               <button className="btn btn--solid btn--sm" type="submit">{labels.apply}</button>
               {active && <Link href={path} className="plain-link" prefetch={false}>{labels.reset}</Link>}
             </form>
+            {ships && matching > 0 && <p className="fleet-guest-note" id="fleet-guest-note">{labels.layout}</p>}
           </aside>
           <div className="catalog-results">
-            <div className="fleet-summary">
-              <p>{labels.results} · <strong>{matching}</strong></p>
-              {ships && matching > 0 && <small>{labels.layout}</small>}
-            </div>
             {visible.length > 0 ? (
               <ul className="cards fleet-grid" data-columns={columns}>
                 {visible.map((vessel, index) => <li key={vessel.slug}><BoatCard vessel={vessel} language={language} heading="h2" priority={index === 0} /></li>)}

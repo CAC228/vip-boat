@@ -286,7 +286,7 @@ test("the playing portrait review leaves the next vessel link clickable after sc
 
 const rutube = "https://rutube.ru/play/embed/00000000000000000000000000000000/";
 for (const { name, url, selector, embed, carousel } of [
-  { name: "VK review", url: moulin, selector: overview, embed: "https://vkvideo.ru/video_ext.php?oid=-100000000&id=1000" },
+  { name: "VK review", url: moulin, selector: overview, embed: "https://vkvideo.ru/video_ext.php?oid=-100000000&id=1000&js_api=1" },
   { name: "RuTube pier", url: moulin, selector: pier, embed: rutube },
   { name: "RuTube carousel", url: "/catering/partners/eva-catering", selector: ".editorial-carousel", embed: rutube, carousel: true },
 ]) {

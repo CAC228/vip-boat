@@ -168,7 +168,7 @@ const sections: Partial<Record<Resource, Section[]>> = {
       field("heroTitle.0", "Верхняя строка заголовка", "text", true),
       field("heroTitle.1", "Основная строка заголовка", "text", true),
       field("heroText", "Подзаголовок", "area", true),
-      field("heroPhotos", "Фотографии слайдера, по одной в строке", "lines", true),
+      field("heroPhotos", "Кадры слайдера · фото или видео MP4/WebM, по одному в строке", "lines", true),
     ),
     panel(
       "Контакты",
@@ -227,13 +227,14 @@ const sections: Partial<Record<Resource, Section[]>> = {
 
 export function editorValidation(group: Resource, error: unknown) {
   if (error instanceof InvalidInput) return error;
-  if (!(error instanceof ZodError) || (group !== "routes" && group !== "cruises")) return;
+  if (!(error instanceof ZodError) || !["routes", "cruises", "site"].includes(group)) return;
   const keys = new Set(sections[group]?.flatMap(section => section.fields.map(f => f.key)));
   const fields = new Map<string, string>();
   for (const issue of error.issues) {
     const key = issue.path.filter(part => typeof part !== "number").join(".");
     if (!keys.has(key)) return;
-    if (!fields.has(key)) fields.set(key, issue.message);
+    const row = key === "heroPhotos" && typeof issue.path[1] === "number" ? `Строка ${issue.path[1] + 1}. ` : "";
+    if (!fields.has(key)) fields.set(key, row + issue.message);
   }
   if (fields.size) return new InvalidInput("Исправьте отмеченные поля и сохраните ещё раз.", undefined, fields);
 }
@@ -366,6 +367,9 @@ export function renderFields(
           .join("") +
         "</select>" + end
       );
+    if (f.key === "heroPhotos")
+      return label + "<textarea" + props + ' data-hero-slides rows="4" spellcheck="false">\n' + escape(value) + "</textarea>" + end
+        + "<small>Скопируйте ссылку в медиатеке. Вставка ссылки заменяет текущую строку. Для нового кадра начните пустую строку.</small>";
     if (f.kind === "area" || f.kind === "lines")
       return label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea>" + end;
     const numeric = f.kind === "number" || f.kind === "decimal";

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { fullSizePhoto, responsivePhoto } from "@/lib/media";
 import { publicMediaUrl } from "@/lib/media-urls";
 import { Photo } from "../Photo";
+import { DescriptionDisclosure } from "./DescriptionDisclosure";
 
 function linkUrl(value: string) {
   return value === "/" ? value : publicMediaUrl(value);
@@ -51,11 +52,36 @@ function description(body: string) {
   return result;
 }
 
-export function CatalogDetails({ item, language }: { item: CatalogCopy; language: Language }) {
-  const { bodyRu: body, faqRu: faq, specifications, materials, guestReviews } = item;
+function splitDescription(body: string) {
+  if (body.length < 700) return [body];
+  const lines = body.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  let paragraphs = 0, length = 0;
+  for (const [i, line] of lines.entries()) {
+    const prose = !/^(?:### |!\[|- |\d+\.\s)/.test(line);
+    if (paragraphs >= 2 || (paragraphs && (length >= 600 || line.startsWith("### "))))
+      return [lines.slice(0, i).join("\n"), lines.slice(i).join("\n")];
+    if (!prose) continue;
+    if (line.length > 700) {
+      // Keep inline links intact, even when the introduction is a single long paragraph.
+      const cut = [...line.matchAll(/\[[^\]]*\]\([^)]+\)|\s+/g)].find(match => match.index >= 440 && /^\s/.test(match[0]));
+      if (cut && line.length - cut.index > 100)
+        return [[...lines.slice(0, i), line.slice(0, cut.index)].join("\n"),
+          [line.slice(cut.index).trimStart(), ...lines.slice(i + 1)].join("\n")];
+    }
+    paragraphs++;
+    length += line.length;
+  }
+  return [body];
+}
+
+export function CatalogDetails({ item, language, vessel = false }: { item: CatalogCopy; language: Language; vessel?: boolean }) {
+  const { bodyRu: body, faqRu: faq, materials, guestReviews } = item;
+  const specifications = vessel ? undefined : item.specifications;
   if (language !== "ru" || !(body || faq || specifications?.length || materials?.length || guestReviews?.length)) return null;
+  const [intro, more] = body && vessel ? splitDescription(body) : [body];
   return <section className="catalog-details">
-    {body && <><h2 className="vessel-section-title">Подробное описание</h2>{description(body)}</>}
+    {intro && <><h2 className="vessel-section-title">Подробное описание</h2>{description(intro)}
+      {more && <DescriptionDisclosure>{description(more)}</DescriptionDisclosure>}</>}
     {Boolean(specifications?.length) && <><h2 className="vessel-section-title">Характеристики</h2>
       <ul>{specifications?.map((value, i) => <li key={i}>{value}</li>)}</ul></>}
     {faq && <><h2 className="vessel-section-title">Вопросы и ответы</h2>{faq.trim().split(/\r?\n\s*\r?\n/).map((entry, i) => {

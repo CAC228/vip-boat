@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
+import { similarVessels } from "@/data/fleet-filters";
 import { boatSummary, vesselName } from "@/data/pages";
 import { CatalogDetails } from "./CatalogDetails";
 import { CatalogRating } from "./CatalogRating";
@@ -21,6 +22,7 @@ import { FavoriteButton } from "./Favorites";
 import { PierMap } from "./PierMap";
 import { VirtualTour } from "./VirtualTour";
 import { VesselGallery, type VesselGalleryPhoto } from "./VesselGallery";
+import { VesselFacts } from "./VesselFacts";
 import { VesselPlans } from "./VesselPlans";
 import { VesselPreview } from "./VesselPreview";
 import { VesselStory } from "./VesselStory";
@@ -64,9 +66,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
     photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 1066px) 90vw, 960px" />,
     href: fullSizePhoto(plan.photo),
   }));
-  const fleet = await fleetContent(section);
-  const current = fleet.findIndex(item => item.slug === vessel.slug);
-  const related = current < 0 ? fleet : [...fleet.slice(current + 1), ...fleet.slice(0, current)];
+  const related = similarVessels(vessel, await fleetContent(section));
   const description = boatSummary(vessel, language);
   const specs = [configuration?.buffet, configuration?.banquet, configuration?.tables, configuration?.chairs];
 
@@ -103,15 +103,13 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
           {specs.some(Boolean) && <dl className="fleet-card__specs">
             {specs.map((value, index) => value ? <div key={labels.specs[index]}><dt>{labels.specs[index]}</dt><dd>{value}</dd></div> : null)}
           </dl>}
-          {language === "ru" && amenities.length > 0 && <ul className="tags" aria-label={labels.about}>
-            {amenities.map(item => <li key={item}>{item}</li>)}
-          </ul>}
+          {language === "ru" && <VesselFacts specifications={vessel.specifications} amenities={amenities} />}
         </section>
         <PierMap pier={vessel.pier && { ...vessel.pier, name: showcaseText(vessel.pier.name, language) }} video={vessel.pierVideo} language={language} />
         {vessel.descriptionBlocks?.length ? <VesselStory blocks={vessel.descriptionBlocks} language={language} /> : null}
       </div>
       {plans.length > 0 && <VesselPlans plans={plans} language={language} />}
-      <CatalogDetails item={vessel} language={language} />
+      <CatalogDetails item={vessel} language={language} vessel />
       {vessel.companyReviews && language === "ru" && <Reviews onVessel />}
       {vessel.video && (
         <section className="vessel-video">

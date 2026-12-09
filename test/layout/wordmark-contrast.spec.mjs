@@ -9,16 +9,18 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
       if (window.holdWordmarkScroll) event.stopImmediatePropagation();
     }, { capture: true, passive: true });
   });
-  await page.goto("/arenda-yachty", { waitUntil: "networkidle" });
+  await page.goto(scene === "footer" ? "/arenda-yachty/azimut-62" : "/arenda-yachty", { waitUntil: "networkidle" });
   const logo = page.locator(".header-logo");
   await expect(logo).toHaveAttribute("data-cutout-ready", "");
   const plate = await logo.boundingBox();
   // Give both ends of the page enough scroll range for an independent compositor scroll.
   await page.addStyleTag({ content: "body::after{content:'';display:block;height:100vh;flex:none}" });
   if (scene === "footer") {
-    await page.locator(".footer__phone").evaluate((phone, top) =>
-      scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" }), plate.y);
-    await expect(logo).toHaveAttribute("data-footer-contrast", "");
+    await expect.poll(() => page.locator(".footer__phone").evaluate(async (phone, top) => {
+      scrollTo({ top: scrollY + phone.getBoundingClientRect().top - top, behavior: "instant" });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return Math.abs(phone.getBoundingClientRect().top - top);
+    }, plate.y)).toBeLessThan(1);
   } else {
     await page.locator("main").evaluate(main => {
       const section = document.createElement("section");
@@ -26,7 +28,6 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
       main.prepend(section);
       scrollTo({ top: scrollY + section.getBoundingClientRect().top + 140, behavior: "instant" });
     });
-    await expect(logo).not.toHaveAttribute("data-footer-contrast", "");
   }
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   // Touch scrolling can move the page before the main thread gets its next frame.
@@ -43,12 +44,17 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
     const actual = await captured();
     frames.push({ actual, top: await page.evaluate(() => scrollY) });
     const ink = [];
+    let white = 0, sampled = 0;
     for (let x = 0; x < crop.width; x++) {
       for (let y = Math.floor(plate.y + plate.height * .25); y < plate.y + plate.height * .75; y++) {
         const i = (crop.width * y + x) * 3;
-        if (Math.max(...actual.subarray(i, i + 3)) < 145) ink.push(x);
+        const pixel = actual.subarray(i, i + 3);
+        sampled++;
+        if (Math.min(...pixel) > 245) white++;
+        if (Math.max(...pixel) < 145) ink.push(x);
       }
     }
+    expect(white / sampled, "white plate between the letters").toBeGreaterThan(.55);
     expect(ink.length, "visible letter strokes").toBeGreaterThan(crop.width * .6);
     expect(Math.max(...ink) - Math.min(...ink), "letters span the plate").toBeGreaterThan(crop.width * .6);
   }
@@ -70,6 +76,48 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
     }
     // Text antialiasing can differ around individual strokes. A leaked brush spans the plate.
     expect(longestStrip, "no visible strip above or below the logo").toBeLessThan(crop.width / 8);
+  }
+});
+
+test("the Azimut wordmark keeps its white plate and shows the original photo colours across the footer boundary", async ({ page }) => {
+  await page.goto("/arenda-yachty/azimut-62", { waitUntil: "networkidle" });
+  const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
+  await expect(logo).toHaveAttribute("data-cutout-ready", "");
+  const colours = [0x1689b2, 0xee6b2a];
+  const photo = await sharp(Buffer.from([0x16, 0x89, 0xb2, 0xee, 0x6b, 0x2a]), { raw: { width: 2, height: 1, channels: 3 } }).png().toBuffer();
+  await page.evaluate(async src => {
+    const makePhoto = () => {
+      const img = new Image();
+      img.src = src;
+      img.style.cssText = "display:block;width:100%;height:220px;object-fit:fill;image-rendering:pixelated";
+      return img;
+    };
+    const footer = document.querySelector("footer.footer");
+    footer.style.paddingTop = "0";
+    const before = makePhoto(), after = makePhoto();
+    document.querySelector("main").append(before);
+    footer.prepend(after);
+    await Promise.all([before.decode(), after.decode()]);
+  }, "data:image/png;base64," + photo.toString("base64"));
+  const plate = await logo.boundingBox();
+  const footer = page.locator("footer.footer");
+  for (const offset of [-80, 12, 80, -20]) {
+    await footer.evaluate((el, y) => scrollTo({ top: scrollY + el.getBoundingClientRect().top + y, behavior: "instant" }), offset - plate.y);
+    await expect(async () => {
+      const { data, info } = await sharp(await logo.screenshot({ scale: "css" })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const seen = [0, 0];
+      let paper = 0;
+      for (let y = 2; y < info.height - 2; y++) {
+        for (let x = 2; x < info.width - 2; x++) {
+          const pixel = data.readUIntBE((y * info.width + x) * 3, 3);
+          const half = x < info.width / 2 ? 0 : 1;
+          if (pixel === colours[half]) seen[half]++;
+          if (pixel === 0xffffff) paper++;
+        }
+      }
+      for (const count of seen) expect(count, "original photo through each half of the name").toBeGreaterThan(12);
+      expect(paper / ((info.width - 4) * (info.height - 4)), "white area outside the lettering").toBeGreaterThan(.75);
+    }).toPass({ timeout: 5000 });
   }
 });
 
@@ -123,43 +171,47 @@ test("the logo inverts only overlapping type and dark UI, including where both c
       });
     }
     await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
-    const displayed = await sample();
-    // Read the original page glyphs at precisely the same location.
-    const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important}" });
-    await expect(page.getByRole("banner")).toHaveCSS("opacity", "0");
-    const backdrop = await sample();
-    await unpaint.evaluate(style => style.remove());
-    const { width, height, channels } = reference.info;
-    const totals = { photo: 0, surface: 0, text: 0 };
-    const matches = { ...totals };
-    for (let y = 2; y < height - 2; y++) {
-      for (let x = 2; x < width - 2; x++) {
-        const i = (y * width + x) * channels;
-        // Two opposite backgrounds distinguish a fully open letter from its anti-aliased rim.
-        if (reference.data.readUIntBE(i, 3) !== solid || lightReference.data.readUIntBE(i, 3) !== (0xffffff ^ solid)) continue;
-        if (Math.abs(x - width / 2) < 4) continue;
-        const raw = backdrop.data.readUIntBE(i, 3);
-        const observed = displayed.data.readUIntBE(i, 3);
-        if (raw !== solid && raw !== 0xffffff) continue;
-        if ([i - channels, i + channels, i - width * channels, i + width * channels]
-          .some(adjacent => backdrop.data.readUIntBE(adjacent, 3) !== raw)) continue;
-        const source = raw === 0xffffff ? "text" : x < width / 2 ? "photo" : "surface";
-        totals[source]++;
-        if (source === "surface") {
-          const r = observed >> 16, g = (observed >> 8) & 255, b = observed & 255;
-          // A dark teal surface becomes warm ink with at least 4.5:1 contrast on white.
-          if (r > g && g > b && b > (solid & 255) && r <= 118) matches.surface++;
-          continue;
+    // Let WebKit settle after the scroll and capture both layers, including on busy workers.
+    await expect(async () => {
+      // Read the original page glyphs at precisely the same location.
+      const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important}" });
+      await expect(page.getByRole("banner")).toHaveCSS("opacity", "0");
+      const backdrop = await sample();
+      await unpaint.evaluate(style => style.remove());
+      await expect(page.getByRole("banner")).toHaveCSS("opacity", "1");
+      const displayed = await sample();
+      const { width, height, channels } = reference.info;
+      const totals = { photo: 0, surface: 0, text: 0 };
+      const matches = { ...totals };
+      for (let y = 2; y < height - 2; y++) {
+        for (let x = 2; x < width - 2; x++) {
+          const i = (y * width + x) * channels;
+          // Two opposite backgrounds distinguish a fully open letter from its anti-aliased rim.
+          if (reference.data.readUIntBE(i, 3) !== solid || lightReference.data.readUIntBE(i, 3) !== (0xffffff ^ solid)) continue;
+          if (Math.abs(x - width / 2) < 4) continue;
+          const raw = backdrop.data.readUIntBE(i, 3);
+          const observed = displayed.data.readUIntBE(i, 3);
+          if (raw !== solid && raw !== 0xffffff) continue;
+          if ([i - channels, i + channels, i - width * channels, i + width * channels]
+            .some(adjacent => backdrop.data.readUIntBE(adjacent, 3) !== raw)) continue;
+          const source = raw === 0xffffff ? "text" : x < width / 2 ? "photo" : "surface";
+          totals[source]++;
+          if (source === "surface") {
+            const r = observed >> 16, g = (observed >> 8) & 255, b = observed & 255;
+            // A dark teal surface becomes warm ink with at least 4.5:1 contrast on white.
+            if (r > g && g > b && b > (solid & 255) && r <= 118) matches.surface++;
+            continue;
+          }
+          const expected = source === "photo" ? solid : 0xffffff ^ raw;
+          if (Math.abs((observed >> 16) - (expected >> 16)) <= 3 &&
+              Math.abs((observed >> 8 & 255) - (expected >> 8 & 255)) <= 3 &&
+              Math.abs((observed & 255) - (expected & 255)) <= 3) matches[source]++;
         }
-        const expected = source === "photo" ? solid : 0xffffff ^ raw;
-        if (Math.abs((observed >> 16) - (expected >> 16)) <= 3 &&
-            Math.abs((observed >> 8 & 255) - (expected >> 8 & 255)) <= 3 &&
-            Math.abs((observed & 255) - (expected & 255)) <= 3) matches[source]++;
       }
-    }
-    for (const source of Object.keys(totals)) {
-      expect(totals[source], source).toBeGreaterThan(5);
-      expect(matches[source] / totals[source], JSON.stringify({ top, source, totals, matches })).toBeGreaterThan(.9);
-    }
+      for (const source of Object.keys(totals)) {
+        expect(totals[source], source).toBeGreaterThan(5);
+        expect(matches[source] / totals[source], JSON.stringify({ top, source, totals, matches })).toBeGreaterThan(.9);
+      }
+    }).toPass({ timeout: 5000, intervals: [60, 120] });
   }
 });

@@ -38,6 +38,7 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
 }) {
   const copy = text[language];
   const guestField = useRef<HTMLSelectElement>(null);
+  const summary = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState<RentalSelection>(() => ({
     ...nextRentalStart(new Date()),
     hours: Math.max(config.minHours, Math.min(2, config.maxHours)),
@@ -79,7 +80,11 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
       </header>
       <div className="estimate__mobile-total">
         <div><span>{copy.total}</span><strong>{money}</strong></div>
-        <a className="link-arrow" href="#estimate-summary">{copy.breakdown} ↓</a>
+        <a className="link-arrow" href="#estimate-summary" onClick={event => {
+          event.preventDefault();
+          summary.current?.scrollIntoView({ block: "start" });
+          summary.current?.focus({ preventScroll: true });
+        }}>{copy.breakdown} ↓</a>
       </div>
       <div className="estimate__grid">
         <div className="estimate__controls">
@@ -137,7 +142,7 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
             ))}
           </fieldset>}
         </div>
-        <aside className="estimate__summary" id="estimate-summary" aria-label={copy.result}>
+        <aside ref={summary} className="estimate__summary" id="estimate-summary" tabIndex={-1} aria-label={copy.result}>
           <h3>{copy.result}</h3>
           <p className="estimate__summary-boat">{vessel.name}</p>
           {estimate ? (

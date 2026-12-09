@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
 import { verifySeoCatalog } from "./seo-catalog.mjs";
+import { verifyHeroMedia } from "./hero-media.mjs";
 import { verifyVesselRates } from "./vessel-rates.mjs";
 import { testDatabase } from "./postgres.mjs";
 import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
@@ -364,6 +365,7 @@ try {
       const publicVideo = await fetch(base + uploadedVideo);
       assert.equal(publicVideo.headers.get("content-type"), "video/mp4");
       assert.ok(Buffer.from(await publicVideo.arrayBuffer()).equals(cameraVideo));
+      await verifyHeroMedia({ page, base, uploadedVideo, engine: engine.name(), json, version, database });
       await page.goto(base + "/admin?section=vessels&q=absent-vessel");
       assert.ok(await page.getByRole("heading", { name: "Совпадений нет" }).isVisible());
       await page.getByRole("link", { name: "Очистить поиск" }).click();
