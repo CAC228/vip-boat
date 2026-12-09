@@ -1,4 +1,3 @@
-// The SVG clips this canvas to the letters before it is composited over the page.
 const photographic = "picture,img,video,iframe,canvas,svg,.photo";
 const overlaps = (a: DOMRect, b: DOMRect) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
@@ -47,17 +46,20 @@ function paintWords(ctx: CanvasRenderingContext2D, node: Text, style: CSSStyleDe
 
 export function trackWordmarkContrast(logo: HTMLElement) {
   const canvas = logo.querySelector("canvas");
+  const glyph = logo.querySelector<SVGTextElement>("#vip-boat-glyphs");
   const display = canvas?.getContext("2d");
   // A canvas in the wordmark inherits its tracking in Blink. Measure page text independently.
   const buffer = document.createElement("canvas");
   const ctx = buffer.getContext("2d");
-  if (!canvas || !display || !ctx) return;
+  if (!canvas || !display || !ctx || !glyph) return;
   const roots = Array.from(document.querySelectorAll<HTMLElement>("main, footer"));
   let frame = 0;
   let live = true;
+  let mask: HTMLImageElement | undefined;
+  let maskKey = "";
   function paint() {
     frame = 0;
-    if (!canvas || !display || !ctx) return;
+    if (!canvas || !display || !ctx || !glyph) return;
     const plate = canvas.getBoundingClientRect();
     if (!plate.width || !plate.height) return;
     const scale = window.devicePixelRatio || 1;
@@ -65,6 +67,33 @@ export function trackWordmarkContrast(logo: HTMLElement) {
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = buffer.width = w;
       canvas.height = buffer.height = h;
+    }
+    const type = getComputedStyle(glyph);
+    const font = `${type.fontStyle} ${type.fontWeight} ${type.fontSize} ${type.fontFamily}`;
+    const key = [w, h, plate.width, plate.height, font, type.letterSpacing, glyph.textContent].join("|");
+    if (key !== maskKey) {
+      maskKey = key;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", `0 0 ${plate.width} ${plate.height}`);
+      svg.setAttribute("width", String(w));
+      svg.setAttribute("height", String(h));
+      const text = glyph.cloneNode(true) as SVGTextElement;
+      text.style.font = font;
+      text.style.letterSpacing = type.letterSpacing;
+      // The white SVG above the canvas defines the exact edge. Leave enough
+      // paint underneath it when the two layers snap to different device pixels.
+      text.setAttribute("stroke", "black");
+      text.setAttribute("stroke-width", "3");
+      text.setAttribute("stroke-linejoin", "round");
+      svg.append(text);
+      mask = new Image();
+      mask.onload = schedule;
+      mask.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    }
+    if (!mask?.complete || !mask.naturalWidth) {
+      display.clearRect(0, 0, w, h);
+      logo.removeAttribute("data-cutout-ready");
+      return;
     }
     ctx.resetTransform();
     ctx.clearRect(0, 0, w, h);
@@ -103,6 +132,13 @@ export function trackWordmarkContrast(logo: HTMLElement) {
       ctx.restore();
     };
     draw(document.body, document.body.getBoundingClientRect(), getComputedStyle(document.body));
+    // Clip the pixels before they reach a visible layer. WebKitGTK can composite a
+    // foreignObject canvas outside its SVG clip during scrolling.
+    ctx.save();
+    ctx.resetTransform();
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(mask, 0, 0, w, h);
+    ctx.restore();
     display.clearRect(0, 0, w, h);
     display.drawImage(buffer, 0, 0);
     logo.setAttribute("data-cutout-ready", "");

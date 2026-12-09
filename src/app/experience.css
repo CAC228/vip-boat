@@ -62,8 +62,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   white-space: nowrap;
 }
 .header-logo__label { visibility: hidden; }
-.header-logo__plate { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
-.header-logo__contrast { display: block; width: 100%; height: 100%; }
+.header-logo__contrast, .header-logo__plate { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 @media screen and (forced-colors: none) {
   /* The first server-rendered frame already has open letters over the hero photo. */
   body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo__fallback,
@@ -72,7 +71,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 @media (forced-colors: active) {
   .header-logo { color: LinkText; background: Canvas; border-color: CanvasText; }
   .header-logo__label { visibility: visible; }
-  .header-logo__plate { display: none; }
+  .header-logo__contrast, .header-logo__plate { display: none; }
 }
 .header__contact {
   position: fixed;

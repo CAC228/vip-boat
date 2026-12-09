@@ -44,12 +44,17 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
     const actual = await captured();
     frames.push({ actual, top: await page.evaluate(() => scrollY) });
     const ink = [];
+    let white = 0, sampled = 0;
     for (let x = 0; x < crop.width; x++) {
       for (let y = Math.floor(plate.y + plate.height * .25); y < plate.y + plate.height * .75; y++) {
         const i = (crop.width * y + x) * 3;
-        if (Math.max(...actual.subarray(i, i + 3)) < 145) ink.push(x);
+        const pixel = actual.subarray(i, i + 3);
+        sampled++;
+        if (Math.min(...pixel) > 245) white++;
+        if (Math.max(...pixel) < 145) ink.push(x);
       }
     }
+    expect(white / sampled, "white plate between the letters").toBeGreaterThan(.55);
     expect(ink.length, "visible letter strokes").toBeGreaterThan(crop.width * .6);
     expect(Math.max(...ink) - Math.min(...ink), "letters span the plate").toBeGreaterThan(crop.width * .6);
   }
