@@ -12,5 +12,9 @@ export async function register() {
     }
     const { startNotifications } = await import("./lib/notification-worker");
     startNotifications();
+    if (process.env.VIP_BOAT_CHAT_AI_ENABLED === "true" && process.env.GIGACHAT_AUTH_KEY?.trim()) {
+      const { startChatWorker } = await import("./lib/chat-worker");
+      startChatWorker();
+    }
   }
 }

@@ -104,7 +104,7 @@ export async function migrate(client: PoolClient, root: string) {
     await client.query("CREATE TABLE IF NOT EXISTS vip_boat_migrations (version integer PRIMARY KEY)");
     const versions = await client.query<{ version: number }>("SELECT version FROM vip_boat_migrations ORDER BY version DESC LIMIT 1");
     const version = versions.rows[0]?.version ?? 0;
-    if (version > 3) throw new Error("Unsupported Vip Boat PostgreSQL version");
+    if (version > 4) throw new Error("Unsupported Vip Boat PostgreSQL version");
     if (version === 0) {
       await client.query(`CREATE TABLE vip_boat_records (
         key text COLLATE "C" PRIMARY KEY, payload jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0)
@@ -143,6 +143,22 @@ export async function migrate(client: PoolClient, root: string) {
     if (version < 3) {
       await restoreVesselMedia(client);
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (3)");
+    }
+    if (version < 4) {
+      await client.query(`CREATE TABLE IF NOT EXISTS vip_boat_chats (
+        id uuid PRIMARY KEY, visitor_hash text UNIQUE NOT NULL, source text NOT NULL,
+        mode text NOT NULL CHECK (mode IN ('ai','manager')), draft jsonb, due bigint NOT NULL DEFAULT 0,
+        updated bigint NOT NULL, revision integer NOT NULL DEFAULT 1
+      );
+      CREATE INDEX IF NOT EXISTS vip_boat_chat_updated ON vip_boat_chats (updated DESC, id);
+      CREATE INDEX IF NOT EXISTS vip_boat_chat_draft_due ON vip_boat_chats (due) WHERE draft IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS vip_boat_chat_messages (
+        chat uuid NOT NULL REFERENCES vip_boat_chats(id) ON DELETE CASCADE,
+        id uuid NOT NULL, sequence integer GENERATED ALWAYS AS IDENTITY, at bigint NOT NULL,
+        role text NOT NULL CHECK (role IN ('visitor','manager','ai')), body text NOT NULL, PRIMARY KEY (chat,id)
+      );
+      CREATE INDEX IF NOT EXISTS vip_boat_chat_message_sequence ON vip_boat_chat_messages (chat, sequence DESC)`);
+      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (4)");
     }
     const index = await client.query("SELECT payload FROM vip_boat_records WHERE key='index/catalog-media'");
     if (index.rows[0]?.payload !== catalogLibrary.digest) {

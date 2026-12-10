@@ -1,4 +1,7 @@
 import { assetLibrary, uploadPanel, uploadScript } from "@/lib/admin-assets";
+import { fleetOrderPanel, fleetOrderScript, submitFleetOrder } from "@/lib/admin-fleet-order";
+import { salesCatalog } from "@/lib/fleet-order";
+import { adminChatScript, chatPanel, submitChatPrompt } from "@/lib/admin-chat";
 import { seoLink, seoPanel, saveSeoForm } from "@/lib/admin-seo";
 import { createHash } from "node:crypto";
 import { authorize, changePassword, sameOrigin, setupFile } from "@/lib/admin-auth";
@@ -35,6 +38,8 @@ const script =
   serviceScript +
   vesselRatesScript +
   uploadScript +
+  fleetOrderScript +
+  adminChatScript +
   '\ndocument.addEventListener("change", e => { if (e.target.name !== "section") return; document.querySelectorAll("[data-tags]").forEach(el => { el.hidden = el.dataset.tags !== e.target.value; el.querySelectorAll("input").forEach(i => { i.disabled = el.hidden; }); }); });';
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
@@ -47,7 +52,7 @@ const headers = {
     createHash("sha256").update(script).digest("base64") +
     "'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
 };
-const panelLabels = { ...groups, password: "Пароль", seo: "SEO страниц" };
+const panelLabels = { ...groups, password: "Пароль", seo: "SEO страниц", "fleet-order": "Порядок судов", chat: "Чаты" };
 type PanelSection = keyof typeof panelLabels;
 function url(section: PanelSection, params: Record<string, string> = {}) {
   return "/admin?" + new URLSearchParams({ section, ...params });
@@ -55,7 +60,7 @@ function url(section: PanelSection, params: Record<string, string> = {}) {
 const link = (href: string, label: string, css = "") =>
   '<a class="' + css + '" href="' + escape(href) + '">' + escape(label) + "</a>";
 const navSections = [
-  ["Работа", ["enquiries", "vessels", "sales", "pricing"]],
+  ["Работа", ["enquiries", "chat", "vessels", "fleet-order", "sales", "pricing"]],
   ["Программы", ["routes", "events", "cruises", "catering", "partners"]],
   ["Сайт", ["site", "landing", "media", "seo"]],
   ["Учётная запись", ["password"]],
@@ -332,6 +337,8 @@ async function catalog(group: Collection, params: URLSearchParams) {
       (row.published ? "Опубликовано" : "Скрыто") + "</span></td></tr>";
   }).join("");
   return '<div class="toolbar">' + filters(group, params, rows.length) +
+    (group === "vessels" ? link(url("fleet-order"), "Порядок показа", "secondary") : "") +
+    (group === "sales" ? link(url("fleet-order", { category: salesCatalog }), "Порядок показа", "secondary") : "") +
     link(url(group, { new: "1" }), collectionCopy[group].add, "primary") + '</div><div class="sheet list-sheet">' +
     (entries ? recordTable(groups[group], ["Название", group === "vessels" ? "Категория и тариф" : "Адрес карточки", "Публикация"], entries) +
       listFooter(group, params, page, limit, rows.length) : emptyList(group, params)) + "</div>";
@@ -473,6 +480,11 @@ export async function GET(request: Request) {
   const denied = await authorize(request, password);
   if (denied) return denied;
   try {
+    if (params.get("section") === "chat") {
+      const current = await chatPanel(params);
+      return page("chat", current.title, current.body);
+    }
+    if (params.get("section") === "fleet-order") return page("fleet-order", "Порядок судов", await fleetOrderPanel(params));
     if (params.get("section") === "seo") {
       const panel = await seoPanel(params);
       return page("seo", panel.title, panel.html, panel.status);
@@ -490,6 +502,25 @@ export async function POST(request: Request) {
   if (denied) return denied;
   if (!sameOrigin(request)) return new Response(null, { status: 403, headers });
   const params = new URL(request.url).searchParams;
+  if (params.get("section") === "chat" && params.get("prompt") === "1") {
+    try {
+      const location = await submitChatPrompt(request);
+      return new Response(null, { status: 303, headers: { ...headers, Location: location } });
+    } catch (error) {
+      const f = problem(error);
+      const current = await chatPanel(params, f.message);
+      return page("chat", current.title, current.body, f.status);
+    }
+  }
+  if (params.get("section") === "fleet-order") {
+    try {
+      const location = await submitFleetOrder(request, params);
+      return new Response(null, { status: 303, headers: { ...headers, Location: location } });
+    } catch (error) {
+      const f = problem(error);
+      return page("fleet-order", "Порядок судов", '<p class="error" role="alert">' + escape(f.message) + '</p>' + await fleetOrderPanel(params).catch(() => ""), f.status);
+    }
+  }
   if (params.get("section") === "seo") {
     try {
       const result = await saveSeoForm(request, params);

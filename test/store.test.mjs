@@ -65,7 +65,7 @@ test("v3 restores the two shortened galleries once and retires only the Meridian
   const managerPhoto = "/uploads/manager.webp", managerTour = "https://example.org/meridian";
   await record(california);
   await closeStore();
-  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version=3");
+  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version>=3");
   for (const [key, payload] of [
     [california, { images: ["kalifornia-62", "kalifornia-62-salon"], interiorImages: ["kalifornia-62-salon"], price: 78900 }],
     [legacy, { replacePhotos: true, photos: ["montferrand"], interiorPhotos: ["montferrand-salon"], video: "https://vkvideo.ru/video-232653947_456239024?list=old" }],

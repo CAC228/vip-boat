@@ -22,7 +22,7 @@ export function Header({ language, site }: { language: Language; site: Pick<type
 
   useEffect(() => {
     if (logo.current) return trackWordmarkContrast(logo.current);
-  }, [pathname, site.name]);
+  }, [site.name]);
 
   useEffect(() => {
     const header = bar.current;

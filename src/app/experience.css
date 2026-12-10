@@ -331,15 +331,30 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .manifesto .stats a b { text-shadow: 0 1px 5px #24737c30; }
 .manifesto .stats a:hover span { color: var(--accent-hover); text-decoration: underline; }
 
-.featured, .vessels { padding-block: clamp(36px, 6vw, 76px); }
+.vessels { padding-block: clamp(36px, 6vw, 76px); }
+.featured { padding-block: clamp(32px, 4.2vw, 64px); }
 .featured__head, .vessels > .reveal { margin-bottom: clamp(18px, 3vw, 32px); }
-.featured__body { grid-template-columns: minmax(115px, 170px) minmax(0, 1fr); gap: clamp(18px, 3vw, 38px); }
-.featured__tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 2px 12px; }
-.featured__tabs button { padding: 10px 0; }
-.featured__tabs b { font-size: clamp(25px, 3vw, 37px); }
-.featured__card { gap: clamp(18px, 3vw, 34px); }
-.featured__photo { aspect-ratio: 16 / 10; }
+.featured__body { align-items: center; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 46px); }
+.featured__stage { position: relative; aspect-ratio: 920 / 357; touch-action: pan-y pinch-zoom; user-select: none; isolation: isolate; }
+.featured__ribbon { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.featured__ribbon--front { z-index: 2; filter: drop-shadow(0 13px 15px #39362722); }
+.featured__length { fill: var(--ink); font: 25px var(--serif); cursor: pointer; pointer-events: auto; }
+.featured__length[data-distance="1"] { font-size: 31px; }
+.featured__length[data-distance="0"] { fill: #136570; font-size: 39px; font-weight: 700; }
+.featured__unit { font-size: .73em; }
+.featured__back-value { fill: #586867; opacity: .53; font-family: var(--serif); font-size: 26px; }
+.featured__photo { position: absolute; z-index: 1; inset: 5% 19% 15%; height: auto; aspect-ratio: auto; border-radius: 4px; background: #dce5e2; }
 .featured__photo .photo { height: 100%; }
+.featured__meter { position: absolute; z-index: 3; inset: 66% 6% 3%; border-radius: 50%; pointer-events: none; }
+.featured__arrow { position: absolute; z-index: 4; top: 46%; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 50%; background: #174e57; color: #fff; font: 28px/1 var(--sans); }
+.featured__arrow--prev { left: 0; }
+.featured__arrow--next { right: 0; }
+.featured__gesture { display: none; }
+.featured__info h3 { font-size: clamp(30px, 3.2vw, 48px); }
+@media (hover: hover) and (pointer: fine) {
+  .featured__arrow:hover { background: #183944; }
+  .featured__length:hover { fill: #136570; }
+}
 .vessel__category {
   display: inline-flex;
   align-items: baseline;
@@ -370,7 +385,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   .header__contact { bottom: max(12px, env(safe-area-inset-bottom)); }
   .hero--carousel .media-carousel__controls { right: auto; left: var(--pad); }
   .featured__body { grid-template-columns: minmax(0, 1fr); }
-  .featured__tabs { display: flex; }
+  .featured__info { width: min(100%, 620px); margin-inline: auto; }
 }
 @media (max-width: 560px) {
   .hero--carousel .hero__content { padding-top: clamp(152px, 48vw, 231px); padding-bottom: 75px; }
@@ -383,7 +398,17 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   .hero--carousel .media-carousel__frame::after { display: none; }
   .hero--carousel .hero__title { font-size: clamp(32px, 8.5vw, 45px); }
   .hero--carousel .hero__sub { margin-bottom: 16px; }
-  .featured__tabs button { min-width: 65px; }
+  .featured__stage { margin-inline: calc(var(--pad) * -.5); }
+  .featured__length[data-distance="3"] { display: none; }
+  .featured__length { font-size: 31px; }
+  .featured__length[data-distance="1"] { font-size: 35px; }
+  .featured__length[data-distance="0"] { font-size: 47px; }
+  .featured__info h3 { font-size: clamp(25px, 7vw, 36px); }
+  .featured__price { font-size: 19px; margin-bottom: 12px; }
+}
+@media (max-width: 860px) and (hover: none) and (pointer: coarse) {
+  .featured__arrow { display: none; }
+  .featured__gesture { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; color: var(--ink-soft); font-size: 13px; }
 }
 
 .fleet-content, .interior-heading--compact { padding-inline: 1.5vw; }
