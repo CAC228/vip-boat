@@ -1,4 +1,5 @@
 import catalog from "@/data/imported-catalog.json";
+import fleetOrder from "@/data/fleet-order.json";
 import catalogImages from "@/data/imported-images.json";
 import catalogDocuments from "@/data/imported-documents.json";
 import type { CatalogCopy } from "@/data/types";
@@ -71,7 +72,9 @@ export function importedFleet(section: FleetSection, existing: RentalVessel[]) {
       pier: card.pier ?? seed?.pier,
     });
   }
-  return [...rows.values()];
+  const slugs = (fleetOrder as Partial<Record<FleetSection, string[]>>)[section] ?? [];
+  const ranks = new Map(slugs.map((slug, index) => [slug, index]));
+  return [...rows.values()].sort((a, b) => (ranks.get(a.slug) ?? slugs.length) - (ranks.get(b.slug) ?? slugs.length));
 }
 
 // The legacy catalog is in Russian. Keep translations for existing programs and provide names for new ones.

@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Language } from "@/data/locale";
-import { cateringCapacity, cateringOptions, estimateRental, nextRentalStart, serviceLabel, type PublishedCalculator, type RentalPricing, type RentalSelection } from "@/lib/estimate";
+import { pastRentalDateText } from "@/data/enquiries";
+import { cateringCapacity, cateringOptions, estimateRental, moscowRentalTime, nextRentalStart, serviceLabel, type PublishedCalculator, type RentalPricing, type RentalSelection } from "@/lib/estimate";
 import { rub } from "@/lib/img";
 import type { EnquireQuote } from "../EnquireForm";
 
@@ -39,6 +40,8 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
   const copy = text[language];
   const guestField = useRef<HTMLSelectElement>(null);
   const summary = useRef<HTMLElement>(null);
+  const dateErrorId = useId();
+  const [today, setToday] = useState(() => moscowRentalTime(new Date()).date);
   const [selection, setSelection] = useState<RentalSelection>(() => ({
     ...nextRentalStart(new Date()),
     hours: Math.max(config.minHours, Math.min(2, config.maxHours)),
@@ -48,7 +51,8 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
   }));
   const meals = cateringOptions(config);
   const services = config.extras.filter(service => service.enabled);
-  const estimate = estimateRental(vessel, selection, config);
+  const pastDate = !!selection.date && selection.date < today;
+  const estimate = pastDate ? null : estimateRental(vessel, selection, config);
   const update = <K extends keyof RentalSelection>(key: K, value: RentalSelection[K]) =>
     setSelection(current => ({ ...current, [key]: value }));
   const money = estimate ? rub(estimate.total) : "—";
@@ -61,7 +65,9 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
   }
 
   function continueToEnquiry() {
-    if (!estimate) return;
+    const currentDate = moscowRentalTime(new Date()).date;
+    setToday(currentDate);
+    if (!estimate || selection.date < currentDate) return;
     onEnquire({
       vessel: vessel.name, slug: vessel.slug, selection, pricingRevision: config.revision,
       date: selection.date,
@@ -91,7 +97,9 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
           <fieldset>
             <legend>{copy.trip}</legend>
             <div className="estimate__fields">
-              <label className="estimate__date">{copy.date}<input name="date" type="date" value={selection.date} onChange={e => update("date", e.target.value)} /></label>
+              <label className="estimate__date">{copy.date}<input name="date" type="date" min={today} value={selection.date}
+                aria-invalid={pastDate || undefined} aria-describedby={pastDate ? dateErrorId : undefined}
+                onFocus={() => setToday(moscowRentalTime(new Date()).date)} onChange={e => update("date", e.target.value)} /></label>
               <label>{copy.start}<select aria-label={copy.start} value={selection.hour} onChange={e => update("hour", Number(e.target.value))}>
                 {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}
               </select></label>
@@ -103,6 +111,7 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
               </select></label>
             </div>
           </fieldset>
+          {pastDate && <p className="estimate__validation" id={dateErrorId} role="status">{pastRentalDateText[language]}</p>}
           {meals.length > 1 && <fieldset>
             <legend>{copy.food}</legend>
             <div className="estimate__choices">

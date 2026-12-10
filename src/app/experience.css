@@ -386,11 +386,9 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
   .featured__tabs button { min-width: 65px; }
 }
 
-.catalog-layout, .fleet-preview {
-  --fleet-gutter: clamp(18px, 2.4vw, 36px);
-  --fleet-results-width: min(71.625vw, calc(100% - 166px - var(--fleet-gutter)));
-}
-.catalog-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--fleet-results-width); align-items: start; gap: 8px var(--fleet-gutter); }
+.fleet-content, .interior-heading--compact { padding-inline: 1.5vw; }
+.catalog-layout, .fleet-preview { --fleet-results-width: 71.625vw; }
+.catalog-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--fleet-results-width); align-items: start; gap: 8px clamp(18px, 2.4vw, 36px); }
 .fleet-toolbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; border-bottom: 1px solid var(--line); }
 .fleet-guest-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-soft); }
 .catalog-filters { display: grid; gap: 12px; padding: 14px; background: var(--bg); font-size: 13px; }
@@ -407,10 +405,10 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .catalog-type .photo { width: 34px; height: 24px; flex: 0 0 34px; }
 .catalog-filters .btn { width: 100%; padding-inline: 8px; }
 .fleet-preview { width: var(--fleet-results-width); margin-inline: auto; }
-.fleet-grid { --card-gap: clamp(10px, 1vw, 24px); grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); gap: clamp(16px, 1.5vw, 30px) var(--card-gap); }
+.fleet-grid { --card-gap: 1vw; grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); gap: 1.5vw var(--card-gap); }
 .fleet-grid[data-columns="2"] { --catalog-columns: 2; }
 .fleet-grid[data-columns="4"] { --catalog-columns: 4; }
-.fleet-card .card__media { padding-top: 0; aspect-ratio: 13 / 7; }
+.fleet-card .card__media { padding-top: 0; aspect-ratio: 334.2 / 180; }
 .fleet-card .card__carousel { position: absolute; inset: 0; }
 .card__image-link { display: block; height: 100%; }
 .card-photo-track { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -422,7 +420,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .card-media-action--video { bottom: 0; left: 2px; }
 .card-media-action span { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 3px 10px; border-radius: 20px; background: #142b31eb; font: 650 12px/1.3 var(--sans); font-variant-numeric: tabular-nums; }
 .card-media-action i { width: 0; height: 0; border-block: 4px solid transparent; border-left: 7px solid currentColor; }
-@media (max-width: 680px), (hover: none) and (pointer: coarse) {
+@media (width < 768px), (hover: none) and (pointer: coarse) {
   .card-media-action { display: inline-flex; }
   .fleet-card .card__carousel :is(.media-carousel__controls, .external-media) { display: none; }
 }
@@ -581,15 +579,11 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .related-pager button { width: 44px; height: 44px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 24px; }
 .related-pager button:disabled { opacity: .35; cursor: default; }
 .related-pager [data-slots] { display: none; font-weight: inherit; }
-@media (width > 860px) {
+@media (min-width: 768px) {
   .related-pager [data-slots="3"] { display: inline; }
   .related-pager:is([data-initial-count="2"], [data-initial-count="3"]) { display: none; }
 }
-@media (680px < width <= 860px) {
-  .related-pager [data-slots="2"] { display: inline; }
-  .related-pager[data-initial-count="2"] { display: none; }
-}
-@media (max-width: 680px) { .related-pager [data-slots="1"] { display: inline; } }
+@media (width < 768px) { .related-pager [data-slots="1"] { display: inline; } }
 .vessel-story, .vessel-plans, .vessel-video { margin-top: clamp(34px, 5.6vw, 78px); }
 .vessel-story { display: grid; gap: clamp(22px, 4vw, 52px); }
 .vessel-detail__body > .vessel-story { margin-top: 0; }
@@ -672,14 +666,25 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
 @media (max-width: 1050px) {
   .catalog-results .fleet-grid[data-columns="4"] { --catalog-columns: 3; }
 }
-@media (min-width: 861px) {
+@media (min-width: 768px) {
+  /* Share caption tracks so long names do not push only one price down. */
+  .fleet-grid { row-gap: 0; }
+  .fleet-grid:not(.related-rail) > li { margin-block-end: 1.5vw; }
+  .fleet-grid > li, .fleet-grid .fleet-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
+  .fleet-grid .card__body { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+  .fleet-grid .card__body :is(h2,h3) { min-block-size: 2lh; }
+  .cards.related-rail { display: grid; grid-auto-flow: column; grid-template: repeat(5, auto) / none; grid-auto-columns: calc((100% + var(--card-gap)) / var(--slots) - var(--card-gap)); }
   .interior-heading--compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 4px 3vw; padding-block: calc(var(--header-h) + 6px) 9px; }
   .interior-heading--compact .breadcrumbs { grid-column: 1 / -1; margin: 0; }
   .interior-heading--compact h1 { font-size: clamp(32px, 3.2vw, 52px); }
   .interior-heading--compact .interior-heading__subtitle { margin: 0; max-width: 65ch; font-size: 15px; line-height: 1.45; }
   .fleet-content { padding-top: 4px; }
 }
-@media (max-width: 860px) {
+@media (768px <= width < 980px) {
+  .fleet-grid .card__body :is(h2,h3) { min-block-size: 3lh; }
+}
+@media (width < 768px) {
+  .fleet-content, .interior-heading--compact { padding-inline: 4vw; }
   .catalog-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "categories" "filters" "count" "results"; row-gap: 12px; }
   .fleet-toolbar { display: contents; }
   .fleet-toolbar .fleet-nav { grid-area: categories; border-bottom: 1px solid var(--line); }
@@ -688,10 +693,13 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .catalog-results { grid-area: results; }
   .catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .catalog-filters details[open] { grid-column: 1 / -1; }
-  .fleet-preview { width: 100%; }
-  .cards.related-rail { --slots: 2; }
+  .fleet-preview { width: auto; margin-inline: calc(4vw - var(--pad)); }
+  .cards.related-rail { --slots: 1; }
   .related-pager { justify-content: center; }
-  .fleet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fleet-grid { --card-gap: 4vw; grid-template-columns: minmax(0, 1fr); row-gap: 6vw; }
+  .fleet-card .card__media { aspect-ratio: 1.84; }
+}
+@media (max-width: 860px) {
   .vessel-detail__body { grid-template-columns: minmax(0, 1fr); }
   .vessel-pier { max-width: 460px; width: 100%; }
   .vessel-story__block:has(> .photo):has(.vessel-story__body > *) { grid-template-columns: minmax(0, 1fr); }
@@ -718,9 +726,6 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .vessel-tour > a { flex: none; padding-bottom: env(safe-area-inset-bottom); }
 }
 @media (max-width: 550px) {
-  .cards.related-rail { --slots: 1; }
-  .fleet-grid { grid-template-columns: minmax(0, 1fr); }
-  .fleet-card .card__media { aspect-ratio: 1.84; }
   .fleet-card .card__body :is(h2,h3) { font-size: clamp(22px, 5.6vw, 28px); }
   .card__carousel .carousel-arrow { width: 44px; height: 44px; flex-basis: 44px; }
   .card__carousel .media-carousel__controls { right: auto; left: 7px; }

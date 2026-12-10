@@ -1,5 +1,5 @@
-import manifest from "@/data/media.json";
-import catalogOriginals from "@/data/imported-originals.json";
+import manifest from "../data/media.json" with { type: "json" };
+import catalogOriginals from "../data/imported-originals.json" with { type: "json" };
 
 type Variants = Record<string, [string, number]>;
 const aliases = manifest.aliases as Record<string, string>;

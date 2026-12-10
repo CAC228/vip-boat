@@ -1,6 +1,6 @@
 import { isLanguage, localized } from "@/data/locale";
-import { enquiryText } from "@/data/enquiries";
-import { acceptEnquiry } from "@/lib/enquiry-service";
+import { enquiryText, pastRentalDateText } from "@/data/enquiries";
+import { acceptEnquiry, PastRentalDate } from "@/lib/enquiry-service";
 import { Problem, fields, problem } from "@/lib/management";
 import { readBody, readUrlEncoded } from "@/lib/urlencoded";
 
@@ -39,6 +39,10 @@ export async function POST(request: Request) {
       ? Response.json({ id, location }, { status: json ? 201 : 200, headers: { "Cache-Control": "no-store" } })
       : new Response(null, { status: 303, headers: { Location: location } });
   } catch (error) {
+    if (error instanceof PastRentalDate) {
+      const message = pastRentalDateText[language];
+      return wantsJson ? Response.json({ code: "past_date", error: message }, { status: 422 }) : new Response(message, { status: 422 });
+    }
     const failure = problem(error);
     const status = !json && failure.status === 422 ? 400 : failure.status;
     return wantsJson

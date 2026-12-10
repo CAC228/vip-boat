@@ -2,8 +2,59 @@ import type { PoolClient } from "pg";
 import { constants } from "node:fs";
 import { access, mkdir, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { moscowCruiseMedia } from "../data/showcase.ts";
+import { azimutTour, moscowCruiseMedia } from "../data/showcase.ts";
 import catalogLibrary from "../data/catalog-library.json" with { type: "json" };
+import galleryRepair from "../data/gallery-repair-v3.json" with { type: "json" };
+import { photoKey } from "./media.ts";
+
+type StoredGallery = {
+  images?: string[]; interiorImages?: string[];
+  photos?: string[]; interiorPhotos?: string[]; replacePhotos?: boolean;
+  video?: string;
+};
+
+function restorePhotos(slug: string, source: { images: string[]; interiorImages: string[] }, payload: StoredGallery, managed: boolean): StoredGallery {
+  if (!managed && !payload.replacePhotos) return {};
+  const photoField = managed ? "images" : "photos";
+  const interiorField = managed ? "interiorImages" : "interiorPhotos";
+  const interior = payload[interiorField] ?? [];
+  const current = new Map<string, string>();
+  for (const photo of [...(payload[photoField] ?? []), ...interior]) {
+    const id = photoKey(photo);
+    if (!current.has(id)) current.set(id, photo);
+  }
+  const old = [slug, slug + "-salon"];
+  const originalPair = current.size === 2 && [...current.keys()].every((id, i) => id === old[i]);
+  const missing = source.images.filter(photo => !current.has(photoKey(photo)) && !old.includes(photo));
+  if (!missing.length) return {};
+  // Restore source order for the two-photo cards and retain any custom cover and sequence.
+  const photos = originalPair || !current.size
+    ? source.images.map(photo => current.get(photoKey(photo)) ?? photo)
+    : [...current.values(), ...missing];
+  const restoredInterior = source.interiorImages.filter(photo => !current.has(photoKey(photo)) && photos.includes(photo));
+  return { [photoField]: photos, [interiorField]: [...interior, ...restoredInterior] };
+}
+
+async function restoreVesselMedia(client: PoolClient) {
+  for (const [slug, source] of Object.entries(galleryRepair)) {
+    const managedKey = "catalog-vessels/" + slug;
+    const { rows } = await client.query<{ key: string; payload: StoredGallery }>(
+      "SELECT key, payload FROM vip_boat_records WHERE key = ANY($1::text[]) FOR UPDATE",
+      [[managedKey, "vessels/" + slug]],
+    );
+    for (const { key, payload } of rows) {
+      const patch = restorePhotos(slug, source, payload, key === managedKey);
+      if (slug === "montferrand" && payload.video?.split("?")[0] === "https://vkvideo.ru/video-232653947_456239024") {
+        patch.video = "https://storage.yandexcloud.net/vip-boat-images/Катер Монферран vip-boat.mp4";
+      }
+      if (!Object.keys(patch).length) continue;
+      await client.query("UPDATE vip_boat_records SET payload = payload || $2::jsonb, revision = revision + 1 WHERE key = $1", [key, JSON.stringify(patch)]);
+    }
+  }
+  await client.query(`UPDATE vip_boat_records SET payload = payload - 'tourUrl', revision = revision + 1
+    WHERE key IN ('vessels/meridian-381','catalog-vessels/meridian-381')
+    AND rtrim(btrim(payload->>'tourUrl'), '/') = rtrim($1::text, '/')`, [azimutTour]);
+}
 
 async function importLegacy(client: PoolClient, root: string) {
   const insert = (key: string, payload: string, revision: number) => {
@@ -53,7 +104,7 @@ export async function migrate(client: PoolClient, root: string) {
     await client.query("CREATE TABLE IF NOT EXISTS vip_boat_migrations (version integer PRIMARY KEY)");
     const versions = await client.query<{ version: number }>("SELECT version FROM vip_boat_migrations ORDER BY version DESC LIMIT 1");
     const version = versions.rows[0]?.version ?? 0;
-    if (version > 2) throw new Error("Unsupported Vip Boat PostgreSQL version");
+    if (version > 3) throw new Error("Unsupported Vip Boat PostgreSQL version");
     if (version === 0) {
       await client.query(`CREATE TABLE vip_boat_records (
         key text COLLATE "C" PRIMARY KEY, payload jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0)
@@ -88,6 +139,10 @@ export async function migrate(client: PoolClient, root: string) {
         FROM updated WHERE r.key = updated.key AND r.payload IS DISTINCT FROM updated.value`,
         [JSON.stringify(moscowCruiseMedia)]);
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (2)");
+    }
+    if (version < 3) {
+      await restoreVesselMedia(client);
+      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (3)");
     }
     const index = await client.query("SELECT payload FROM vip_boat_records WHERE key='index/catalog-media'");
     if (index.rows[0]?.payload !== catalogLibrary.digest) {

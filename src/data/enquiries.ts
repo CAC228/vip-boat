@@ -1,5 +1,11 @@
 import type { Language } from "./locale";
 
+export const pastRentalDateText = {
+  ru: "Дата рейса уже прошла. Выберите сегодняшнюю или будущую дату.",
+  en: "The departure date has passed. Choose today or a future date.",
+  zh: "出航日期已过，请选择今天或之后的日期。",
+} as const;
+
 export const consentDocuments = [
   ["privacy", "/privacy-policy"],
   ["terms", "/order-terms"],

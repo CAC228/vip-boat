@@ -10,11 +10,18 @@ export async function verifySeoCatalog({ base, password, call, json, version }) 
   const resources = new Set(catalog.map(card => card.section.startsWith("arenda-") ? "vessels" : card.section));
   const images = JSON.parse(await readFile(new URL("../src/data/imported-images.json", import.meta.url), "utf8"));
   const menus = JSON.parse(await readFile(new URL("../src/data/imported-documents.json", import.meta.url), "utf8"));
+  const fleetOrder = JSON.parse(await readFile(new URL("../src/data/fleet-order.json", import.meta.url), "utf8"));
   for (const resource of resources) {
     const { items } = await json("/api/v1/" + resource + "?limit=200");
     const managed = await json("/api/admin/" + resource + "?limit=200");
     const untouched = new Set(managed.items.filter(row => row.revision === 0).map(row => row.slug));
     const rows = new Map(items.map(item => [item.slug, item]));
+    if (resource === "vessels") {
+      for (const [section, slugs] of Object.entries(fleetOrder)) {
+        const found = items.filter(row => row.section === section && slugs.includes(row.slug)).map(row => row.slug);
+        assert.deepEqual(found, slugs, section + " public catalog order");
+      }
+    }
     for (const card of catalog.filter(c => resource === "vessels" ? c.section.startsWith("arenda-") : c.section === resource)) {
       const row = rows.get(card.slug);
       assert.ok(row, card.sourcePath);
@@ -23,6 +30,10 @@ export async function verifySeoCatalog({ base, password, call, json, version }) 
       if (untouched.has(row.slug)) {
         const photos = row.images ?? row.placePhotos ?? row.photos ?? [];
         assert.equal(photos[0], images[available[0]], card.sourcePath + " cover");
+        if (resource === "vessels") {
+          for (const photo of new Set(available.map(url => images[url]))) assert.ok(photos.includes(photo), card.sourcePath + " missing photo " + photo);
+          assert.equal(new Set(photos).size, photos.length, card.sourcePath + " duplicate photo");
+        }
         if (resource !== "vessels") {
           assert.equal(row.capacity, card.capacity);
           assert.equal(row.priceOld, card.priceOld);

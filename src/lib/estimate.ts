@@ -90,15 +90,21 @@ export type RentalSelection = {
   extras: string[];
 };
 
+const moscowClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", hourCycle: "h23",
+});
+
+export function moscowRentalTime(now: Date): Pick<RentalSelection, "date" | "hour"> {
+  const parts = moscowClock.formatToParts(now);
+  const { year, month, day, hour } = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return { date: `${year}-${month}-${day}`, hour: Number(hour) };
+}
+
 export function nextRentalStart(now: Date): Pick<RentalSelection, "date" | "hour"> {
   const nextHour = new Date(now.getTime());
   nextHour.setUTCMinutes(60, 0, 0);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", hourCycle: "h23",
-  }).formatToParts(nextHour);
-  const { year, month, day, hour } = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return { date: `${year}-${month}-${day}`, hour: Number(hour) };
+  return moscowRentalTime(nextHour);
 }
 
 export function serviceLabel(

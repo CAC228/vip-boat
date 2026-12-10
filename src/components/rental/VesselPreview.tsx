@@ -19,6 +19,7 @@ function play(video: HTMLVideoElement | null) {
 export function VesselPreview({ url, language }: { url: string; language: Language }) {
   const element = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLVideoElement>(null);
+  const motionPreference = useRef<MediaQueryList | null>(null);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
@@ -33,13 +34,17 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
     const el = element.current;
     if (!el) return;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    motionPreference.current = motion;
     const network = (navigator as Navigator & { connection?: Connection }).connection;
     const connectionChanged = () => {
       const constrained = network?.saveData || ["slow-2g", "2g", "3g"].includes(network?.effectiveType ?? "");
       setAutomatic(!motion.matches && !constrained);
     };
-    const motionChanged = () => {
-      if (motion.matches) setMode(value => value === "play" ? "pause" : value);
+    const motionChanged = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        player.current?.pause();
+        setMode(value => value === "play" ? "pause" : value);
+      }
       connectionChanged();
     };
     let ratio = 0;
@@ -54,6 +59,7 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
     network?.addEventListener?.("change", connectionChanged);
     document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
+      motionPreference.current = null;
       observer.disconnect();
       motion.removeEventListener("change", motionChanged);
       network?.removeEventListener?.("change", connectionChanged);
@@ -93,12 +99,21 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
     }
   }
 
+  function pauseIfMotionReduced(video: HTMLVideoElement) {
+    if (mode === "auto" && motionPreference.current?.matches && !video.paused) video.pause();
+  }
+
   if (failed) return null;
   return (
     <>
       <div ref={element} className="vessel-preview" data-ready={hasFrame && (automatic || mode !== "auto")}>
         {started && <video ref={player} src={url} muted loop playsInline preload="none" aria-hidden="true"
-          onPlaying={() => { setHasFrame(true); setPlaying(true); }}
+          onPlaying={event => {
+            pauseIfMotionReduced(event.currentTarget);
+            setHasFrame(true);
+            setPlaying(!event.currentTarget.paused);
+          }}
+          onTimeUpdate={event => pauseIfMotionReduced(event.currentTarget)}
           onPause={() => setPlaying(false)} onError={() => setFailed(true)} />}
       </div>
       <button type="button" className="vessel-preview__toggle" data-playing={playing} onClick={toggle}

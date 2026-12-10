@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { interfaceText, type Language } from "@/data/locale";
 import { ExternalMedia, type ExternalMediaHandle } from "../ExternalMedia";
 import { MediaCarousel } from "../MediaCarousel";
 import { Photo } from "../Photo";
 
-const compactQuery = "(max-width: 680px), (hover: none) and (pointer: coarse)";
+const compactQuery = "(width < 768px), (hover: none) and (pointer: coarse)";
 const readViewport = () => matchMedia(compactQuery).matches;
 const serverViewport = () => null;
 function subscribeViewport(change: () => void) {
@@ -25,10 +25,16 @@ const labels = {
 
 type CardMedia = { name: string; label: string; language: Language; photos: ReactNode[]; video?: string };
 
+function alignPhoto(track: HTMLDivElement, index: number) {
+  const slide = track.children.item(index);
+  if (slide instanceof HTMLElement) track.scrollLeft = slide.offsetLeft;
+}
+
 export function BoatCardMedia({ href, hoverIndex, assets, priority, name, label, language, video }:
   Omit<CardMedia, "photos"> & { href: string; hoverIndex?: number; assets: string[]; priority: boolean }) {
   const compact = useSyncExternalStore<boolean | null>(subscribeViewport, readViewport, serverViewport);
-  const photos = assets.map((asset, i) => <Photo key={asset} src={asset} label={name} priority={priority && i === 0} />);
+  const photos = assets.map((asset, i) => <Photo key={asset} src={asset} label={name}
+    sizes="auto, (width < 768px) 92vw, 36vw" priority={priority && i === 0} />);
   const slides = photos.map((photo, i) => <Link key={i} className="card__image-link" href={href}
     aria-label={name} prefetch={false} tabIndex={-1}>{photo}</Link>);
   const desktopFrames = video ? [...slides, <ExternalMedia key="video" src={video} title={name} language={language} />] : slides;
@@ -50,11 +56,28 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
   const player = useRef<ExternalMediaHandle>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [index, setIndex] = useState(0);
+  const selectedPhoto = useRef(0);
+  const trackWidth = useRef(0);
   const [browsing, setBrowsing] = useState(false);
   const [panel, setPanel] = useState<"photos" | "video" | null>(null);
   const copy = labels[language];
   const count = photos.length;
   const current = Math.max(0, Math.min(index, count - 1));
+
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const resize = () => {
+      const width = el.getBoundingClientRect().width;
+      if (!width || width === trackWidth.current) return;
+      trackWidth.current = width;
+      alignPhoto(el, selectedPhoto.current);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [showTrack]);
 
   function open(kind: "photos" | "video", button: HTMLButtonElement) {
     opener.current = button;
@@ -67,8 +90,9 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
   }
 
   function selectPhoto(next: number) {
+    selectedPhoto.current = next;
     setIndex(next);
-    if (track.current) track.current.scrollLeft = next * track.current.clientWidth;
+    if (track.current) alignPhoto(track.current, next);
     dialog.current?.close();
   }
 
@@ -76,7 +100,10 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
     {showTrack && count > 0 && <div className="card-photo-track" role="region" aria-label={label} ref={track}
       onPointerDown={() => setBrowsing(true)} onScroll={event => {
         const el = event.currentTarget;
-        if (el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+        const width = el.getBoundingClientRect().width;
+        if (panel || !width || width !== trackWidth.current) return;
+        selectedPhoto.current = Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / width)));
+        setIndex(selectedPhoto.current);
         setBrowsing(true);
       }}>
       {slides.map((slide, i) => <div key={i} className="card-photo-slide" aria-hidden={i !== current}>
@@ -92,6 +119,7 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
     </button>}
     {panel && <dialog ref={dialog} className="card-media-dialog" data-panel={panel}
       aria-label={copy[panel] + " · " + name} onClose={() => {
+        if (track.current) alignPhoto(track.current, selectedPhoto.current);
         setPanel(null);
         opener.current?.focus({ preventScroll: true });
       }}>

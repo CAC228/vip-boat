@@ -1,9 +1,9 @@
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
-import { consentDocuments } from "@/data/enquiries";
+import { consentDocuments, pastRentalDateText } from "@/data/enquiries";
 import { calculatorForVessel } from "./calculator-settings";
 import { fleetPaths } from "./content";
-import { estimateRental } from "./estimate";
+import { estimateRental, moscowRentalTime } from "./estimate";
 import { selectionSchema, slug } from "./admin-schema";
 import { Problem } from "./management";
 import { enabledChannels } from "./notification-channels";
@@ -16,8 +16,13 @@ const quoteInput = z.object({
   pricingRevision: z.number().int().nonnegative().optional(),
   expectedTotal: z.number().int().nonnegative().optional(),
 });
+export class PastRentalDate extends Problem {
+  constructor() { super(422, pastRentalDateText.ru); }
+}
+
 export async function quote(input: unknown) {
   const values = quoteInput.parse(input);
+  if (values.selection.date < moscowRentalTime(new Date()).date) throw new PastRentalDate();
   const vessel = (await fleetPaths()).find((v) => v.slug === values.slug);
   if (!vessel) throw new Problem(404, "Судно недоступно.");
   const config = await calculatorForVessel(vessel);
