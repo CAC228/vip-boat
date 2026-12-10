@@ -31,14 +31,40 @@ async function cardLayout(page, path) {
 test("the same yacht has the catalog dimensions and cover on the home and related lists", async ({ page }) => {
   const catalog = await cardLayout(page, "/arenda-yachty");
   expect(catalog.crop).toBe("cover");
-  if (page.viewportSize().width === 1440) expect(catalog.cover).toEqual([334, 180]);
+  const expectedCovers = { 320: [294, 160], 768: [178, 96], 1440: [334, 180] };
+  const expected = expectedCovers[page.viewportSize().width];
+  if (expected) expect(catalog.cover).toEqual(expected);
   for (const path of ["/", "/arenda-yachty/kalifornia-62"]) {
     expect(await cardLayout(page, path)).toEqual(catalog);
   }
 });
 
+test("the rental grid keeps the reference margins and switches from one to three columns at 768px", async ({ page }) => {
+  await page.goto("/arenda-catera");
+  for (const [width, columns, left, coverWidth, coverHeight] of [
+    [390, 1, 15.6, 358.8, 195], [767, 1, 30.68, 705.64, 383.5], [768, 3, 206.4, 178.24, 96],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(async () => {
+      const covers = await page.locator(".catalog-results .fleet-card").evaluateAll(nodes =>
+        nodes.map(node => {
+          const { x, y, width, height } = node.querySelector(".card__media").getBoundingClientRect();
+          return { x, y, width, height, priceTop: node.querySelector(".card__price").getBoundingClientRect().top };
+        }));
+      const first = covers[0];
+      const row = covers.filter(box => Math.abs(box.y - first.y) < 1);
+      expect(row).toHaveLength(columns);
+      for (const card of row) expect(Math.abs(card.priceTop - first.priceTop)).toBeLessThan(1);
+      expect(Math.abs(first.x - left)).toBeLessThan(1);
+      expect(Math.abs(first.width - coverWidth)).toBeLessThan(1);
+      expect(Math.abs(first.height - coverHeight)).toBeLessThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }).toPass({ timeout: 3000 });
+  }
+});
+
 test("the first six rental photographs fit in two rows on a laptop at normal zoom", async ({ page, isMobile }) => {
-  test.skip(isMobile, "The compact grid uses one or two columns.");
+  test.skip(isMobile, "This scenario checks a laptop viewport.");
   for (const [width, height] of [[1280, 720], [1366, 768]]) {
     await page.setViewportSize({ width, height });
     for (const catalog of ["arenda-yachty", "arenda-catera", "arenda-teplohoda"]) {
