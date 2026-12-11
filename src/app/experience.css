@@ -65,6 +65,27 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .header-logo__label { visibility: hidden; }
 .header-logo__contrast, .header-logo__plate { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 @media screen and (forced-colors: none) {
+  /* Join the navigation backing to the plate while leaving the letter cutouts open. */
+  .header[data-past-hero] { overflow: clip; pointer-events: auto; }
+  .header[data-past-hero] .header__inner::before, .header[data-past-hero] .header__inner::after {
+    content: "";
+    margin-bottom: 0;
+    background: #fff;
+    mask-image: none;
+  }
+  .header[data-past-hero] .header__inner::before { margin-right: calc(0px - var(--nav-gap) - 2px); }
+  .header[data-past-hero] .header__inner::after { margin-left: calc(0px - var(--nav-gap) - 2px); }
+  .header[data-past-hero] .header-logo::before, .header[data-past-hero] .header-logo::after {
+    content: "";
+    position: absolute;
+    inset-inline: -1px;
+    height: var(--header-h);
+    background: #fff;
+    pointer-events: none;
+  }
+  .header[data-past-hero] .header-logo::before { bottom: 100%; }
+  .header[data-past-hero] .header-logo::after { top: 100%; }
+
   /* The first server-rendered frame already has open letters over the hero photo. */
   body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo__fallback,
   .header-logo[data-cutout-ready] .header-logo__fallback { display: none; }

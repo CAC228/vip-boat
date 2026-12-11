@@ -30,24 +30,44 @@ export function Header({ language, site }: { language: Language; site: Pick<type
     if (!header || !main) return;
 
     let hero: Element | null = null;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.target === hero) header.toggleAttribute("data-past-hero", !entry.isIntersecting);
-    }, { rootMargin: "-40px 0px 0px" });
+    let observer: IntersectionObserver | undefined;
+    function observeBoundary() {
+      observer?.disconnect();
+      if (!hero) {
+        header!.removeAttribute("data-past-hero");
+        return;
+      }
+
+      const edge = Math.ceil(header!.getBoundingClientRect().bottom);
+      header!.toggleAttribute("data-past-hero", hero.getBoundingClientRect().bottom <= edge);
+      const boundary = new IntersectionObserver(([entry]) => {
+        if (observer === boundary && entry.target === hero) {
+          header!.toggleAttribute("data-past-hero", entry.boundingClientRect.bottom <= edge);
+        }
+      }, { rootMargin: `-${edge}px 0px 0px` });
+      observer = boundary;
+      boundary.observe(hero);
+    }
+
     function observeHero() {
       const current = main!.querySelector(":scope > .hero");
-      if (current === hero) return;
-      if (hero) observer.unobserve(hero);
-      hero = current;
-      header!.toggleAttribute("data-past-hero", !!hero && hero.getBoundingClientRect().bottom <= 40);
-      if (hero) observer.observe(hero);
+      if (current !== hero) {
+        hero = current;
+        observeBoundary();
+      }
     }
+
     // A streamed route can mount its hero after the shared header.
     const changes = new MutationObserver(observeHero);
     changes.observe(main, { childList: true });
+    const sizes = new ResizeObserver(observeBoundary);
+    sizes.observe(header);
     observeHero();
     return () => {
       changes.disconnect();
-      observer.disconnect();
+      sizes.disconnect();
+      observer?.disconnect();
+      observer = undefined;
       header.removeAttribute("data-past-hero");
     };
   }, [pathname]);
