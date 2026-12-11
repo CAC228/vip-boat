@@ -23,7 +23,7 @@ function watchChat(page) {
   page.on("request", request => {
     const url = new URL(request.url());
     if (request.method() === "POST" && ["/api/admin/chat", "/api/v1/chat"].includes(url.pathname) &&
-      !url.searchParams.has("socket")) httpCommands.push(url.pathname);
+      !url.searchParams.has("socket") && !url.searchParams.has("settings")) httpCommands.push(url.pathname);
   });
   return { sockets, sent, received, httpCommands };
 }
@@ -56,13 +56,15 @@ function command(socket, input) {
 }
 
 export async function verifyChat({ base, password, provider, smtpMessages, restart,
-  engine = chromium, ignoreHTTPSErrors = false, editPromptInBrowser = true }) {
+  engine = chromium, ignoreHTTPSErrors = false }) {
   const anonymous = await fetch(base + "/api/admin/chat");
   assert.equal(anonymous.status, 401);
   const anonymousTicket = await fetch(base + "/api/admin/chat?socket=1", { method: "POST" });
   assert.equal(anonymousTicket.status, 401);
+  const promptApi = base + "/api/admin/chat?settings=1";
+  assert.equal((await fetch(promptApi + "&ticket=1", { method: "POST" })).status, 401);
   const adminHeader = { Authorization: "Basic " + Buffer.from("admin:" + password).toString("base64") };
-  const editor = await fetch(base + "/api/admin/chat?settings=1", { headers: adminHeader });
+  const editor = await fetch(promptApi, { headers: adminHeader });
   assert.equal(editor.status, 200);
   const prompt = "Отвечай на вопросы о прогулках и подбирай подходящее судно.";
   const browser = await engine.launch();
@@ -77,17 +79,21 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
   const setPrompt = async () => {
     await admin.goto(inbox);
     await admin.getByRole("link", { name: "Промпт ИИ" }).click();
-    if (editPromptInBrowser) {
-      await admin.getByLabel("Системный промпт").fill(prompt);
-      await admin.getByRole("button", { name: "Сохранить промпт" }).click();
-      await expect(admin.getByText("Промпт сохранён.")).toBeVisible();
-    } else {
-      const { revision } = await editor.json();
-      const response = await staff.request.post("/api/admin/chat?settings=1", {
-        headers: { ...adminHeader, "If-Match": '"' + revision + '"' }, data: { text: prompt },
-      });
-      assert.equal(response.status(), 200);
-    }
+    await admin.getByLabel("Системный промпт").fill(prompt);
+    const [saved] = await Promise.all([
+      admin.waitForResponse(response => response.request().method() === "POST" && response.url() === promptApi),
+      admin.getByRole("button", { name: "Сохранить промпт" }).click(),
+    ]);
+    assert.equal(saved.status(), 200);
+    await expect(admin.getByText("Промпт сохранён.")).toBeVisible();
+    const ticket = await saved.request().headerValue("x-chat-prompt-ticket");
+    assert.ok(ticket);
+    const repeated = await fetch(promptApi, {
+      method: "POST",
+      headers: { Origin: base, "Content-Type": "application/json", "If-Match": '"1"', "X-Chat-Prompt-Ticket": ticket },
+      body: JSON.stringify({ text: "Другая редакция промпта" }),
+    });
+    assert.equal(repeated.status, 401);
     await admin.reload();
     await expect(admin.getByLabel("Системный промпт")).toHaveValue(prompt);
   };

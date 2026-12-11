@@ -12,6 +12,51 @@ const time = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "
 
 export const adminChatScript = String.raw`
 (() => {
+  const prompt = document.querySelector("[data-chat-prompt]");
+  if (prompt) {
+    const text = prompt.querySelector("textarea");
+    const revision = prompt.elements.namedItem("revision");
+    const submit = prompt.querySelector("button");
+    const error = prompt.querySelector("[data-chat-prompt-error]");
+    prompt.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      error.hidden = true;
+      submit.disabled = true;
+      text.readOnly = true;
+      const fallback = "Не удалось сохранить промпт. Повторите попытку.";
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const endpoint = "/api/admin/chat?settings=1";
+        const grant = await fetch(endpoint + "&ticket=1", { method:"POST", signal:controller.signal, cache:"no-store" });
+        if (grant.ok) {
+          const { ticket } = await grant.json();
+          const response = await fetch(endpoint, {
+            method: "POST",
+            credentials: "omit",
+            signal: controller.signal,
+            headers: { "Content-Type": "application/json", "If-Match": '"' + revision.value + '"', "X-Chat-Prompt-Ticket": ticket },
+            body: JSON.stringify({ text: text.value }),
+          });
+          if (response.ok) {
+            location.replace(prompt.action + "&saved=1");
+            return;
+          }
+          error.textContent = (await response.json().catch(() => null))?.error || fallback;
+        } else {
+          error.textContent = (await grant.json().catch(() => null))?.error || fallback;
+        }
+      } catch {
+        error.textContent = fallback;
+      } finally { clearTimeout(timeout); }
+      error.hidden = false;
+      submit.disabled = false;
+      text.readOnly = false;
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return;
+  }
   const panel = document.querySelector("[data-admin-chat]");
   if (!panel) return;
   const endpoint = "/api/admin/chat?" + (panel.dataset.dialog ? "id=" + panel.dataset.dialog : "page=" + panel.dataset.page);
@@ -226,11 +271,12 @@ export async function chatPanel(params: URLSearchParams, issue = "") {
       body: tools + (issue ? '<p class="error" role="alert">' + escape(issue) + "</p>" :
         params.has("saved") ? '<p class="saved" role="status">Промпт сохранён.</p>' : "") +
         (aiConfigured() ? '<p>GigaChat подключён.</p>' : '<p>GigaChat пока не подключён. Сообщения получает менеджер.</p>') +
-        '<form method="post" class="edit" action="' + promptHref + '"><fieldset><legend>Консультант Vip Boat</legend>' +
+        '<form method="post" class="edit" data-chat-prompt action="' + promptHref + '"><fieldset><legend>Консультант Vip Boat</legend>' +
         '<p>Опишите роль и правила ответа. Опубликованные суда, услуги и контакты добавляются автоматически.</p>' +
         '<input type="hidden" name="revision" value="' + current.revision +
         '"><label>Системный промпт<textarea name="text" rows="12" maxlength="6000" required>' +
-        escape(current.text) + '</textarea></label></fieldset><div class="actions"><button type="submit">Сохранить промпт</button></div></form>',
+        escape(current.text) + '</textarea></label></fieldset><p class="error" data-chat-prompt-error role="alert" hidden></p>' +
+        '<div class="actions"><button type="submit">Сохранить промпт</button></div></form>',
     };
   }
   const id = params.get("id");
