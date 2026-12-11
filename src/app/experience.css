@@ -338,11 +338,11 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .featured__stage { position: relative; aspect-ratio: 920 / 357; touch-action: pan-y pinch-zoom; user-select: none; isolation: isolate; }
 .featured__ribbon { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .featured__ribbon--front { z-index: 2; filter: drop-shadow(0 13px 15px #39362722); }
-.featured__length { fill: var(--ink); font: 25px var(--serif); cursor: pointer; pointer-events: auto; }
-.featured__length[data-distance="1"] { font-size: 31px; }
-.featured__length[data-distance="0"] { fill: #136570; font-size: 39px; font-weight: 700; }
+.featured__length { fill: var(--ink); font: 27px var(--serif); cursor: pointer; pointer-events: auto; }
+.featured__length[data-selected] { fill: #136570; font-weight: 700; }
 .featured__unit { font-size: .73em; }
-.featured__back-value { fill: #586867; opacity: .53; font-family: var(--serif); font-size: 26px; }
+.featured__back-value { fill: #586867; font-family: var(--serif); font-size: 26px; }
+.featured__ribbon-tick { stroke: #52716c; stroke-width: 1.35; opacity: .45; }
 .featured__photo, .featured__photo-pending { position: absolute; z-index: 1; inset: 5% 19% 15%; height: auto; aspect-ratio: auto; border-radius: 4px; background: #dce5e2; }
 .featured__photo-pending { opacity: 0; pointer-events: none; }
 :is(.featured__photo, .featured__photo-pending) .photo { height: 100%; }
@@ -416,10 +416,7 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
   .hero--carousel .hero__title { font-size: clamp(32px, 8.5vw, 45px); }
   .hero--carousel .hero__sub { margin-bottom: 16px; }
   .featured__stage { margin-inline: calc(var(--pad) * -.5); }
-  .featured__length[data-distance="3"] { display: none; }
   .featured__length { font-size: 31px; }
-  .featured__length[data-distance="1"] { font-size: 35px; }
-  .featured__length[data-distance="0"] { font-size: 47px; }
   .featured__info h3 { font-size: clamp(25px, 7vw, 36px); }
   .featured__price { font-size: 19px; margin-bottom: 12px; }
 }
