@@ -2,6 +2,58 @@ import assert from "node:assert/strict";
 import { chromium, devices, expect } from "@playwright/test";
 import sharp from "sharp";
 
+async function verifyPhotoOrder(page, context, json) {
+  const vesselApi = "/api/v1/vessels/meridian-381";
+  const initial = await json(vesselApi);
+  await page.goto("/admin?boat=meridian-381#edit-photos");
+  const list = page.getByRole("list", { name: "Фотографии экстерьера" });
+  const first = list.locator("li").first();
+  const second = list.locator("li").nth(1);
+  const a = await first.getAttribute("data-photo");
+  const b = await second.getAttribute("data-photo");
+  const field = page.locator('textarea[name="photos"]');
+  const draft = await field.inputValue();
+  assert.deepEqual([a, b], initial.images.slice(0, 2));
+  await expect(first.locator("img")).toBeVisible();
+  await first.locator("img").evaluate(image => image.decode());
+
+  const touch = await context.newCDPSession(page);
+  async function dragSecondToFirst(finish) {
+    await first.scrollIntoViewIfNeeded();
+    const from = await second.locator("[data-photo-grip]").boundingBox();
+    const to = await first.locator("[data-photo-grip]").boundingBox();
+    const point = y => ({ x: Math.round(from.x + from.width / 2), y: Math.round(y) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(from.y + from.height / 2)] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(to.y + to.height / 3)] });
+    await expect(page.locator(".photo-order-floating")).toBeVisible();
+    await expect(first).toHaveAttribute("data-photo", b);
+    assert.deepEqual((await json(vesselApi)).images, initial.images);
+    await touch.send("Input.dispatchTouchEvent", { type: finish, touchPoints: [] });
+    await expect(page.locator(".photo-order-floating")).toHaveCount(0);
+  }
+  try {
+    await dragSecondToFirst("touchCancel");
+    await expect(first).toHaveAttribute("data-photo", a);
+    await expect(field).toHaveValue(draft);
+    await dragSecondToFirst("touchEnd");
+    await expect(first).toHaveAttribute("data-photo", b);
+  } finally { await touch.detach(); }
+
+  await list.getByRole("button", { name: "Поднять фото 2", exact: true }).press("Enter");
+  await expect(first).toHaveAttribute("data-photo", a);
+  await expect(list.getByRole("button", { name: "Опустить фото 1", exact: true })).toBeFocused();
+  await list.getByRole("button", { name: "Опустить фото 1", exact: true }).tap();
+  await expect(first).toHaveAttribute("data-photo", b);
+
+  await page.getByRole("button", { name: "Сохранить изменения", exact: true }).tap();
+  await expect(page.getByText("Изменения сохранены.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(first).toHaveAttribute("data-photo", b);
+  const saved = await json(vesselApi);
+  assert.deepEqual(saved.images, [b, a, ...initial.images.slice(2)]);
+  assert.deepEqual(saved.interiorImages, initial.interiorImages);
+}
+
 export async function verifyFleetAndPhotoControls({ base, password, json, call, version }) {
   const section = "arenda-catera";
   const api = "/api/admin/fleet-order/" + section;
@@ -54,6 +106,8 @@ export async function verifyFleetAndPhotoControls({ base, password, json, call, 
     assert.deepEqual(savedSales.items.map(row => row.slug), [saleB.slug, saleA.slug]);
     await page.goto("/admin?section=fleet-order&category=prodazha-yacht");
     await expect(page.locator(".fleet-order-list li a")).toHaveText([saleB.name, saleA.name]);
+
+    await verifyPhotoOrder(page, context, json);
 
     const name = "Проверка удаления фото.png";
     const bytes = await sharp({ create: { width: 37, height: 29, channels: 3, background: "#2c78ab" } }).png().toBuffer();
