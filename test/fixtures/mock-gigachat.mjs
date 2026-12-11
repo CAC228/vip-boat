@@ -37,11 +37,17 @@ export async function mockGigaChat() {
   } };
 }
 
-export function assertChatContext(mock, last, prompt) {
+export function assertChatContext(mock, last, prompt, guests) {
   const system = mock.calls.find(call => call.last === last)?.messages[0];
   assert.equal(system?.role, "system");
   assert.ok(system.content.startsWith(prompt));
   assert.match(system.content, /Meridian 381/i);
   assert.match(system.content, /Санкт-Петербург/);
   assert.match(system.content, /Сервировка/);
+  const records = JSON.parse(system.content.slice(system.content.lastIndexOf("\n") + 1));
+  assert.equal(records.requestedGuests, guests);
+  assert.equal(records.askedVessel.path, "/arenda-yachty/meridian-381");
+  assert.equal(records.askedVessel.guests, 11);
+  assert.ok(records.details.length > 0 && records.details.every(vessel => vessel.guests >= guests));
+  assert.match(records.booking, /Рассчитать аренду.*Продолжить к заявке/);
 }
