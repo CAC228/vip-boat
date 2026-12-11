@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 
 type FeaturedBoat = {
   slug: string;
@@ -21,27 +21,86 @@ const faceText = "M 25 185 C 104 284 238 330 460 330 C 682 330 816 284 895 185";
 const backText = "M 35 169 C 100 85 247 47 460 47 C 673 47 820 85 885 169";
 const offsets = [-3, -2, -1, 0, 1, 2, 3];
 const wrap = (index: number, count: number) => (index % count + count) % count;
+type Selection = { index: number; shift: number };
 
 export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
   const [active, setActive] = useState(0);
+  const [pending, setPending] = useState<Selection | null>(null);
+  const [failed, setFailed] = useState<Selection | null>(null);
+  const [loading, setLoading] = useState(false);
+  const request = useRef<Selection | null>(null);
+  const candidate = useRef<HTMLAnchorElement>(null);
   const strip = useRef<SVGGElement>(null);
   const motion = useRef<Animation | null>(null);
   const gesture = useRef<{ id: number; x: number; y: number; dx: number; dragged: boolean } | null>(null);
   const suppressClick = useRef(false);
   const count = options.length;
-  const boat = options[active] ?? options[0];
-  if (!boat) return null;
+  const visible = active < count ? active : 0;
+  const boat = options[visible];
 
-  function select(index: number, source: "pointer" | "keyboard", shift = 0) {
+  const moveNumbers = useCallback((shift: number) => {
     motion.current?.cancel();
     if (strip.current) strip.current.style.transform = "";
-    setActive(wrap(index, count));
-    if (source === "pointer" && strip.current && shift && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (strip.current && shift && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       motion.current = strip.current.animate(
         [{ transform: "translateX(" + shift + "px)", opacity: .7 }, { transform: "translateX(0px)", opacity: 1 }],
         { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
       );
     }
+  }, []);
+
+  useEffect(() => {
+    if (!pending) return;
+    const img = candidate.current?.querySelector("img");
+    let listening = true;
+    const current = () => listening && request.current === pending;
+    function settle(ready: boolean) {
+      if (!current() || !pending) return;
+      request.current = null;
+      setLoading(false);
+      setPending(null);
+      if (ready) {
+        setActive(pending.index);
+        moveNumbers(pending.shift);
+      } else setFailed(pending);
+    }
+    if (!img) { settle(true); return; }
+    const reject = () => settle(false);
+    const decode = () => {
+      if (!current() || !img.naturalWidth) return;
+      const source = img.currentSrc;
+      void img.decode().then(() => {
+        if (img.currentSrc === source) settle(true);
+      }, () => {
+        if (img.currentSrc === source) reject();
+      });
+    };
+    img.addEventListener("load", decode);
+    img.addEventListener("error", reject);
+    img.loading = "eager";
+    if (img.complete) decode();
+    const notice = window.setTimeout(() => { if (current()) setLoading(true); }, 180);
+    const timeout = window.setTimeout(reject, 12_000);
+    return () => {
+      listening = false;
+      window.clearTimeout(notice);
+      window.clearTimeout(timeout);
+      img.removeEventListener("load", decode);
+      img.removeEventListener("error", reject);
+    };
+  }, [pending, moveNumbers]);
+
+  if (!boat) return null;
+
+  function select(index: number, source: "pointer" | "keyboard", shift = 0) {
+    const next = wrap(index, count);
+    if (request.current?.index === next) return;
+    const distance = source === "pointer" ? shift : 0;
+    setFailed(null);
+    setLoading(false);
+    moveNumbers(next === visible ? distance : 0);
+    request.current = next === visible ? null : { index: next, shift: distance };
+    setPending(request.current);
   }
 
   function start(event: PointerEvent<HTMLDivElement>) {
@@ -73,13 +132,15 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
     if (!current.dragged) return;
     suppressClick.current = !cancelled;
     const moved = !cancelled && Math.abs(current.dx) > 30;
-    select(active + (moved ? -Math.sign(current.dx) : 0), "pointer", Math.max(-35, Math.min(35, current.dx * .27)));
+    if (!moved) moveNumbers(Math.max(-35, Math.min(35, current.dx * .27)));
+    else select((request.current?.index ?? visible) - Math.sign(current.dx), "pointer", Math.max(-35, Math.min(35, current.dx * .27)));
   }
 
   const steps = count >= 7 ? offsets : offsets.filter(n => n >= -Math.floor((count - 1) / 2) && n <= Math.floor(count / 2));
   function stepLabel(offset: number) {
-    return options[wrap(active + offset, count)].length;
+    return options[wrap(visible + offset, count)].length;
   }
+  const photos = pending && pending.index < count && pending.index !== visible ? [visible, pending.index] : [visible];
 
   return (
     <div className="featured__body">
@@ -108,8 +169,14 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
             </text>
           ))}
         </svg>
-        <Link href={boat.href} aria-label={boat.name} className="featured__photo" prefetch={false}
-          draggable={false} onDragStart={event => event.preventDefault()}>{boat.photo}</Link>
+        {photos.map(index => {
+          const item = options[index];
+          const waiting = index !== visible;
+          return <Link key={item.slug} href={item.href} aria-label={item.name} prefetch={false}
+            className={waiting ? "featured__photo-pending" : "featured__photo"} ref={waiting ? candidate : undefined}
+            aria-hidden={waiting || undefined} tabIndex={waiting ? -1 : undefined}
+            draggable={false} onDragStart={event => event.preventDefault()}>{item.photo}</Link>;
+        })}
         <svg className="featured__ribbon featured__ribbon--front" viewBox="0 0 920 357" aria-hidden="true">
           <defs>
             <linearGradient id="length-ribbon-face">
@@ -121,7 +188,7 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
           <g ref={strip}>
             {steps.map(offset => (
               <text className="featured__length" data-distance={Math.abs(offset)} key={offset}
-                onClick={() => select(active + offset, "pointer", offset * 8)}>
+                onClick={() => select(visible + offset, "pointer", offset * 8)}>
                 <textPath href="#length-ribbon-face-text" startOffset={(50 + offset * 13.5) + "%"} textAnchor="middle">
                   {stepLabel(offset)} <tspan className="featured__unit">м</tspan>
                 </textPath>
@@ -131,19 +198,22 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
         </svg>
         {count > 1 && <>
           <div className="featured__meter" role="slider" tabIndex={0} aria-label="Длина яхты" aria-controls="featured-boat"
-            aria-valuemin={1} aria-valuemax={count} aria-valuenow={active + 1} aria-valuetext={boat.length + " м · " + boat.name}
+            aria-valuemin={1} aria-valuemax={count} aria-valuenow={visible + 1} aria-valuetext={boat.length + " м · " + boat.name}
             onKeyDown={event => {
               const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
               if (!direction && event.key !== "Home" && event.key !== "End") return;
               event.preventDefault();
-              const index = direction ? Math.max(0, Math.min(count - 1, active + direction)) : event.key === "Home" ? 0 : count - 1;
+              const index = direction ? Math.max(0, Math.min(count - 1, (request.current?.index ?? visible) + direction)) : event.key === "Home" ? 0 : count - 1;
               select(index, "keyboard");
             }} />
           <button type="button" className="featured__arrow featured__arrow--prev" aria-label="Предыдущая яхта по размеру"
-            aria-controls="featured-boat" onClick={event => select(active - 1, event.detail ? "pointer" : "keyboard", -18)}>‹</button>
+            aria-controls="featured-boat" onClick={event => select((request.current?.index ?? visible) - 1, event.detail ? "pointer" : "keyboard", -18)}>‹</button>
           <button type="button" className="featured__arrow featured__arrow--next" aria-label="Следующая яхта по размеру"
-            aria-controls="featured-boat" onClick={event => select(active + 1, event.detail ? "pointer" : "keyboard", 18)}>›</button>
+            aria-controls="featured-boat" onClick={event => select((request.current?.index ?? visible) + 1, event.detail ? "pointer" : "keyboard", 18)}>›</button>
         </>}
+        {loading && <span className="featured__feedback" role="status">Загружаем фото…</span>}
+        {failed && <button className="featured__feedback" type="button"
+          onClick={event => select(failed.index, event.detail ? "pointer" : "keyboard", failed.shift)}>Повторить загрузку фото</button>}
       </div>
       <article className="featured__info" id="featured-boat" aria-label="Выбранная яхта">
         {count > 1 && <p className="featured__gesture"><span aria-hidden="true">↔</span> Смахните, чтобы выбрать яхту</p>}

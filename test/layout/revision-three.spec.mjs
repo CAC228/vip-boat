@@ -40,6 +40,38 @@ test("a native swipe on the length band selects a yacht on touch screens", async
   await expect(page).toHaveURL("/");
 });
 
+test("the length band keeps its photo until the next yacht's photo is ready", async ({ page }) => {
+  const sealine = /\/media\/catalog\/f24f299ec942fe4a7125e481-\d+(?:x\d+)?\.webp$/;
+  let release, fail = true;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route(sealine, async route => {
+    await waiting;
+    if (fail) await route.abort();
+    else await route.continue().catch(() => {});
+  });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const section = page.locator(".featured");
+    const slider = section.getByRole("slider", { name: "Длина яхты" });
+    const cover = section.locator(".featured__photo");
+    await slider.scrollIntoViewIfNeeded();
+    await expect.poll(() => cover.locator("img").evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    await slider.press("ArrowRight");
+    await expect(section.getByRole("status")).toHaveText("Загружаем фото…");
+    await expect(slider).toHaveAttribute("aria-valuenow", "1");
+    await expect(cover).toHaveAttribute("href", meridian);
+    release();
+    const retry = section.getByRole("button", { name: "Повторить загрузку фото" });
+    await expect(retry).toBeVisible();
+    await expect(cover).toHaveAttribute("href", meridian);
+    fail = false;
+    await retry.click();
+    await expect(slider).toHaveAttribute("aria-valuenow", "2");
+    await expect(cover).toHaveAttribute("href", "/arenda-yachty/sealine-39-amo");
+    await expect.poll(() => cover.locator("img").evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(sealine);
+  } finally { release(); }
+});
+
 test("browser Back closes the photo gallery before leaving the vessel", async ({ page }) => {
   await page.goto("/arenda-yachty");
   await page.locator('[data-vessel="meridian-381"] h2').click();
