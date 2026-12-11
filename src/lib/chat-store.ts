@@ -64,7 +64,9 @@ export function visitorSend(hash: string, source: string, id: string, body: stri
     if (quota.rows[0].recent > 8) throw new Problem(429, "Сообщения отправляются слишком часто. Попробуйте через минуту.");
     if (quota.rows[0].total > 120) throw new Problem(409, "Чат достиг ограничения по длине. Свяжитесь с менеджером через контакты на сайте.");
     const draft: Draft | null = configured && chat.mode === "ai" ? { id: randomUUID(), stage: "queued" } : null;
-    await client.query("UPDATE vip_boat_chats SET draft=$2,due=$3,updated=$4,revision=revision+1 WHERE id=$1", [chat.id, draft, draft ? now : 0, now]);
+    await client.query(`UPDATE vip_boat_chats
+      SET draft=$2,due=$3,updated=$4,last_visitor_page=$5,revision=revision+1 WHERE id=$1`,
+      [chat.id, draft, draft ? now : 0, now, source]);
     if (enabledChannels().includes("email")) {
       await client.query("INSERT INTO vip_boat_deliveries (lead,channel) VALUES ($1,'email') ON CONFLICT DO NOTHING", ["chat/" + chat.id + "/" + id]);
     }
@@ -118,11 +120,11 @@ export async function claimDraft() {
   const db = await openStore();
   const lease = randomUUID();
   const now = Date.now();
-  const result = await db.query<Thread & { draft: Draft }>(`
+  const result = await db.query<{ id: string; page: string; draft: Draft }>(`
     WITH next AS (SELECT id FROM vip_boat_chats WHERE mode='ai' AND draft->>'stage' IN ('queued','generating')
       AND due <= $1 ORDER BY due LIMIT 1 FOR UPDATE SKIP LOCKED)
     UPDATE vip_boat_chats c SET draft=jsonb_build_object('id',c.draft->>'id','stage','generating','lease',$2::text), due=$3, revision=c.revision+1
-    FROM next WHERE c.id=next.id RETURNING c.id,c.source,c.mode,c.draft,c.due,c.updated,c.revision`, [now, lease, now + 70_000]);
+    FROM next WHERE c.id=next.id RETURNING c.id, COALESCE(c.last_visitor_page, c.source) AS page, c.draft`, [now, lease, now + 70_000]);
   const chat = result.rows[0];
   return chat && { ...chat, messages: await messages(db, chat.id, 16) };
 }

@@ -104,7 +104,7 @@ export async function migrate(client: PoolClient, root: string) {
     await client.query("CREATE TABLE IF NOT EXISTS vip_boat_migrations (version integer PRIMARY KEY)");
     const versions = await client.query<{ version: number }>("SELECT version FROM vip_boat_migrations ORDER BY version DESC LIMIT 1");
     const version = versions.rows[0]?.version ?? 0;
-    if (version > 5) throw new Error("Unsupported Vip Boat PostgreSQL version");
+    if (version > 6) throw new Error("Unsupported Vip Boat PostgreSQL version");
     if (version === 0) {
       await client.query(`CREATE TABLE vip_boat_records (
         key text COLLATE "C" PRIMARY KEY, payload jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0)
@@ -172,6 +172,10 @@ export async function migrate(client: PoolClient, root: string) {
       CREATE TRIGGER vip_boat_chat_changed AFTER INSERT OR UPDATE OF revision ON vip_boat_chats
         FOR EACH ROW EXECUTE FUNCTION vip_boat_notify_chat()`);
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (5)");
+    }
+    if (version < 6) {
+      await client.query("ALTER TABLE vip_boat_chats ADD COLUMN IF NOT EXISTS last_visitor_page text");
+      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (6)");
     }
     const index = await client.query("SELECT payload FROM vip_boat_records WHERE key='index/catalog-media'");
     if (index.rows[0]?.payload !== catalogLibrary.digest) {

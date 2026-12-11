@@ -108,7 +108,7 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     await visitor.goto("/arenda-yachty/meridian-381");
     await visitor.getByRole("button", { name: "Чат", exact: true }).click();
     await dialog.getByRole("checkbox").check();
-    const first = "Нас 6 гостей. Какие услуги есть на Meridian 381?";
+    const first = "Ищем яхту на 6 чел. Какие услуги есть на Meridian 381?";
     await message(first);
     await admin.getByRole("link", { name: first, exact: true }).click();
     const draft = admin.locator("[data-chat-draft]");
@@ -131,13 +131,20 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     assert.deepEqual((await other.json()).messages, []);
     assert.match(other.headers.get("set-cookie"), /HttpOnly/i);
 
+    const currentPage = "/arenda-yachty/jocore-a";
+    await visitor.goto(currentPage);
+    await visitor.getByRole("button", { name: "Чат", exact: true }).click();
+    await expect(dialog.getByText(first, { exact: true })).toBeVisible();
+    const latest = "Нас теперь будет 25. У нас 12 января прогулка. Какое судно подойдёт и можно ли заказать сервировку?";
+    await message(latest);
+    await expect(admin.getByText(latest, { exact: true })).toBeVisible();
+    await expect(draft).toBeHidden();
     await admin.getByRole("button", { name: "Вернуть ИИ" }).click();
     await expect(admin.getByText("Диалог ведёт ИИ")).toBeVisible();
-    const latest = "Нас теперь 25 гостей. Какое судно подойдёт и можно ли заказать сервировку?";
-    await message(latest);
     await expect(draft).toBeVisible();
-    assertChatContext(provider, latest, prompt, 25);
+    assertChatContext(provider, latest, prompt, 25, { path: currentPage, guests: 10 });
     const pending = await details();
+    assert.equal(pending.source, "/arenda-yachty/meridian-381");
     assert.ok(pending.draft.sendAt - pending.now > 3500 && pending.draft.sendAt - pending.now <= 7000);
     assert.equal(pending.messages.filter(item => item.role === "ai").length, 0);
     await expect(dialog.getByText("Ответ по вопросу «" + latest + "».")).toBeVisible({ timeout: 12_000 });

@@ -8,6 +8,7 @@ import { aiConfigured, gigachat } from "./gigachat";
 import type { ChatMessage } from "./chat-types";
 
 const clean = (text: string) => text.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\d]+/gu, " ").trim();
+const guestCount = /(?<![\p{L}\d])(?:нас\s+(?:(?:теперь|будет|всего)\s+){0,2}(\d{1,4})(?=\s*(?:$|\n|[,.!?;…—](?!\d)))|(\d{1,4})\s*(?:гост(?:ь|я|ю|ем|е|и|ей|ям|ями|ях)?|человек(?:а|ом)?|чел|guests?|people))(?![\p{L}\d])/giu;
 
 function relevantVessels(fleet: RentalVessel[], source: string, last: string, guests?: number) {
   const words = [...new Set(clean(last).match(/[\p{L}\d]{3,}/gu) ?? [])].slice(0, 40);
@@ -30,8 +31,8 @@ async function reply(source: string, messages: ChatMessage[]) {
   ]);
   const fleet = fleets.flat();
   const questions = messages.filter(message => message.role === "visitor").map(message => message.body);
-  const counts = questions.flatMap(text => [...text.matchAll(/\b(\d{1,4})\s*(?:гост|человек|чел\b|guests?|people)/gi)]);
-  const guests = Number(counts.at(-1)?.[1]) || undefined;
+  const counts = questions.flatMap(text => Array.from(text.matchAll(guestCount), match => Number(match[1] ?? match[2])));
+  const guests = counts.findLast(count => count > 0);
   const prefix = source.split("/")[1];
   const language = prefix === "en" || prefix === "zh" ? prefix : "ru";
   const page = language === "ru" ? source : source.slice(language.length + 1) || "/";
@@ -82,7 +83,7 @@ export function startChatWorker() {
     try {
       const job = await claimDraft();
       if (job) {
-        const answer = await reply(job.source, job.messages).catch(() => undefined);
+        const answer = await reply(job.page, job.messages).catch(() => undefined);
         await resolveDraft(job.id, job.draft, answer);
       }
     } catch { console.error("VIP Boat chat generation queue unavailable"); }
