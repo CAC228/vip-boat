@@ -548,16 +548,6 @@ body:has(.menu[open]) { overflow: hidden; }
   text-transform: uppercase;
   margin-bottom: 10px;
 }
-.featured__meta {
-  color: var(--ink-soft);
-  font-size: 14px;
-  margin-bottom: 14px;
-}
-.featured__price {
-  font-size: 22px;
-  margin-bottom: 20px;
-}
-.featured__price s,
 .card__price s {
   opacity: 0.5;
   margin-right: 10px;

@@ -4,16 +4,17 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { FeaturedLengthRibbon, type LengthRibbonHandle } from "./FeaturedLengthRibbon";
 
-type FeaturedBoat = {
-  slug: string;
-  name: string;
-  href: string;
+type FeaturedSize = {
   length: string;
-  capacity: number;
-  price: string;
-  priceOld: string | null;
-  amenities: string[];
   photo: ReactNode;
+  yachts: {
+    slug: string;
+    name: string;
+    href: string;
+    capacity: number;
+    price: string;
+    priceOld: string | null;
+  }[];
 };
 
 const wrap = (index: number, count: number) => (index % count + count) % count;
@@ -30,21 +31,21 @@ type Gesture = {
   dragged: boolean;
 };
 
-export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
+export function FeaturedBoatSelector({ sizes }: { sizes: FeaturedSize[] }) {
   const [active, setActive] = useState(0);
   const [pending, setPending] = useState<Selection | null>(null);
   const [failed, setFailed] = useState<Selection | null>(null);
   const [loading, setLoading] = useState(false);
   const request = useRef<Selection | null>(null);
-  const candidate = useRef<HTMLAnchorElement>(null);
+  const candidate = useRef<HTMLDivElement>(null);
   const ribbon = useRef<LengthRibbonHandle>(null);
   const ribbonPosition = useRef(0);
   const frame = useRef<number | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
-  const count = options.length;
+  const count = sizes.length;
   const visible = count ? wrap(active, count) : 0;
-  const boat = options[visible];
+  const size = sizes[visible];
 
   const stopMotion = useCallback(() => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -56,7 +57,7 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
     ribbon.current?.moveTo(position);
   }, []);
 
-  const rollTo = useCallback((target: number, motion: Motion, after?: () => void, cover?: HTMLAnchorElement) => {
+  const rollTo = useCallback((target: number, motion: Motion, after?: () => void, cover?: HTMLDivElement) => {
     stopMotion();
     const from = ribbonPosition.current;
     const distance = Math.abs(target - from);
@@ -146,7 +147,7 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
     };
   }, [active, pending, rollTo]);
 
-  if (!boat) return null;
+  if (!size) return null;
 
   function select(position: number, motion: Motion) {
     if (request.current?.position === position) return;
@@ -217,19 +218,18 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
           event.preventDefault();
           event.stopPropagation();
         }}>
-        <FeaturedLengthRibbon ref={ribbon} lengths={options.map(item => item.length)} onSelect={position => select(position, "step")}>
+        <FeaturedLengthRibbon ref={ribbon} lengths={sizes.map(item => item.length)} onSelect={position => select(position, "step")}>
           {photos.map(index => {
-            const item = options[index];
+            const item = sizes[index];
             const waiting = index !== visible;
-            return <Link key={item.slug} href={item.href} aria-label={item.name} prefetch={false}
-              className={waiting ? "featured__photo-pending" : "featured__photo"} ref={waiting ? candidate : undefined}
-              aria-hidden={waiting || undefined} tabIndex={waiting ? -1 : undefined}
-              draggable={false} onDragStart={event => event.preventDefault()}>{item.photo}</Link>;
+            return <div key={item.length} className={waiting ? "featured__photo-pending" : "featured__photo"}
+              ref={waiting ? candidate : undefined} aria-hidden={waiting || undefined}
+              onDragStart={event => event.preventDefault()}>{item.photo}</div>;
           })}
         </FeaturedLengthRibbon>
         {count > 1 && <>
-          <div className="featured__meter" role="slider" tabIndex={0} aria-label="Длина яхты" aria-controls="featured-boat"
-            aria-valuemin={1} aria-valuemax={count} aria-valuenow={visible + 1} aria-valuetext={boat.length + " м · " + boat.name}
+          <div className="featured__meter" role="slider" tabIndex={0} aria-label="Длина яхты" aria-controls="featured-yachts"
+            aria-valuemin={1} aria-valuemax={count} aria-valuenow={visible + 1} aria-valuetext={size.length + " м"}
             onKeyDown={event => {
               const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
               if (!direction && event.key !== "Home" && event.key !== "End") return;
@@ -239,27 +239,33 @@ export function FeaturedBoatSelector({ options }: { options: FeaturedBoat[] }) {
               const target = direction ? Math.max(0, Math.min(count - 1, index + direction)) : event.key === "Home" ? 0 : count - 1;
               select(from + target - index, "instant");
             }} />
-          <button type="button" className="featured__arrow featured__arrow--prev" aria-label="Предыдущая яхта по размеру"
-            aria-controls="featured-boat" onClick={event => select((request.current?.position ?? active) - 1, event.detail > 0 ? "step" : "instant")}>‹</button>
-          <button type="button" className="featured__arrow featured__arrow--next" aria-label="Следующая яхта по размеру"
-            aria-controls="featured-boat" onClick={event => select((request.current?.position ?? active) + 1, event.detail > 0 ? "step" : "instant")}>›</button>
+          <button type="button" className="featured__arrow featured__arrow--prev" aria-label="Предыдущая длина"
+            aria-controls="featured-yachts" onClick={event => select((request.current?.position ?? active) - 1, event.detail > 0 ? "step" : "instant")}>‹</button>
+          <button type="button" className="featured__arrow featured__arrow--next" aria-label="Следующая длина"
+            aria-controls="featured-yachts" onClick={event => select((request.current?.position ?? active) + 1, event.detail > 0 ? "step" : "instant")}>›</button>
         </>}
         {loading && <span className="featured__feedback" role="status">Загружаем фото…</span>}
         {failed && <button className="featured__feedback" type="button"
           onClick={event => select(failed.position, event.detail > 0 ? failed.motion : "instant")}>Повторить загрузку фото</button>}
       </div>
-      <article className="featured__info" id="featured-boat" aria-label="Выбранная яхта">
-        {count > 1 && <p className="featured__gesture"><span aria-hidden="true">↔</span> Смахните, чтобы выбрать яхту</p>}
-        <h3 aria-live="polite">{boat.name}</h3>
-        <p className="featured__meta">{boat.length} м · до {boat.capacity} человек</p>
-        <p className="featured__price">
-          {boat.priceOld && <s>{boat.priceOld}</s>}от {boat.price} / час
-        </p>
-        <ul className="tags" aria-label="На борту">
-          {boat.amenities.map(amenity => <li key={amenity}>{amenity}</li>)}
+      <section className="featured__info" id="featured-yachts" aria-labelledby="featured-length-heading">
+        {count > 1 && <p className="featured__gesture"><span aria-hidden="true">↔</span> Смахните, чтобы изменить длину</p>}
+        <h3 id="featured-length-heading" aria-live="polite">Длина {size.length} м</h3>
+        <ul className="featured__matches" aria-label="Подходящие яхты">
+          {size.yachts.map(boat => (
+            <li key={boat.slug}>
+              <Link className="featured__match" href={boat.href} prefetch={false}>
+                <span className="featured__match-name">{boat.name}</span>
+                <span className="featured__match-arrow" aria-hidden="true">→</span>
+                <span className="featured__match-details">
+                  <span className="featured__meta">до {boat.capacity} чел.</span>
+                  <span className="featured__price">{boat.priceOld && <s>{boat.priceOld}</s>}от {boat.price} / час</span>
+                </span>
+              </Link>
+            </li>
+          ))}
         </ul>
-        <Link className="link-arrow" href={boat.href} prefetch={false}>Подробнее о яхте →</Link>
-      </article>
+      </section>
     </div>
   );
 }

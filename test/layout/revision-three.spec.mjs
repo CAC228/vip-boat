@@ -1,28 +1,44 @@
 import { expect, test } from "@playwright/test";
 
 const meridian = "/arenda-yachty/meridian-381";
+const sealine = "/arenda-yachty/sealine-39-amo";
+const jocore = "/arenda-yachty/jocore-a";
 
-test("the length band matches the selected yacht and remains usable without animation", async ({ page, isMobile }) => {
+test("the length band groups yachts by size and remains usable without animation", async ({ page, isMobile }) => {
   await page.goto("/");
   const section = page.locator(".featured");
   const slider = section.getByRole("slider", { name: "Длина яхты" });
+  const next = section.getByRole("button", { name: "Следующая длина" });
+  const matches = section.getByRole("list", { name: "Подходящие яхты" });
+  const links = () => matches.getByRole("link").evaluateAll(items => items.map(link => new URL(link.href).pathname));
   await expect(slider).toHaveAttribute("aria-valuenow", "1");
-  const original = await slider.getAttribute("aria-valuetext");
-  if (isMobile) await expect(section.getByRole("button", { name: "Следующая яхта по размеру" })).toBeHidden();
-  else {
-    await section.getByRole("button", { name: "Следующая яхта по размеру" }).click();
-    await expect(slider).toHaveAttribute("aria-valuenow", "2");
+  await expect(slider).toHaveAttribute("aria-valuetext", "12 м");
+  await expect.poll(links).toEqual([meridian, sealine]);
+
+  if (isMobile) {
+    await expect(next).toBeHidden();
+    await slider.press("ArrowRight");
+  } else {
+    await next.click();
   }
+  await expect(slider).toHaveAttribute("aria-valuenow", "2");
+  await expect(slider).toHaveAttribute("aria-valuetext", "13 м");
+  await expect.poll(links).toEqual([jocore]);
+
   await slider.press("End");
   const last = await slider.getAttribute("aria-valuemax");
   await expect(slider).toHaveAttribute("aria-valuenow", last);
-  await expect(slider).not.toHaveAttribute("aria-valuetext", original);
+  await expect(slider).not.toHaveAttribute("aria-valuetext", "12 м");
   await slider.press("Home");
-  await expect(slider).toHaveAttribute("aria-valuetext", original);
-  await expect(section.locator(".featured__photo")).toHaveAttribute("href", meridian);
+  await expect(slider).toHaveAttribute("aria-valuetext", "12 м");
+  await expect(section.locator(".featured__photo img")).toHaveAttribute("alt", "Яхта Meridian 381");
+  await expect.poll(links).toEqual([meridian, sealine]);
   const height = await section.boundingBox();
   expect(height.height).toBeLessThan(790);
   expect(await section.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+  await matches.getByRole("link", { name: /Sealine 39 AMO/ }).click();
+  await expect(page).toHaveURL(sealine);
 });
 
 test("the desktop arrow moves the same length mark along the curve", async ({ page, isMobile }) => {
@@ -45,7 +61,7 @@ test("the desktop arrow moves the same length mark along the curve", async ({ pa
     sample();
     new MutationObserver(sample).observe(el, { attributes: true, attributeFilter: ["style"] });
   });
-  await stage.getByRole("button", { name: "Следующая яхта по размеру" }).click();
+  await stage.getByRole("button", { name: "Следующая длина" }).click();
   await expect(stage.getByRole("slider")).toHaveAttribute("aria-valuenow", "2");
   const samples = await page.evaluate(() => window.lengthFrames);
   expect(new Set(samples.map(frame => Math.round(frame.x))).size).toBeGreaterThanOrEqual(4);
@@ -57,7 +73,7 @@ test("the desktop arrow moves the same length mark along the curve", async ({ pa
   expect(Math.abs(await stageTop() - initialTop)).toBeLessThanOrEqual(1);
 });
 
-test("a native swipe on the length band selects a yacht on touch screens", async ({ page, isMobile, browserName }) => {
+test("a native swipe on the length band selects the next size on touch screens", async ({ page, isMobile, browserName }) => {
   test.skip(!isMobile || browserName !== "chromium", "CDP native touch input");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
@@ -80,15 +96,16 @@ test("a native swipe on the length band selects a yacht on touch screens", async
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(.32)] });
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } finally { await session.detach(); }
-  await expect(page.getByRole("slider", { name: "Длина яхты" })).toHaveAttribute("aria-valuenow", "2");
+  await expect(page.getByRole("slider", { name: "Длина яхты" })).toHaveAttribute("aria-valuetext", "13 м");
+  await expect(page.locator("#featured-yachts").getByRole("link")).toHaveAttribute("href", jocore);
   await expect(page).toHaveURL("/");
 });
 
-test("the length band keeps its photo until the next yacht's photo is ready", async ({ page }) => {
-  const sealine = /\/media\/catalog\/f24f299ec942fe4a7125e481-\d+(?:x\d+)?\.webp$/;
+test("the length band keeps the photo and results until the next size is ready", async ({ page }) => {
+  const nextPhoto = /\/media\/catalog\/4a584535152d2c568a834ac2-\d+(?:x\d+)?\.webp$/;
   let release, fail = true;
   const waiting = new Promise(resolve => { release = resolve; });
-  await page.route(sealine, async route => {
+  await page.route(nextPhoto, async route => {
     await waiting;
     if (fail) await route.abort();
     else await route.continue().catch(() => {});
@@ -103,16 +120,19 @@ test("the length band keeps its photo until the next yacht's photo is ready", as
     await slider.press("ArrowRight");
     await expect(section.getByRole("status")).toHaveText("Загружаем фото…");
     await expect(slider).toHaveAttribute("aria-valuenow", "1");
-    await expect(cover).toHaveAttribute("href", meridian);
+    const matches = section.getByRole("list", { name: "Подходящие яхты" });
+    await expect(cover.locator("img")).toHaveAttribute("alt", "Яхта Meridian 381");
+    await expect(matches.getByRole("link")).toHaveCount(2);
     release();
     const retry = section.getByRole("button", { name: "Повторить загрузку фото" });
     await expect(retry).toBeVisible();
-    await expect(cover).toHaveAttribute("href", meridian);
+    await expect(cover.locator("img")).toHaveAttribute("alt", "Яхта Meridian 381");
+    await expect(matches.getByRole("link")).toHaveCount(2);
     fail = false;
     await retry.click();
-    await expect(slider).toHaveAttribute("aria-valuenow", "2");
-    await expect(cover).toHaveAttribute("href", "/arenda-yachty/sealine-39-amo");
-    await expect.poll(() => cover.locator("img").evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(sealine);
+    await expect(slider).toHaveAttribute("aria-valuetext", "13 м");
+    await expect(matches.getByRole("link")).toHaveAttribute("href", jocore);
+    await expect.poll(() => cover.locator("img").evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(nextPhoto);
   } finally { release(); }
 });
 
