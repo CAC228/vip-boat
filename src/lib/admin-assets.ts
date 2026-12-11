@@ -17,11 +17,12 @@ async function loadAssetPage(href, navigation) {
     const next = new DOMParser().parseFromString(await response.text(), "text/html").querySelector("[data-asset-list]");
     if (!next) throw Error();
     if (request.signal.aborted || !library.isConnected) return;
-    next.querySelectorAll("[data-copy-link]").forEach(button => { button.hidden = false; });
+    next.querySelectorAll("[data-copy-link], [data-delete-photo]").forEach(button => { button.hidden = false; });
     library.replaceWith(next);
     if (navigation === "push") history.pushState(history.state, "", href);
     if (navigation === "upload" && new URL(location.href).searchParams.has("assetPage")) history.replaceState(history.state, "", href);
-    if (navigation === "push" || navigation === "back") next.querySelector("h2").focus();
+    if (navigation === "delete") history.replaceState(history.state, "", next.dataset.currentPage);
+    if (navigation === "push" || navigation === "back" || navigation === "delete") next.querySelector("h2").focus();
   } catch (error) {
     if (error.name === "AbortError") return;
     if (navigation === "back") history.replaceState(history.state, "", library.dataset.currentPage);
@@ -90,6 +91,52 @@ document.addEventListener("click", async event => {
     status.textContent = "Ссылка выделена. Выберите «Копировать» в меню браузера.";
   }
 });
+const photoRemoval = document.querySelector("[data-photo-removal]");
+if (photoRemoval) {
+  let photoToRemove;
+  document.querySelectorAll("[data-delete-photo]").forEach(button => { button.hidden = false; });
+  document.addEventListener("click", event => {
+    const control = event.target.closest("[data-delete-photo]");
+    if (!control) return;
+    photoToRemove = control.dataset.deletePhoto;
+    photoRemoval.querySelector("[data-photo-name]").textContent = control.dataset.photoName;
+    photoRemoval.querySelector("img").src = photoToRemove;
+    photoRemoval.querySelector("[role=status]").textContent = "";
+    photoRemoval.showModal();
+  });
+  const confirmPhoto = photoRemoval.querySelector("[data-confirm-photo]");
+  const keepPhoto = photoRemoval.querySelector("[data-keep-photo]");
+  keepPhoto.addEventListener("click", () => photoRemoval.close());
+  photoRemoval.addEventListener("cancel", event => { if (confirmPhoto.disabled) event.preventDefault(); });
+  confirmPhoto.addEventListener("click", async () => {
+    if (confirmPhoto.disabled || !photoToRemove) return;
+    const address = photoToRemove;
+    const status = photoRemoval.querySelector("[role=status]");
+    confirmPhoto.disabled = keepPhoto.disabled = true;
+    status.textContent = "Удаляем фотографию…";
+    try {
+      const response = await fetch("/api/admin/uploads", {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: address, confirm: address }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        status.textContent = result?.error || "Не удалось удалить фотографию.";
+        return;
+      }
+      const current = document.querySelector("[data-asset-list]");
+      if (current) await loadAssetPage(current.dataset.currentPage, "delete");
+      photoRemoval.close();
+      const next = document.querySelector("[data-asset-list]");
+      if (next) {
+        const status = next.querySelector("[data-library-status]");
+        if (!status.textContent) status.textContent = "Фотография удалена.";
+        next.querySelector("h2").focus();
+      }
+    } catch { status.textContent = "Связь прервалась. Попробуйте ещё раз."; }
+    finally { confirmPhoto.disabled = keepPhoto.disabled = false; }
+  });
+}
 document.addEventListener("submit", async event => {
   const form = event.target;
   if (form.matches("[data-asset-search]")) {
@@ -147,7 +194,9 @@ function assetRow(asset: Asset) {
   const preview = thumbnail
     ? `<a class="asset-thumb" href="${url}" data-preview="${escape(asset.name)}" aria-label="Увеличить изображение · ${escape(asset.name)}"><img src="${escape(thumbnail.src)}" srcset="${escape(thumbnail.srcSet ?? thumbnail.src)}" alt="" loading="lazy" width="88" height="66"></a>`
     : `<a class="asset-thumb" href="${url}" target="_blank" rel="noopener">${asset.type.startsWith("video/") ? "Видео" : "PDF"} ↗</a>`;
-  return `<li>${preview}${fileLink(asset.name, asset.url)}</li>`;
+  const remove = thumbnail && asset.url.startsWith("/uploads/")
+    ? `<button type="button" class="secondary asset-remove" hidden data-delete-photo="${url}" data-photo-name="${escape(asset.name)}" aria-label="Удалить фото · ${escape(asset.name)}">Удалить фото</button>` : "";
+  return `<li>${preview}<div class="asset-details">${fileLink(asset.name, asset.url)}${remove}</div></li>`;
 }
 
 export async function assetLibrary(params: URLSearchParams) {
@@ -178,6 +227,9 @@ export async function uploadPanel(params: URLSearchParams) {
     '<button type="submit">Загрузить файл</button><span data-upload-status role="status"></span>' + fileLink("Ссылка на файл", "", true) + "</form>" +
     await assetLibrary(params) +
     '<dialog data-preview-dialog aria-labelledby="asset-preview-title"><header><h2 id="asset-preview-title">Предпросмотр</h2><button type="button" class="secondary" data-close-preview>Закрыть</button></header><img alt=""></dialog>' +
+    '<dialog data-photo-removal aria-labelledby="asset-removal-title"><h2 id="asset-removal-title">Удалить фотографию?</h2>' +
+    '<img alt=""><p data-photo-name></p><p>Файл будет удалён из медиатеки.</p><div class="actions"><button type="button" class="secondary" autofocus data-keep-photo>Оставить фото</button>' +
+    '<button type="button" class="danger" data-confirm-photo>Удалить файл</button></div><p role="status"></p></dialog>' +
     "</details>"
   );
 }

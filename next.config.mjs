@@ -7,6 +7,7 @@ const nextConfig = {
   // The catalog metadata is derived locally. Include it in the first HTML head.
   htmlLimitedBots: /.*/,
   output: 'standalone',
+  serverExternalPackages: ['ws'],
   // Each locale has its own root layout and document language.
   experimental: { globalNotFound: true },
   async rewrites() {

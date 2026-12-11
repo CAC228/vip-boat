@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { saleRows, readLanding } from "@/lib/content";
+import { saleContent, readLanding } from "@/lib/content";
 import { sale as defaults } from "@/data/site";
 import { Photo } from "./Photo";
 import { Reveal } from "./Reveal";
@@ -7,9 +7,8 @@ import { EnquireButton } from "./EnquireButton";
 
 /** «Продажа яхт» — раздел-аналог BUY у nauyachts.com */
 export async function SaleSection() {
-  const blocks = await readLanding();
+  const [blocks, saleListings] = await Promise.all([readLanding(), saleContent()]);
   const sale = { ...defaults, title:blocks.saleTitle, text:blocks.saleText, image:blocks.saleImage, steps:blocks.saleSteps };
-  const saleListings = (await saleRows()).filter(item => item.published);
   return (
     <section id="sale" className="sale">
       <div className="sale__grid">

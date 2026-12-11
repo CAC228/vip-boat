@@ -3,6 +3,44 @@ import sharp from "sharp";
 
 test.use({ deviceScaleFactor: 2 });
 
+test("the header stays white around the letters across the featured yachts boundary", async ({ page }) => {
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const logo = header.getByRole("link", { name: "Vip Boat", exact: true });
+  const featured = page.locator(".featured");
+  await expect(logo).toHaveAttribute("data-cutout-ready", "");
+  await expect(header).toHaveCSS("color", "rgb(255, 255, 255)");
+  const bar = await header.boundingBox();
+  const plate = await logo.boundingBox();
+
+  for (const top of [55, 22, 55]) {
+    await featured.evaluate((section, y) => scrollBy({
+      top: section.getBoundingClientRect().top - y, behavior: "instant",
+    }), top);
+    await expect(header).toHaveAttribute("data-past-hero", "");
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const png = await page.screenshot({ scale: "css" });
+    const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const x0 = Math.floor(plate.x - 22);
+    const x1 = Math.ceil(plate.x + plate.width + 22);
+    for (const y of [4, Math.floor(plate.y) - 2, Math.ceil(plate.y + plate.height) + 2, bar.height - 4]) {
+      let white = 0;
+      for (let x = x0; x < x1; x++) {
+        const offset = (y * info.width + x) * 3;
+        if (data[offset] > 247 && data[offset + 1] > 247 && data[offset + 2] > 247) white++;
+      }
+      expect(white / (x1 - x0), "backing across row " + y).toBeGreaterThan(.98);
+    }
+  }
+
+  await page.locator(".hero").evaluate((hero, bottom) => scrollBy({
+    top: hero.getBoundingClientRect().bottom - bottom + 6, behavior: "instant",
+  }), bar.height);
+  await expect(header).toHaveAttribute("data-past-hero", "");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect(header).toHaveCSS("color", "rgb(255, 255, 255)");
+});
+
 for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wordmark legible during compositor scrolling without a strip outside the plate", async ({ page }, info) => {
   await page.addInitScript(() => {
     window.addEventListener("scroll", event => {
