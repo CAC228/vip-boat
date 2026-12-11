@@ -16,6 +16,8 @@ const backEnd = 6.7;
 const frontBaseline = makeBaseline([460, 204, 25, 20], [326, 326, 274, 186]);
 const backBaseline = makeBaseline([20, 26, 217, 460], [181, 100, 56, 56]);
 const wrap = (index: number, count: number) => (index % count + count) % count;
+const ink = [29, 42, 44];
+const accent = [21, 100, 110];
 
 function coordinate([a, b, c, d]: number[], t: number) {
   const u = 1 - t;
@@ -61,11 +63,14 @@ function markPose(offset: number, behind: boolean) {
   // The text stays upright on both sides of the ribbon.
   const flip = behind === right ? -1 : 1;
   const angle = Math.atan2(y.tangent * flip, Math.abs(x.tangent)) * 180 / Math.PI;
-  const scale = behind ? .9 : 1 + .45 * Math.max(0, 1 - distance / 1.4);
+  const approach = Math.max(0, 1 - distance / 1.55);
+  const emphasis = approach ** 2 * (3 - 2 * approach);
+  const scale = behind ? .9 : 1 + .5 * emphasis;
   const opacity = behind ? Math.min(.5, (distance - frontEnd) * 1.7)
     : Math.min(1, (frontEnd - distance) * 2.8);
   const position = right ? 920 - x.point : x.point;
   return {
+    color: behind ? "#626d65" : `rgb(${ink.map((channel, i) => Math.round(channel + (accent[i] - channel) * emphasis)).join(" ")})`,
     opacity,
     transform: `translate(${position.toFixed(2)}px, ${y.point.toFixed(2)}px) rotate(${angle.toFixed(2)}deg) scale(${scale.toFixed(3)})`,
   };
@@ -87,18 +92,26 @@ export const FeaturedLengthRibbon = forwardRef<LengthRibbonHandle, Props>(functi
     const shape = behind ? back : face;
     const gradient = id + (behind ? "-rear" : "-front");
     const clip = gradient + "-edge";
+    const light = gradient + "-light";
     return (
       <svg className={"featured__ribbon featured__ribbon--" + (behind ? "back" : "front")}
         viewBox="0 0 920 357" aria-hidden="true">
         <defs>
           <linearGradient id={gradient}>
-            <stop stopColor={behind ? "#d8d8d0" : "#e9e9e2"} />
-            <stop offset=".5" stopColor={behind ? "#fdfcf8" : "#fff"} />
-            <stop offset="1" stopColor={behind ? "#d8d8d0" : "#e9e9e2"} />
+            <stop stopColor={behind ? "#cbd1c7" : "#dddcd1"} />
+            <stop offset=".26" stopColor={behind ? "#e3e5da" : "#f2f1e7"} />
+            <stop offset=".5" stopColor={behind ? "#f7f6ec" : "#fffdf7"} />
+            <stop offset=".74" stopColor={behind ? "#e3e5da" : "#f2f1e7"} />
+            <stop offset="1" stopColor={behind ? "#cbd1c7" : "#dddcd1"} />
+          </linearGradient>
+          <linearGradient id={light} x2="0" y2="100%">
+            <stop stopColor="#fffdf5" stopOpacity=".28" />
+            <stop offset="1" stopColor={behind ? "#647971" : "#968b72"} stopOpacity=".13" />
           </linearGradient>
           <clipPath id={clip}><path d={shape} /></clipPath>
         </defs>
-        <path d={shape} fill={`url(#${gradient})`} stroke={behind ? "#fffcf6" : "white"} strokeWidth="1.5" />
+        <path d={shape} fill={`url(#${gradient})`} />
+        <path d={shape} fill={`url(#${light})`} stroke="#fffdf5" strokeWidth="1.25" />
         <g clipPath={`url(#${clip})`}>
           {Array.from({ length: marks }, (_, slot) => {
             const step = first + slot;

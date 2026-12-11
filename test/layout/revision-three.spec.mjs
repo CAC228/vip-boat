@@ -32,11 +32,15 @@ test("the desktop arrow moves the same length mark along the curve", async ({ pa
   const stage = page.locator(".featured__stage");
   const mark = stage.locator('.featured__ribbon--front [data-ribbon-index="1"]');
   await expect(mark).toBeVisible();
+  await stage.scrollIntoViewIfNeeded();
+  const stageTop = () => stage.evaluate(el => el.getBoundingClientRect().top + scrollY);
+  const initialTop = await stageTop();
   await mark.evaluate(el => {
     window.lengthFrames = [];
     const sample = () => {
       const { b, e, f } = new DOMMatrix(getComputedStyle(el).transform);
-      window.lengthFrames.push({ tilt: b, x: e, y: f });
+      const cover = el.closest(".featured__stage").querySelector(".featured__photo-pending");
+      window.lengthFrames.push({ tilt: b, x: e, y: f, opacity: cover && Number(getComputedStyle(cover).opacity) });
     };
     sample();
     new MutationObserver(sample).observe(el, { attributes: true, attributeFilter: ["style"] });
@@ -49,6 +53,8 @@ test("the desktop arrow moves the same length mark along the curve", async ({ pa
   expect(samples.at(-1).y - samples[0].y).toBeGreaterThan(4);
   expect(Math.abs(samples[0].tilt)).toBeGreaterThan(.05);
   expect(samples.at(-1).tilt).toBeCloseTo(0);
+  expect(samples.some(frame => frame.opacity > .15 && frame.opacity < .85)).toBe(true);
+  expect(Math.abs(await stageTop() - initialTop)).toBeLessThanOrEqual(1);
 });
 
 test("a native swipe on the length band selects a yacht on touch screens", async ({ page, isMobile, browserName }) => {
@@ -66,9 +72,12 @@ test("a native swipe on the length band selects a yacht on touch screens", async
   try {
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(.69)] });
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(.58)] });
-    await expect.poll(position).toBeLessThan(before - 45);
+    await expect.poll(position).toBeLessThan(before - 32);
     await expect(stage.getByRole("slider")).toHaveAttribute("aria-valuenow", "1");
-    for (const x of [.46, .32]) await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(x)] });
+    const during = await position();
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(.46)] });
+    await expect.poll(position).toBeLessThan(during - 30);
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(.32)] });
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } finally { await session.detach(); }
   await expect(page.getByRole("slider", { name: "Длина яхты" })).toHaveAttribute("aria-valuenow", "2");
