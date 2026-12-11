@@ -15,7 +15,81 @@ export const adminChatScript = String.raw`
   const panel = document.querySelector("[data-admin-chat]");
   if (!panel) return;
   const endpoint = "/api/admin/chat?" + (panel.dataset.dialog ? "id=" + panel.dataset.dialog : "page=" + panel.dataset.page);
-  const api = new EventSource(endpoint + "&stream=1");
+  const badge = panel.querySelector("[data-chat-connection]");
+  let socket, request, retry, handshake, pending, receiver, controls;
+  let ready = false, active = true, delay = 400;
+
+  function status(connected, message = "") {
+    ready = connected;
+    badge.textContent = message;
+    controls?.();
+  }
+  function finish(frame) {
+    if (!pending) return;
+    const current = pending;
+    pending = undefined;
+    clearTimeout(current.timeout);
+    current.resolve(frame);
+  }
+  function reconnect() {
+    if (!active) return;
+    status(false, "Переподключаем чат…");
+    finish({ type: "error", error: "Связь прервалась. Повторите действие." });
+    retry = setTimeout(connect, delay);
+    delay = Math.min(delay * 2, 5000);
+  }
+  async function connect() {
+    const controller = new AbortController();
+    request = controller;
+    try {
+      const response = await fetch(endpoint + "&socket=1", { method:"POST", signal:controller.signal, cache:"no-store" });
+      if (controller.signal.aborted) return;
+      if ([401,403,404].includes(response.status)) {
+        status(false, "Чат недоступен. Обновите страницу для повторного входа.");
+        return;
+      }
+      if (!response.ok) throw Error();
+      const grant = await response.json();
+      if (controller.signal.aborted) return;
+      const ws = new WebSocket(grant.url, ["vipboat-chat", grant.ticket]);
+      socket = ws;
+      handshake = setTimeout(() => ws.close(), 8000);
+      ws.onmessage = event => {
+        if (socket !== ws) return;
+        let frame;
+        try { frame = JSON.parse(event.data); } catch { ws.close(); return; }
+        if (frame.type === "snapshot") {
+          clearTimeout(handshake);
+          delay = 400;
+          receiver(frame.snapshot);
+          if (!ready) status(true);
+        } else if (pending && frame.requestId === pending.id) finish(frame);
+      };
+      ws.onclose = () => {
+        if (socket !== ws) return;
+        clearTimeout(handshake);
+        socket = undefined;
+        reconnect();
+      };
+      ws.onerror = () => ws.close();
+    } catch { if (!controller.signal.aborted) reconnect(); }
+  }
+  window.addEventListener("pagehide", () => {
+    active = false;
+    request?.abort();
+    clearTimeout(retry);
+    clearTimeout(handshake);
+    status(false);
+    finish({ type:"error", error:"Связь прервалась. Повторите действие." });
+    socket?.close();
+    socket = undefined;
+  });
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    active = true;
+    status(false, "Подключаем чат…");
+    void connect();
+  });
   const make = (name, value) => {
     const node = document.createElement(name);
     if (value) node.textContent = value;
@@ -25,8 +99,7 @@ export const adminChatScript = String.raw`
     const list = panel.querySelector("[data-chat-inbox]");
     const empty = panel.querySelector("[data-chat-empty]");
     const stamp = new Intl.DateTimeFormat("ru-RU", {dateStyle:"short", timeStyle:"short", timeZone:"Europe/Moscow"});
-    api.onmessage = event => {
-      const current = JSON.parse(event.data);
+    receiver = current => {
       const focus = document.activeElement?.getAttribute("href");
       list.replaceChildren(...current.chats.map(chat => {
         const row = make("li");
@@ -40,6 +113,7 @@ export const adminChatScript = String.raw`
       empty.hidden = current.chats.length !== 0;
       panel.querySelector("[data-chat-next]").hidden = !current.more;
     };
+    void connect();
     return;
   }
   const thread = panel.querySelector("[data-chat-messages]");
@@ -92,28 +166,33 @@ export const adminChatScript = String.raw`
     resume.hidden = next.mode !== "manager" || !next.configured;
     tick();
   }
-  api.onmessage = event => apply(JSON.parse(event.data));
-  const timer = setInterval(tick, 120);
-  window.addEventListener("pagehide", event => { if (!event.persisted) { clearInterval(timer); api.close(); } }, { once: true });
-  function setBusy(value) {
-    busy = value;
-    [takeover, resume, cancel, submit].forEach(button => { button.disabled = value; });
-  }
+  receiver = apply;
+  setInterval(tick, 120);
+  controls = () => {
+    [takeover, resume, cancel, submit].forEach(button => { button.disabled = busy || !ready; });
+  };
+  controls();
+  void connect();
+
   async function send(input) {
-    if (busy) return false;
-    setBusy(true);
+    const ws = socket;
+    if (busy || !ready || ws?.readyState !== WebSocket.OPEN) return false;
+    busy = true;
+    controls();
     error.textContent = "";
     try {
-      const response = await fetch(endpoint, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(input) });
-      const result = await response.json().catch(() => null);
-      if (!response.ok || !result) {
-        error.textContent = result?.error || "Не удалось выполнить действие. Повторите попытку.";
+      const id = crypto.randomUUID();
+      const frame = await new Promise(resolve => {
+        ws.send(JSON.stringify({ requestId: id, input }));
+        pending = { id, resolve, timeout: setTimeout(() => ws.close(), 8000) };
+      });
+      if (frame.type !== "ack") {
+        error.textContent = frame.error || "Не удалось выполнить действие. Повторите попытку.";
         return false;
       }
-      apply(result);
       return true;
     } catch { error.textContent = "Связь прервалась. Повторите действие."; return false; }
-    finally { setBusy(false); }
+    finally { busy = false; controls(); }
   }
   panel.addEventListener("click", event => {
     const button = event.target.closest("[data-chat-action]");
@@ -166,15 +245,16 @@ export async function chatPanel(params: URLSearchParams, issue = "") {
     return {
       title: "Диалог с посетителем",
       body: tools + '<div class="sheet admin-chat" data-admin-chat data-dialog="' + id + '" data-revision="' + chat.revision +
-        '"><div class="chat-controls"><div><p data-chat-mode>' + mode + '</p><a href="' + escape(chat.source) + '" target="_blank" rel="noopener">Страница начала диалога ↗</a></div>' +
-        '<button type="button" class="secondary" data-chat-action="takeover"' + (chat.mode !== "ai" ? " hidden" : "") + '>Перехватить диалог</button>' +
-        '<button type="button" class="secondary" data-chat-action="resume"' + (!chat.configured || chat.mode !== "manager" ? " hidden" : "") + '>Вернуть ИИ</button></div>' +
+        '"><p data-chat-connection role="status">Подключаем чат…</p><div class="chat-controls"><div><p data-chat-mode>' +
+        mode + '</p><a href="' + escape(chat.source) + '" target="_blank" rel="noopener">Страница начала диалога ↗</a></div>' +
+        '<button type="button" class="secondary" data-chat-action="takeover" disabled' + (chat.mode !== "ai" ? " hidden" : "") + '>Перехватить диалог</button>' +
+        '<button type="button" class="secondary" data-chat-action="resume" disabled' + (!chat.configured || chat.mode !== "manager" ? " hidden" : "") + '>Вернуть ИИ</button></div>' +
         '<ol class="chat-messages" data-chat-messages aria-label="Переписка" aria-live="polite">' + chat.messages.map(message).join("") + '</ol>' +
         '<section class="chat-draft" data-chat-draft data-id="' + (reviewing ? draft.id : "") + '"' + (reviewing ? "" : " hidden") +
         '><div><h2>Черновик ИИ</h2><time aria-label="До отправки">' + (reviewing ? Math.max(0, Math.ceil(((draft.sendAt ?? 0) - chat.now) / 1000)) + " с" : "") +
-        '</time></div><p data-chat-draft-body>' + escape(draft?.body ?? "") + '</p><button class="secondary" type="button" data-chat-action="cancel">Отменить ответ</button></section>' +
+        '</time></div><p data-chat-draft-body>' + escape(draft?.body ?? "") + '</p><button class="secondary" type="button" data-chat-action="cancel" disabled>Отменить ответ</button></section>' +
         '<p class="error" data-chat-error role="alert"></p><form class="chat-reply" data-chat-reply><label>Ответ менеджера<textarea rows="3" maxlength="2000" required></textarea></label>' +
-        '<button type="submit">Отправить</button></form></div>',
+        '<button type="submit" disabled>Отправить</button></form></div>',
     };
   }
   const page = Math.max(1, Math.min(1000, Math.trunc(Number(params.get("page")) || 1)));
@@ -182,7 +262,7 @@ export async function chatPanel(params: URLSearchParams, issue = "") {
   return {
     title: "Чаты",
     body: tools + '<section class="sheet admin-chat" data-admin-chat data-page="' + page +
-      '"><p data-chat-empty' + (chats.length ? " hidden" : "") + '>Здесь появятся сообщения из чата сайта.</p>' +
+      '"><p data-chat-connection role="status">Подключаем чат…</p><p data-chat-empty' + (chats.length ? " hidden" : "") + '>Здесь появятся сообщения из чата сайта.</p>' +
       '<ol class="chat-inbox" data-chat-inbox>' + chats.map(chat =>
         '<li><a href="' + href + '&amp;id=' + chat.id + '">' + escape(chat.summary) + '</a><small>' +
         time.format(chat.updated) + " · " + (chat.stage === "review" ? "Черновик ИИ" : chat.mode === "ai" ? "ИИ" : "Менеджер") + '</small></li>',

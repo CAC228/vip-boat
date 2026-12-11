@@ -11,7 +11,7 @@ export const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 type Draft = { id: string; stage: "queued" | "generating" | "review" | "failed"; body?: string; lease?: string };
 type Thread = { id: string; source: string; mode: ChatMode; draft: Draft | null; due: string; updated: string; revision: number };
 const columns = "id, source, mode, draft, due, updated, revision";
-const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+export const chatVisitorKey = (token: string) => createHash("sha256").update(token).digest("hex");
 
 async function messages(db: Pool | PoolClient, id: string, limit = 260) {
   const result = await db.query<Omit<ChatMessage, "at"> & { at: string }>(`
@@ -21,10 +21,10 @@ async function messages(db: Pool | PoolClient, id: string, limit = 260) {
   return result.rows.map(row => ({ ...row, at: Number(row.at) }));
 }
 
-export async function visitorChat(token: string | null): Promise<PublicChat> {
-  if (!token) return { status: "new", revision: 0, messages: [] };
+export async function visitorChat(key: string | null): Promise<PublicChat> {
+  if (!key) return { status: "new", revision: 0, messages: [] };
   const db = await openStore();
-  const result = await db.query<Thread>("SELECT " + columns + " FROM vip_boat_chats WHERE visitor_hash=$1", [digest(token)]);
+  const result = await db.query<Thread>("SELECT " + columns + " FROM vip_boat_chats WHERE visitor_hash=$1", [key]);
   const chat = result.rows[0];
   if (!chat) return { status: "new", revision: 0, messages: [] };
   const status = chat.mode === "manager" || !aiConfigured() || chat.draft?.stage === "failed" ? "manager" : chat.draft ? "working" : "ai";
@@ -44,9 +44,8 @@ async function append(db: PoolClient, chat: Thread, message: ChatMessage) {
   return false;
 }
 
-export function visitorSend(token: string, source: string, id: string, body: string, accepted: boolean) {
+export function visitorSend(hash: string, source: string, id: string, body: string, accepted: boolean) {
   return transaction(async client => {
-    const hash = digest(token);
     const now = Date.now();
     const configured = aiConfigured();
     let result = await client.query<Thread>("SELECT " + columns + " FROM vip_boat_chats WHERE visitor_hash=$1 FOR UPDATE", [hash]);

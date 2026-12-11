@@ -646,7 +646,7 @@ details + details {
 .chat-draft button { margin-top: 8px; }
 .chat-reply { display: grid; gap: 8px; margin-top: 12px; }
 .chat-reply button { justify-self: start; }
-.admin-chat [data-chat-error]:empty { display: none; }
+.admin-chat :is([data-chat-error], [data-chat-connection]):empty { display: none; }
 @media (max-width: 760px) {
   .fleet-order-list > li > div { display: flex; width: 100%; }
   .fleet-order-list > li > .fleet-order-buttons { width: 100%; margin-top: 6px; justify-content: start; }

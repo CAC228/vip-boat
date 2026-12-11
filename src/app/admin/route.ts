@@ -2,6 +2,7 @@ import { assetLibrary, uploadPanel, uploadScript } from "@/lib/admin-assets";
 import { fleetOrderPanel, fleetOrderScript, submitFleetOrder } from "@/lib/admin-fleet-order";
 import { salesCatalog } from "@/lib/fleet-order";
 import { adminChatScript, chatPanel, submitChatPrompt } from "@/lib/admin-chat";
+import { chatSocketPolicy } from "@/lib/chat-ticket";
 import { seoLink, seoPanel, saveSeoForm } from "@/lib/admin-seo";
 import { createHash } from "node:crypto";
 import { authorize, changePassword, sameOrigin, setupFile } from "@/lib/admin-auth";
@@ -65,7 +66,7 @@ const navSections = [
   ["Сайт", ["site", "landing", "media", "seo"]],
   ["Учётная запись", ["password"]],
 ] as const;
-function page(group: PanelSection, title: string, content: string, status = 200, beforeTitle = "") {
+function page(group: PanelSection, title: string, content: string, status = 200, beforeTitle = "", socketOrigin?: string) {
   const links = navSections
     .map(
       ([label, keys]) =>
@@ -109,7 +110,9 @@ function page(group: PanelSection, title: string, content: string, status = 200,
       "</main></div><script>" +
       script +
       "</script></body></html>",
-    { status, headers },
+    { status, headers: socketOrigin ? {
+      ...headers, "Content-Security-Policy": headers["Content-Security-Policy"].replace("connect-src 'self'", "connect-src 'self' " + socketOrigin),
+    } : headers },
   );
 }
 const cash = (n: unknown) =>
@@ -482,7 +485,7 @@ export async function GET(request: Request) {
   try {
     if (params.get("section") === "chat") {
       const current = await chatPanel(params);
-      return page("chat", current.title, current.body);
+      return page("chat", current.title, current.body, 200, "", chatSocketPolicy(request));
     }
     if (params.get("section") === "fleet-order") return page("fleet-order", "Порядок судов", await fleetOrderPanel(params));
     if (params.get("section") === "seo") {

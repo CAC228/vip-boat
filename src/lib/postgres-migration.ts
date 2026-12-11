@@ -104,7 +104,7 @@ export async function migrate(client: PoolClient, root: string) {
     await client.query("CREATE TABLE IF NOT EXISTS vip_boat_migrations (version integer PRIMARY KEY)");
     const versions = await client.query<{ version: number }>("SELECT version FROM vip_boat_migrations ORDER BY version DESC LIMIT 1");
     const version = versions.rows[0]?.version ?? 0;
-    if (version > 4) throw new Error("Unsupported Vip Boat PostgreSQL version");
+    if (version > 5) throw new Error("Unsupported Vip Boat PostgreSQL version");
     if (version === 0) {
       await client.query(`CREATE TABLE vip_boat_records (
         key text COLLATE "C" PRIMARY KEY, payload jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0)
@@ -159,6 +159,19 @@ export async function migrate(client: PoolClient, root: string) {
       );
       CREATE INDEX IF NOT EXISTS vip_boat_chat_message_sequence ON vip_boat_chat_messages (chat, sequence DESC)`);
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (4)");
+    }
+    if (version < 5) {
+      await client.query(`CREATE OR REPLACE FUNCTION vip_boat_notify_chat() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          PERFORM pg_notify('vip_boat_chat_changes',
+            json_build_object('schema',TG_TABLE_SCHEMA,'id',NEW.id,'visitor',NEW.visitor_hash)::text);
+          RETURN NEW;
+        END;
+      $$;
+      DROP TRIGGER IF EXISTS vip_boat_chat_changed ON vip_boat_chats;
+      CREATE TRIGGER vip_boat_chat_changed AFTER INSERT OR UPDATE OF revision ON vip_boat_chats
+        FOR EACH ROW EXECUTE FUNCTION vip_boat_notify_chat()`);
+      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (5)");
     }
     const index = await client.query("SELECT payload FROM vip_boat_records WHERE key='index/catalog-media'");
     if (index.rows[0]?.payload !== catalogLibrary.digest) {

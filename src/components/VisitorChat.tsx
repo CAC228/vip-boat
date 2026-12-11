@@ -5,6 +5,11 @@ import { interfaceText, localized, type Language } from "@/data/locale";
 import type { PublicChat } from "@/lib/chat-types";
 
 const api = "/api/v1/chat";
+type Pending = { requestId: string; timeout: number };
+type ChatFrame =
+  | { type: "snapshot"; snapshot: PublicChat }
+  | { type: "ack"; requestId: string }
+  | { type: "error"; requestId?: string; error: string };
 const labels = {
   ru: { open: "Чат", title: "Чат Vip Boat", intro: "Поможем подобрать судно, маршрут и услуги для вашей прогулки.",
     disclosure: "В чате может отвечать ИИ. Менеджер видит переписку.", consent: "Я согласен на обработку данных и ознакомился с политикой конфиденциальности.",
@@ -31,10 +36,12 @@ export function VisitorChat({ language }: { language: Language }) {
   const launcher = useRef<HTMLButtonElement>(null);
   const thread = useRef<HTMLOListElement>(null);
   const key = useRef<{ id: string; body: string } | null>(null);
-  const request = useRef(false);
+  const socket = useRef<WebSocket | null>(null);
+  const pending = useRef<Pending | null>(null);
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [conversation, setConversation] = useState<PublicChat | null>(null);
+  const [connected, setConnected] = useState(false);
   const [body, setBody] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [sending, setSending] = useState(false);
@@ -43,29 +50,85 @@ export function VisitorChat({ language }: { language: Language }) {
 
   useEffect(() => {
     if (!open) return;
-    let feed: EventSource | undefined;
     const controller = new AbortController();
-    function receive(next: PublicChat) {
-      if (!controller.signal.aborted) setConversation(previous => !previous || next.revision >= previous.revision ? next : previous);
+    let retry: number | undefined;
+    let delay = 400;
+    let linked: WebSocket | undefined;
+    let handshake: number | undefined;
+    setConnected(false);
+
+    function clearPending() {
+      window.clearTimeout(pending.current?.timeout);
+      pending.current = null;
+      setSending(false);
     }
-    void (async () => {
+    function sent() {
+      const current = key.current;
+      if (current) setBody(previous => previous.trim() === current.body ? "" : previous);
+      key.current = null;
+      clearPending();
+      setError("");
+    }
+
+    function reconnect() {
+      if (controller.signal.aborted) return;
+      setConnected(false);
+      clearPending();
+      setError(copy.error);
+      retry = window.setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 5000);
+    }
+
+    async function connect() {
       try {
-        const response = await fetch(api, { signal: controller.signal, cache: "no-store" });
+        const response = await fetch(api + "?socket=1", { method: "POST", signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error();
-        receive(await response.json());
+        const grant = await response.json() as { url: string; ticket: string };
         if (controller.signal.aborted) return;
-        feed = new EventSource(api + "?stream=1");
-        feed.onmessage = event => receive(JSON.parse(event.data));
-        feed.onerror = () => {
-          void fetch(api, { signal: controller.signal, cache: "no-store" })
-            .then(response => response.ok ? response.json().then(receive) : undefined).catch(() => {});
+        const ws = new WebSocket(grant.url, ["vipboat-chat", grant.ticket]);
+        linked = ws;
+        handshake = window.setTimeout(() => ws.close(), 8000);
+        ws.onmessage = event => {
+          if (controller.signal.aborted || ws !== linked) return;
+          let frame: ChatFrame;
+          try { frame = JSON.parse(event.data); } catch { ws.close(); return; }
+          if (frame.type === "snapshot") {
+            window.clearTimeout(handshake);
+            const first = socket.current !== ws;
+            socket.current = ws;
+            delay = 400;
+            setConnected(true);
+            if (first) setError("");
+            setConversation(previous => first || !previous || frame.snapshot.revision >= previous.revision ? frame.snapshot : previous);
+            const id = key.current?.id;
+            if (id && frame.snapshot.messages.some(message => message.id === id)) sent();
+            return;
+          }
+          if (frame.requestId !== pending.current?.requestId) return;
+          if (frame.type === "ack") sent();
+          else if (frame.type === "error") {
+            clearPending();
+            setError(language === "ru" ? frame.error : copy.error);
+          }
         };
-      } catch {
-        if (!controller.signal.aborted) setError(copy.error);
-      }
-    })();
-    return () => { controller.abort(); feed?.close(); };
-  }, [open, attempt, copy.error]);
+        ws.onclose = () => {
+          window.clearTimeout(handshake);
+          if (socket.current === ws) socket.current = null;
+          reconnect();
+        };
+        ws.onerror = () => ws.close();
+      } catch { reconnect(); }
+    }
+    void connect();
+    return () => {
+      controller.abort();
+      window.clearTimeout(handshake);
+      window.clearTimeout(retry);
+      if (socket.current === linked) socket.current = null;
+      clearPending();
+      linked?.close();
+    };
+  }, [open, attempt, copy.error, language]);
 
   const last = conversation?.messages.at(-1)?.id;
   useEffect(() => {
@@ -73,34 +136,19 @@ export function VisitorChat({ language }: { language: Language }) {
     if (list) list.scrollTop = list.scrollHeight;
   }, [last, open]);
 
-  async function send(event: FormEvent<HTMLFormElement>) {
+  function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = body.trim();
-    if (!conversation || !text || request.current) return;
+    const ws = socket.current;
+    if (!conversation || !text || pending.current || ws?.readyState !== WebSocket.OPEN) return;
     if (key.current?.body !== text) key.current = { id: crypto.randomUUID(), body: text };
-    request.current = true;
-    setSending(true);
-    setError("");
     try {
-      const response = await fetch(api, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...key.current, accepted, source: location.pathname }),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok || !result) {
-        setError((language === "ru" && result?.error) || copy.error);
-        if (response.status === 401) {
-          setConversation(null);
-          setAttempt(value => value + 1);
-        }
-        return;
-      }
-      setConversation(previous => !previous || result.revision >= previous.revision ? result : previous);
-      setBody(previous => previous.trim() === text ? "" : previous);
-      key.current = null;
-    } catch { setError(copy.error); }
-    finally { request.current = false; setSending(false); }
+      const requestId = crypto.randomUUID();
+      ws.send(JSON.stringify({ requestId, input: { ...key.current, accepted, source: location.pathname } }));
+      pending.current = { requestId, timeout: window.setTimeout(() => ws.close(), 8000) };
+      setSending(true);
+      setError("");
+    } catch { ws.close(); }
   }
 
   return <>
@@ -112,7 +160,7 @@ export function VisitorChat({ language }: { language: Language }) {
       onClose={() => { setOpen(false); launcher.current?.focus({ preventScroll: true }); }}>
       <header className="visitor-chat__head">
         <div><h2 id="visitor-chat-title">{copy.title}</h2><p aria-live="polite">
-          {conversation ? copy.status[conversation.status] : copy.connecting}</p></div>
+          {conversation && connected ? copy.status[conversation.status] : copy.connecting}</p></div>
         <button type="button" aria-label={interfaceText[language].close} onClick={() => panel.current?.close()}>×</button>
       </header>
       {conversation?.messages.length ? <ol className="visitor-chat__messages" ref={thread} aria-live="polite" aria-relevant="additions">
@@ -125,12 +173,12 @@ export function VisitorChat({ language }: { language: Language }) {
           <a href={localized(language, "/privacy-policy")} target="_blank" rel="noopener">{copy.privacy}</a>
           <a href={localized(language, "/data-consent")} target="_blank" rel="noopener">{copy.data}</a>
         </div>}
-        {error && <p className="visitor-chat__error" role="alert">{error} {!conversation && <button type="button"
+        {error && <p className="visitor-chat__error" role="alert">{error} {!connected && <button type="button"
           onClick={() => { setError(""); setAttempt(value => value + 1); }}>{copy.retry}</button>}</p>}
         <label className="visually-hidden" htmlFor="visitor-chat-message">{copy.text}</label>
         <textarea id="visitor-chat-message" rows={2} placeholder={copy.placeholder} value={body} onChange={event => setBody(event.target.value)}
           maxLength={2000} required />
-        <button className="btn btn--solid" type="submit" disabled={!conversation || sending || !body.trim()}>{sending ? copy.sending : copy.send}</button>
+        <button className="btn btn--solid" type="submit" disabled={!connected || sending || !body.trim()}>{sending ? copy.sending : copy.send}</button>
       </form>
     </dialog>
   </>;
