@@ -23,7 +23,7 @@ export async function Reasons() {
   ));
   return (
     <section className="reasons">
-      <MediaCarousel frames={frames} label="Прогулки с Vip Boat" className="reason-carousel" autoplay pauseOnHover={false} />
+      <MediaCarousel frames={frames} label="Прогулки с Vip Boat" className="reason-carousel" autoplay />
     </section>
   );
 }

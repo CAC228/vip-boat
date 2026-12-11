@@ -5,11 +5,9 @@ import { preload } from "react-dom";
 import "@/app/globals.css";
 import "@/app/prototype.css";
 import "@/app/experience.css";
-import "@/app/chat.css";
 import { EnquireProvider } from "@/components/EnquireProvider";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { VisitorChat } from "@/components/VisitorChat";
 import { interfaceText, type Language } from "@/data/locale";
 import { origin } from "@/lib/metadata";
 
@@ -72,7 +70,6 @@ export default async function SiteLayout({ children, language }: { children: Rea
           <Header language={language} site={{ name, phone, phoneHref, socials }} />
           <main id="main-content" tabIndex={-1}>{children}</main>
           <Footer language={language} />
-          <VisitorChat language={language} />
         </EnquireProvider>
       </body>
     </html>

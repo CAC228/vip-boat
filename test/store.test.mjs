@@ -65,7 +65,7 @@ test("v3 restores the two shortened galleries once and retires only the Meridian
   const managerPhoto = "/uploads/manager.webp", managerTour = "https://example.org/meridian";
   await record(california);
   await closeStore();
-  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version>=3");
+  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version=3");
   for (const [key, payload] of [
     [california, { images: ["kalifornia-62", "kalifornia-62-salon"], interiorImages: ["kalifornia-62-salon"], price: 78900 }],
     [legacy, { replacePhotos: true, photos: ["montferrand"], interiorPhotos: ["montferrand-salon"], video: "https://vkvideo.ru/video-232653947_456239024?list=old" }],
@@ -91,26 +91,6 @@ test("v3 restores the two shortened galleries once and retires only the Meridian
     [california, JSON.stringify([managerPhoto])]);
   await closeStore();
   assert.deepEqual((await record(california)).value.images, [managerPhoto]);
-});
-
-test("v6 adds the current chat page and keeps existing conversations", async t => {
-  const { db } = await isolated(t);
-  await record("media");
-  await closeStore();
-  await db.pool.query("ALTER TABLE vip_boat_chats DROP COLUMN last_visitor_page");
-  await db.pool.query("DELETE FROM vip_boat_migrations WHERE version=6");
-  const id = "b43132e3-4228-4c3a-a65f-2ac0cf102d46";
-  const source = "/arenda-yachty/meridian-381";
-  const body = "Что есть на борту?";
-  await db.pool.query(
-    "INSERT INTO vip_boat_chats (id,visitor_hash,source,mode,updated) VALUES ($1,'previous-visitor',$2,'manager',1)", [id, source]);
-  await db.pool.query(
-    "INSERT INTO vip_boat_chat_messages (chat,id,at,role,body) VALUES ($1,$1,1,'visitor',$2)", [id, body]);
-  await record("media");
-  const chats = await db.pool.query("SELECT source, last_visitor_page, mode FROM vip_boat_chats WHERE id=$1", [id]);
-  assert.deepEqual(chats.rows, [{ source, last_visitor_page: null, mode: "manager" }]);
-  const messages = await db.pool.query("SELECT body FROM vip_boat_chat_messages WHERE chat=$1", [id]);
-  assert.deepEqual(messages.rows, [{ body }]);
 });
 
 test("legacy import rolls back, concurrent enquiries share one receipt and workers keep their leases", async t => {

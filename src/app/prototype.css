@@ -72,6 +72,8 @@ section[id], footer[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 .plain-link { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 4px; }
 .localized-home { margin-top: 22px; }
 .localized-home > div > .link-arrow { margin-bottom: 12px; }
+.featured__tabs button { opacity: 1; color: var(--ink-soft); }
+.featured__tabs button:hover, .featured__tabs button.is-active { color: var(--ink); }
 
 .fleet-content { padding-top: clamp(12px, 1.5vw, 20px); }
 .fleet-nav { display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 4.5vw, 32px); }

@@ -46,31 +46,13 @@ export async function record<T>(key: string): Promise<Entry<T> | undefined> {
 }
 
 export async function saveRecord(key: string, value: unknown, revision: number) {
+  const db = await openStore();
   const payload = JSON.stringify(value);
-  const media = key.startsWith("catalog-") || key.startsWith("settings/") ? photoReferences(payload) : [];
-  async function save(db: Pool | PoolClient) {
-    const result = revision === 0
-      ? await db.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1) ON CONFLICT (key) DO NOTHING", [key, payload])
-      : await db.query("UPDATE vip_boat_records SET payload=$2,revision=revision+1 WHERE key=$1 AND revision=$3", [key, payload, revision]);
-    if (!result.rowCount) throw new Conflict();
-    return revision + 1;
-  }
-  if (!media.length) return save(await openStore());
-  return transaction(async client => {
-    // Lock referenced photo records until this editor write is committed.
-    const found = await client.query<{ key: string }>(
-      "SELECT key FROM vip_boat_records WHERE key=ANY($1) ORDER BY key FOR KEY SHARE", [media]);
-    if (found.rows.length < media.length) {
-      const previous = await client.query<{ payload: string }>("SELECT payload::text FROM vip_boat_records WHERE key=$1", [key]);
-      const known = new Set([...found.rows.map(row => row.key), ...photoReferences(previous.rows[0]?.payload ?? "")]);
-      if (media.some(asset => !known.has(asset))) throw new Conflict("Фотография удалена из медиатеки. Выберите другой файл.");
-    }
-    return save(client);
-  });
-}
-
-function photoReferences(payload: string) {
-  return [...new Set(Array.from(payload.matchAll(/\/uploads\/([a-f0-9]{64}\.(?:jpg|png|webp))(?![\w.])/g), match => "assets/" + match[1]))];
+  const result = revision === 0
+    ? await db.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1) ON CONFLICT (key) DO NOTHING", [key, payload])
+    : await db.query("UPDATE vip_boat_records SET payload=$2,revision=revision+1 WHERE key=$1 AND revision=$3", [key, payload, revision]);
+  if (!result.rowCount) throw new Conflict();
+  return revision + 1;
 }
 
 export async function collection<T>(group: string, limit = 2147483647, offset = 0): Promise<Entry<T>[]> {
@@ -113,7 +95,7 @@ export async function priorEnquiry(key: string | null, fingerprint: string) {
   if (key) return originalEnquiry((await record<Receipt>("receipts/" + key))?.value, fingerprint);
 }
 
-export async function transaction<T>(operation: (client: PoolClient) => Promise<T>) {
+async function transaction<T>(operation: (client: PoolClient) => Promise<T>) {
   const client = await (await openStore()).connect();
   try {
     await client.query("BEGIN");

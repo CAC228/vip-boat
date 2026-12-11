@@ -9,10 +9,7 @@ setup("save replacement media through the local admin", async ({ page, request }
     await page.goto("/admin" + query);
     const form = page.locator(section + " form[method=post]");
     for (const [name, value] of Object.entries(fields)) {
-      const selector = `[name="${name}"]`;
-      const links = form.locator("details.photo-order-links:not([open])").filter({ has: page.locator(selector) });
-      if (await links.count()) await links.locator("summary").click();
-      await form.locator(selector).fill(value);
+      await form.locator(`[name="${name}"]`).fill(value);
     }
     await form.getByRole("button", { name: "Сохранить", exact: true }).click();
     await expect(page.getByRole("status").filter({hasText:"Изменения сохранены"})).toContainText("Изменения сохранены");

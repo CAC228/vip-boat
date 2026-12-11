@@ -535,10 +535,60 @@ body:has(.menu[open]) { overflow: hidden; }
 }
 .featured__body {
   display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: clamp(24px, 4vw, 70px);
+}
+.featured__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.featured__tabs button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  text-align: left;
+  opacity: 0.45;
+  transition: opacity 0.25s;
+}
+.featured__tabs button:hover,
+.featured__tabs button.is-active {
+  opacity: 1;
+}
+.featured__tabs b {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1;
+}
+.featured__tabs span {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.featured__tabs .is-active b {
+  color: var(--accent);
+}
+.featured__card {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: clamp(24px, 4vw, 60px);
 }
 .featured__photo {
   display: block;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
+}
+.featured__photo .photo {
+  transition: transform 0.8s ease;
+}
+.featured__photo:hover .photo {
+  transform: scale(1.04);
 }
 .featured__info h3 {
   font-family: var(--serif);
@@ -548,6 +598,16 @@ body:has(.menu[open]) { overflow: hidden; }
   text-transform: uppercase;
   margin-bottom: 10px;
 }
+.featured__meta {
+  color: var(--ink-soft);
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.featured__price {
+  font-size: 22px;
+  margin-bottom: 20px;
+}
+.featured__price s,
 .card__price s {
   opacity: 0.5;
   margin-right: 10px;
@@ -1107,6 +1167,22 @@ body:has(.menu[open]) { overflow: hidden; }
   }
   .sale__media {
     aspect-ratio: 4 / 3;
+  }
+  .featured__body {
+    grid-template-columns: 1fr;
+  }
+  .featured__tabs {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .featured__tabs button {
+    min-width: 96px;
+    flex-direction: column;
+    gap: 2px;
+    border-bottom: 2px solid var(--line);
+  }
+  .featured__card {
+    grid-template-columns: 1fr;
   }
   .footer__dir {
     grid-template-columns: 1fr 1fr;
