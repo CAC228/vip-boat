@@ -18,8 +18,6 @@ import { readBody } from "./urlencoded";
 import { quote } from "./enquiry-service";
 import { listSeoPages } from "./admin-seo";
 import { pageEditor, robotsEditor, saveSeo, saveRobots } from "./seo-settings";
-import { fleetSections, isFleetSection, type FleetSection } from "@/data/rental";
-import { fleetContent, saleContent } from "./content";
 
 export type Context = { params: Promise<{ path: string[] }> };
 export function pages(params: URLSearchParams) {
@@ -125,12 +123,7 @@ export function endpoint(admin: boolean) {
         const { page, limit } = pages(params);
         const section = params.get("section"),
           query = params.get("q")?.trim().toLowerCase();
-        const catalog = !admin && group === "vessels"
-          ? section && isFleetSection(section)
-            ? await fleetContent(section)
-            : (await Promise.all((Object.keys(fleetSections) as FleetSection[]).map(fleetContent))).flat()
-          : !admin && group === "sales" ? await saleContent() : await items(group);
-        const rows = catalog.filter(
+        const rows = (await items(group)).filter(
           (row) =>
             (admin || row.published) &&
             (!section || ("section" in row && section === row.section)) &&

@@ -9,15 +9,13 @@ const labels = {
   zh: { previous: "上一张", next: "下一张", pause: "暂停轮播", play: "继续轮播", videoPlay: "播放视频", videoPause: "暂停视频", loading: "正在加载…", error: "照片加载失败。", retry: "重试" },
 };
 const interval = 5500;
-const photoTimeout = 12000;
 type Slide = { index: number; key: string; external?: boolean };
 
-export function MediaCarousel({ frames, label, language = "ru", autoplay = false, pauseOnHover = true, initialIndex = 0, hoverIndex, className = "", backgroundVideos, fallback }: {
+export function MediaCarousel({ frames, label, language = "ru", autoplay = false, initialIndex = 0, hoverIndex, className = "", backgroundVideos, fallback }: {
   frames: ReactNode[];
   label: string;
   language?: Language;
   autoplay?: boolean;
-  pauseOnHover?: boolean;
   initialIndex?: number;
   hoverIndex?: number;
   className?: string;
@@ -54,7 +52,6 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const clip = backgroundVideos?.[target];
   const issue = clipIssue?.key === key ? clipIssue : null;
   const loadOnRequest = Boolean(previous) || index !== initialIndex || previewing || attempt > 0;
-  const waitingForPhoto = loadOnRequest || visible === true;
   const stopped = rotation === "stopped";
   const manualClip = Boolean(clip) && (Boolean(issue) || ((reduced || saveData) && rotation !== "requested"));
   const offerPlay = stopped || manualClip;
@@ -75,14 +72,12 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
     if (!layer || !pending) return;
     let active = true;
     let decoding = false;
-    let settled = false;
     // A video's poster is optional. Its play button can be used without the poster.
     const images = Array.from(layer.querySelectorAll("img")).filter(img => !img.closest(".external-media"));
     if (loadOnRequest) images.forEach(img => { img.loading = "eager"; });
-    const current = () => active && !settled && candidate.current === layer;
+    const current = () => active && candidate.current === layer;
     const rejected = () => {
       if (!current()) return;
-      settled = true;
       setFailure(key);
       if (clip) setReady({ index: target, key });
     };
@@ -93,7 +88,6 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       const sources = images.map(img => img.currentSrc);
       void Promise.all(images.map(img => img.decode())).then(() => {
         if (current()) {
-          settled = true;
           setFailure(null);
           setReady({ index: target, key, external: Boolean(layer.querySelector(".external-media")) });
         }
@@ -107,15 +101,13 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
     };
     layer.addEventListener("load", check, true);
     layer.addEventListener("error", check, true);
-    const watchdog = images.length && waitingForPhoto ? window.setTimeout(rejected, photoTimeout) : undefined;
     check();
     return () => {
       active = false;
-      window.clearTimeout(watchdog);
       layer.removeEventListener("load", check, true);
       layer.removeEventListener("error", check, true);
     };
-  }, [key, pending, loadOnRequest, waitingForPhoto, target, clip]);
+  }, [key, pending, loadOnRequest, target, clip]);
 
   useEffect(() => {
     const el = root.current;
@@ -185,14 +177,14 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       data-media-boot={boot && clip ? "" : undefined} suppressHydrationWarning
       onPointerEnter={event => {
         if (event.pointerType !== "mouse") return;
-        if (autoplay && pauseOnHover) {
+        if (autoplay) {
           setHovered(true);
           if (!clip) setRotation(value => value === "requested" ? "auto" : value);
         }
         if (hoverIndex !== undefined) setPreviewing(true);
       }}
       onPointerLeave={() => {
-        if (autoplay && pauseOnHover) setHovered(false);
+        if (autoplay) setHovered(false);
         if (hoverIndex !== undefined) setPreviewing(false);
       }}
       onFocusCapture={event => {

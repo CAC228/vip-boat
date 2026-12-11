@@ -9,7 +9,6 @@ import { saleListings, site, manifesto, reasons, reviews, vessels, occasions, sa
 import { photoKey } from "./media";
 import { importedFleet, importedPrograms } from "./imported-catalog";
 import { listJson, readJson } from "./store";
-import { applyFleetOrder, readFleetOrder, salesCatalog, type OrderedCatalog } from "./fleet-order";
 
 export type Pier = { name: string; lat: number; lon: number };
 export type VesselMedia = {
@@ -118,11 +117,7 @@ export const vesselRows = cache(async () => {
   });
 });
 
-export const fleetContent = cache(async (section: FleetSection) => {
-  const [rows, saved] = await Promise.all([vesselRows(), readFleetOrder(section)]);
-  const published = rows.filter(v => v.published && v.section === section);
-  return saved ? applyFleetOrder(published, saved.value) : published;
-});
+export const fleetContent = cache(async (section: FleetSection) => (await vesselRows()).filter(v => v.published && v.section === section));
 export const readSailing = cache(() => fleetContent("arenda-parusnyh-yacht"));
 export const editorialRows = cache(async (section: EditorialSection) => {
   const seeds = importedPrograms(section, editorial[section].items);
@@ -143,12 +138,6 @@ export const editorialContent = cache(async (section: EditorialSection) => ({
   ...editorial[section], items: (await editorialRows(section)).filter(item => item.published),
 }));
 export const saleRows = cache(async () => managedRows("sales", saleListings.map((item, index) => ({ ...item, slug: "sale-" + (index + 1) }))));
-export const saleContent = cache(async () => {
-  const [rows, saved] = await Promise.all([saleRows(), readFleetOrder(salesCatalog)]);
-  const published = rows.filter(row => row.published);
-  return saved ? applyFleetOrder(published, saved.value) : published;
-});
-export const catalogForOrder = (section: OrderedCatalog) => section === salesCatalog ? saleContent() : fleetContent(section);
 export const readLanding = cache(async () => settings("landing", {
   introTitle: manifesto.title, introText: manifesto.text, occasions,
   reasons: reasons.map(r => ({ kicker:r.kicker, first:r.title[0], second:r.title[1], text:r.text, image:r.image })),

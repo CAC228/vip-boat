@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { PoolClient } from "pg";
-import { openStore, record, transaction } from "./store";
+import { openStore, record, saveRecord, Conflict } from "./store";
 import { Problem } from "./management";
 import { hasMp4Video } from "./mp4";
 
@@ -52,35 +51,6 @@ export async function assetInfo(name: string) {
   return /^[a-f0-9]{64}\.(jpg|png|webp|mp4|webm|pdf)$/.test(name)
     ? (await record<Asset>("assets/" + name))?.value
     : undefined;
-}
-const photoId = /^[a-f0-9]{64}\.(jpg|png|webp)$/;
-function lockAsset(client: PoolClient, id: string) {
-  return client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["vip-boat-upload/" + id]);
-}
-
-export async function deleteUploadedPhoto(url: string) {
-  const id = url.slice("/uploads/".length);
-  if (!url.startsWith("/uploads/") || !photoId.test(id)) throw new Problem(422, "Можно удалять только загруженные фотографии.");
-  const key = "assets/" + id;
-  await transaction(async client => {
-    await lockAsset(client, id);
-    const asset = await client.query("SELECT key FROM vip_boat_records WHERE key=$1 FOR UPDATE", [key]);
-    if (!asset.rowCount) return;
-    const reference = await client.query(`SELECT key FROM vip_boat_records
-      WHERE key <> $1 AND (key LIKE 'catalog-%' OR key LIKE 'settings/%' OR key LIKE 'vessels/%'
-        OR key LIKE 'sailing/%' OR key LIKE 'partners/%' OR key = 'media')
-      AND strpos(payload::text, $2) > 0 LIMIT 1`, [key, url]);
-    if (reference.rowCount) throw new Problem(409, "Фотография используется на сайте. Сначала уберите её из карточки или настроек.");
-    await client.query("DELETE FROM vip_boat_records WHERE key=$1", [key]);
-  });
-  // Metadata is authoritative. A new upload of the same bytes can win before cleanup starts.
-  await transaction(async client => {
-    await lockAsset(client, id);
-    const current = await client.query("SELECT key FROM vip_boat_records WHERE key=$1", [key]);
-    if (current.rowCount) return;
-    try { await unlink(join(uploadDir(), id)); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-  });
 }
 function format(b: Buffer) {
   if (b[0] === 255 && b[1] === 216 && b[2] === 255) return "jpg";
@@ -140,17 +110,21 @@ export async function upload(request: Request) {
       throw new Problem(415, "Не удалось прочитать видеодорожку MP4. Проверьте исходный ролик или экспортируйте его в MP4 (H.264).");
     if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");
     const id = hash + "." + ext;
-    return await transaction(async client => {
-      await lockAsset(client, id);
-      const key = "assets/" + id;
-      const saved = await client.query<{ payload: Asset }>("SELECT payload FROM vip_boat_records WHERE key=$1", [key]);
-      if (saved.rows[0]) return { ...saved.rows[0].payload, duplicate: true };
-      try { await link(tmp, join(dir, id)); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
-      const asset = { name, url: "/uploads/" + id, type: types[ext], bytes, createdAt: new Date().toISOString() };
-      await client.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1)", [key, JSON.stringify(asset)]);
-      return asset;
-    });
+    const existing = await assetInfo(id);
+    if (existing) return { ...existing, duplicate: true };
+    try {
+      await link(tmp, join(dir, id));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+    const asset = { name, url: "/uploads/" + id, type: types[ext], bytes, createdAt: new Date().toISOString() };
+    try {
+      await saveRecord("assets/" + id, asset, 0);
+    } catch (error) {
+      if (!(error instanceof Conflict)) throw error;
+      return { ...(await assetInfo(id))!, duplicate: true };
+    }
+    return asset;
   } finally {
     await unlink(tmp).catch((error) => {
       if (error.code !== "ENOENT") throw error;

@@ -30,8 +30,6 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
 }) {
   const panel = useRef<HTMLDialogElement>(null);
   const stack = useRef<HTMLUListElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  const returning = useRef(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const text = { ...copy[language], ...groupLabels };
   const exterior = photos.filter(photo => photo.areas.includes("exterior"));
@@ -47,61 +45,9 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
     if (list?.clientHeight && item instanceof HTMLElement) list.scrollTop = item.offsetTop;
   }, [selection]);
 
-  useEffect(() => {
-    function sync(event?: Event) {
-      returning.current = false;
-      const dialog = panel.current;
-      if (!dialog) return;
-      if (location.hash !== "#gallery") {
-        if (dialog.open) dialog.close();
-        return;
-      }
-      const saved = history.state?.vipBoatGallery as Selection | undefined;
-      if (!saved) {
-        const state = { vipBoatGallery: { group: "all", index: 0 } };
-        if (event instanceof HashChangeEvent && event.oldURL.split("#")[0] === location.href.split("#")[0]) {
-          history.replaceState({ ...history.state, ...state }, "");
-        } else {
-          history.replaceState(history.state, "", location.pathname + location.search);
-          history.pushState(state, "", "#gallery");
-        }
-      }
-      if (dialog.open) return;
-      dialog.showModal();
-      setSelection(saved ?? { group: "all", index: 0 });
-    }
-    sync();
-    window.addEventListener("popstate", sync);
-    window.addEventListener("hashchange", sync);
-    window.addEventListener("pageshow", sync);
-    return () => {
-      window.removeEventListener("popstate", sync);
-      window.removeEventListener("hashchange", sync);
-      window.removeEventListener("pageshow", sync);
-    };
-  }, []);
-
-  function open(button: HTMLButtonElement, group: Group, index = 0) {
-    if (returning.current || panel.current?.open) return;
-    const next = { group, index: Math.max(0, index) };
-    opener.current = button;
-    history.pushState({ vipBoatGallery: next }, "", "#gallery");
+  function open(group: Group, index = 0) {
     panel.current?.showModal();
-    setSelection(next);
-  }
-
-  function dismiss() {
-    if (returning.current) return;
-    if (location.hash === "#gallery" && history.state?.vipBoatGallery) {
-      returning.current = true;
-      history.back();
-    } else panel.current?.close();
-  }
-
-  function select(group: Group) {
-    const next: Selection = { group, index: 0 };
-    if (location.hash === "#gallery") history.replaceState({ ...history.state, vipBoatGallery: next }, "");
-    setSelection(next);
+    setSelection({ group, index });
   }
 
   return (
@@ -112,7 +58,7 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
         {children}
         {photos.length > 0 && (
           <button className="vessel-gallery__cover-action" type="button" aria-label={text.action} aria-haspopup="dialog"
-            onClick={event => open(event.currentTarget, coverArea)}>
+            onClick={() => open(coverArea)}>
             <span className="gallery-expand" aria-hidden="true" />
           </button>
         )}
@@ -122,7 +68,7 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
           {previews.map(photo => (
             <button type="button" className="vessel-gallery__tile vessel-gallery__thumbnail"
               data-mobile={Boolean(groupLabels) || photo === mobilePreview} aria-haspopup="dialog" key={photo.area + photo.asset}
-              onClick={event => open(event.currentTarget, photo.area, groups[photo.area].findIndex(frame => frame.asset === photo.asset))}>
+              onClick={() => open(photo.area, groups[photo.area].findIndex(frame => frame.asset === photo.asset))}>
               {photo.image}
               <span>{text[photo.area]}</span>
             </button>
@@ -130,27 +76,25 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
           {tour}
           {photos.length > 0 && (
             <button type="button" className="vessel-gallery__tile vessel-gallery__all" aria-haspopup="dialog"
-              aria-label={`${photos.length} ${text.photo} · ${text.action}`} onClick={event => open(event.currentTarget, "all")}>
+              aria-label={`${photos.length} ${text.photo} · ${text.action}`} onClick={() => open("all")}>
               {galleryPreview}
               <span><strong>{photos.length}</strong> {text.photo}</span>
             </button>
           )}
         </div>
       )}
-      <dialog className="vessel-lightbox" ref={panel} aria-labelledby="vessel-lightbox-title"
-        onCancel={event => { event.preventDefault(); dismiss(); }}
-        onClose={() => { setSelection(null); opener.current?.focus({ preventScroll: true }); }}>
+      <dialog className="vessel-lightbox" ref={panel} aria-labelledby="vessel-lightbox-title" onClose={() => setSelection(null)}>
         <header className="vessel-lightbox__header">
           <h2 id="vessel-lightbox-title">{name}</h2>
           <button type="button" className="vessel-lightbox__close" aria-label={interfaceText[language].close}
-            onClick={dismiss} />
+            onClick={() => panel.current?.close()} />
         </header>
         {selection && (
           <>
             <div className="vessel-lightbox__filters" role="group" aria-label={text.title}>
               {(Object.keys(groups) as Group[]).map(group => groups[group].length > 0 && (
                 <button type="button" key={group} aria-pressed={group === selection.group}
-                  onClick={() => select(group)}>
+                  onClick={() => setSelection({ group, index: 0 })}>
                   {text[group]} <span>{groups[group].length}</span>
                 </button>
               ))}

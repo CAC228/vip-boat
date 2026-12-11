@@ -8,7 +8,6 @@ import { vesselFilters } from "@/data/fleet-filters";
 import { blockTable, editorGroup, escape, vesselEditors, InvalidInput } from "./admin-layout";
 import { ZodError } from "zod";
 import { photoKey } from "./media";
-import { photoOrder } from "./admin-photo-order";
 import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import { type Resource } from "./management";
 
@@ -371,12 +370,8 @@ export function renderFields(
     if (f.key === "heroPhotos")
       return label + "<textarea" + props + ' data-hero-slides rows="4" spellcheck="false">\n' + escape(value) + "</textarea>" + end
         + "<small>Скопируйте ссылку в медиатеке. Вставка ссылки заменяет текущую строку. Для нового кадра начните пустую строку.</small>";
-    if (f.kind === "area" || f.kind === "lines") {
-      const area = label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea>" + end;
-      return group === "vessels" && (f.key === "photos" || f.key === "interiorPhotos")
-        ? photoOrder(f.key, lines(value), area)
-        : area;
-    }
+    if (f.kind === "area" || f.kind === "lines")
+      return label + "<textarea" + props + ' rows="3">\n' + escape(value) + "</textarea>" + end;
     const numeric = f.kind === "number" || f.kind === "decimal";
     return (
       label +
@@ -389,10 +384,7 @@ export function renderFields(
     );
   }
   const formSections = (sections[group] ?? []).map((s) => {
-    const help = group === "vessels" && s.fields[0].key === "photos"
-      ? '<p class="photo-order-hint" data-photo-order-help hidden>Перетащите фото за миниатюру или воспользуйтесь стрелками.</p>'
-      : "";
-    const body = help + '<div class="fields">' + s.fields.map(control).join("") + "</div>";
+    const body = '<div class="fields">' + s.fields.map(control).join("") + "</div>";
     return editorGroup(s.fields[0].key.replaceAll(".", "-"), s.title, body);
   });
   if (group === "pricing") formSections.unshift(serviceEditor(row.extras as ExtraService[], draft));
