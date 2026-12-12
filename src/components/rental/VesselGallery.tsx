@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { interfaceText, type Language } from "@/data/locale";
 import { MediaCarousel } from "../MediaCarousel";
 
@@ -16,6 +16,67 @@ const copy = {
   zh: { title: "船只照片", action: "打开相册", photo: "张照片", all: "全部照片", exterior: "外观", interior: "内部" },
 };
 
+function GalleryPhotos({ photos, initialIndex, label, language }: {
+  photos: VesselGalleryPhoto[];
+  initialIndex: number;
+  label: string;
+  language: Language;
+}) {
+  const stack = useRef<HTMLUListElement>(null);
+  const current = useRef(initialIndex);
+  const [slide, setSlide] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const list = stack.current;
+    if (!list) return;
+    let width = -1;
+    let restoredTop = -1;
+    // В WebKit при повороте реальная ширина ленты меняется позже медиазапроса.
+    const resize = () => {
+      if (width === list.clientWidth) return;
+      width = list.clientWidth;
+      if (!width) {
+        setSlide(current.current);
+        return;
+      }
+      setSlide(null);
+      const item = list.children.item(current.current);
+      if (item instanceof HTMLElement) list.scrollTop = item.offsetTop;
+      restoredTop = list.scrollTop;
+    };
+    const remember = () => {
+      if (!width || list.clientWidth !== width || list.scrollTop === restoredTop) return;
+      restoredTop = -1;
+      for (let index = 0; index < list.children.length; index++) {
+        const item = list.children[index];
+        if (item instanceof HTMLElement && item.offsetTop + item.offsetHeight / 2 > list.scrollTop) {
+          current.current = index;
+          break;
+        }
+      }
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(list);
+    list.addEventListener("scroll", remember);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", remember);
+    };
+  }, []);
+
+  return (
+    <>
+      {slide !== null && <MediaCarousel frames={photos.map(photo => photo.frame)} className="vessel-lightbox__media"
+        initialIndex={slide} onSlideChange={index => { current.current = index; }}
+        label={label} language={language} />}
+      <ul className="vessel-lightbox__stack" ref={stack} aria-label={label} tabIndex={0}>
+        {photos.map(photo => <li key={photo.asset}>{photo.frame}</li>)}
+      </ul>
+    </>
+  );
+}
+
 export function VesselGallery({ name, photos, previews, cover, galleryPreview, tour, previewVideo, language, groupLabels, children }: {
   name: string;
   photos: VesselGalleryPhoto[];
@@ -29,7 +90,6 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDialogElement>(null);
-  const stack = useRef<HTMLUListElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -40,12 +100,6 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
   const mobilePreview = previews.find(photo => photo.area === "interior") ?? previews[0];
   const coverArea = groupLabels ? "all" : photos[0]?.areas[0] ?? "all";
   const showRail = Boolean(tour || (groupLabels ? photos.length > 1 : photos.length));
-
-  useEffect(() => {
-    const list = stack.current;
-    const item = list?.children.item(selection?.index ?? 0);
-    if (list?.clientHeight && item instanceof HTMLElement) list.scrollTop = item.offsetTop;
-  }, [selection]);
 
   useEffect(() => {
     function sync(event?: Event) {
@@ -155,11 +209,8 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
                 </button>
               ))}
             </div>
-            <MediaCarousel key={selection.group} frames={groups[selection.group].map(photo => photo.frame)}
-              initialIndex={selection.index} className="vessel-lightbox__media" label={text.title} language={language} />
-            <ul className="vessel-lightbox__stack" ref={stack} aria-label={text.title} tabIndex={0}>
-              {groups[selection.group].map(photo => <li key={photo.asset}>{photo.frame}</li>)}
-            </ul>
+            <GalleryPhotos key={selection.group} photos={groups[selection.group]} initialIndex={selection.index}
+              label={text.title} language={language} />
           </>
         )}
       </dialog>

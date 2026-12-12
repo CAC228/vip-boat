@@ -12,13 +12,14 @@ const interval = 5500;
 const photoTimeout = 12000;
 type Slide = { index: number; key: string; external?: boolean };
 
-export function MediaCarousel({ frames, label, language = "ru", autoplay = false, pauseOnHover = true, initialIndex = 0, hoverIndex, className = "", backgroundVideos, fallback }: {
+export function MediaCarousel({ frames, label, language = "ru", autoplay = false, pauseOnHover = true, initialIndex = 0, onSlideChange, hoverIndex, className = "", backgroundVideos, fallback }: {
   frames: ReactNode[];
   label: string;
   language?: Language;
   autoplay?: boolean;
   pauseOnHover?: boolean;
   initialIndex?: number;
+  onSlideChange?: (index: number) => void;
   hoverIndex?: number;
   className?: string;
   backgroundVideos?: (string | null)[];
@@ -60,6 +61,8 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const offerPlay = stopped || manualClip;
   const playing = autoplay && count > 1 && visible === true && !reduced && !stopped &&
     (!hovered || rotation === "requested") && !pending && !failed;
+
+  useLayoutEffect(() => { onSlideChange?.(displayed); }, [displayed, onSlideChange]);
 
   useLayoutEffect(() => {
     if (!backgroundVideos) return;
@@ -203,7 +206,8 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       onTouchStart={event => {
         const el = event.target instanceof Element ? event.target : null;
         const touch = event.touches[0];
-        finger.current = event.touches.length === 1 && el?.closest(".media-carousel__frame") && !el.closest("video, iframe, .video-controls, .video-settings")
+        finger.current = event.touches.length === 1 && el?.closest(".media-carousel__frame, .media-carousel__controls")
+          && !el.closest("video, iframe, .video-controls, .video-settings, .media-carousel__controls button")
           ? { x: touch.clientX, y: touch.clientY } : null;
       }}
       onTouchCancel={() => { finger.current = null; }}
@@ -258,7 +262,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
           </div>
           <button type="button" className="carousel-arrow" aria-label={copy.next} onClick={() => step(1)}>›</button></>}
           {autoplay && (
-            <button type="button" className="carousel-arrow carousel-autoplay-toggle" data-video={clip ? "" : undefined}
+            <button type="button" className="carousel-autoplay-toggle" data-video={clip ? "" : undefined}
               data-media-start={clip ? "" : undefined}
               aria-label={clip ? (offerPlay ? copy.videoPlay : copy.videoPause) : stopped ? copy.play : copy.pause}
               onPointerDown={() => { pointerAction.current = offerPlay ? "requested" : "stopped"; }}

@@ -20,6 +20,14 @@ function visibleRange(list: HTMLUListElement, count: number) {
   return { start, size };
 }
 
+function scrollToCard(list: HTMLUListElement, index: number, behavior: ScrollBehavior = "instant") {
+  const card = list.children[index];
+  if (!card) return;
+  // Относительная прокрутка останавливается на первой карточке при scroll-snap-stop: always.
+  const left = list.scrollLeft + card.getBoundingClientRect().left - list.getBoundingClientRect().left;
+  list.scrollTo({ left, behavior });
+}
+
 function rangeLabel(start: number, size: number, count: number) {
   return (start + 1) + (size > 1 ? "–" + (start + size) : "") + " / " + count;
 }
@@ -32,9 +40,20 @@ export function RelatedVessels({ title, language, count, children }: {
   useLayoutEffect(() => {
     const list = rail.current;
     if (!list) return;
+    const touch = matchMedia("(hover: none) and (pointer: coarse)");
+    let width = list.clientWidth;
+    let selected = 0;
+    let firstVisible = -1;
     const measure = () => {
+      const resized = width !== list.clientWidth;
+      if (resized && touch.matches) scrollToCard(list, selected);
       const current = visibleRange(list, count);
-      if (current) setRange(previous => previous?.start === current.start && previous.size === current.size ? previous : current);
+      if (!current) return;
+      // В конце ленты после поворота выбранное судно может стать третьим в ряду.
+      if (!resized && current.start !== firstVisible) selected = current.start;
+      width = list.clientWidth;
+      firstVisible = current.start;
+      setRange(previous => previous?.start === current.start && previous.size === current.size ? previous : current);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(list);
@@ -49,9 +68,7 @@ export function RelatedVessels({ title, language, count, children }: {
     const current = visibleRange(list, count);
     if (!current) return;
     const target = Math.max(0, Math.min(count - current.size, current.start + direction * current.size));
-    const card = list.children[target];
-    if (card) list.scrollBy({ left: card.getBoundingClientRect().left - list.getBoundingClientRect().left,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    scrollToCard(list, target, matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
   }
   return <section className="related-vessels fleet-preview" aria-label={title}>
     <h2 className="vessel-section-title">{title}</h2>

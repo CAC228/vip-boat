@@ -249,7 +249,7 @@ export function FeaturedBoatSelector({ sizes }: { sizes: FeaturedSize[] }) {
           onClick={event => select(failed.position, event.detail > 0 ? failed.motion : "instant")}>Повторить загрузку фото</button>}
       </div>
       <section className="featured__info" id="featured-yachts" aria-labelledby="featured-length-heading">
-        {count > 1 && <p className="featured__gesture"><span aria-hidden="true">↔</span> Смахните, чтобы изменить длину</p>}
+        {count > 1 && <p className="featured__gesture">Смахните, чтобы изменить длину</p>}
         <h3 id="featured-length-heading" aria-live="polite">Длина {size.length} м</h3>
         <ul className="featured__matches" aria-label="Подходящие яхты">
           {size.yachts.map(boat => (

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { changeFrame, swipeFrame } from "./carousel.mjs";
 
 const secondHeroImage = /\/media\/meridian-381-cover-\d+\.(?:avif|webp)(?:\?|$)/;
 const meridian = "/arenda-yachty/meridian-381";
@@ -12,7 +13,7 @@ async function openHero(page) {
   return hero;
 }
 
-test("a failed or decoding slide keeps the last photograph and can be retried", async ({ page }) => {
+test("a failed or decoding slide keeps the last photograph and can be retried", async ({ page, isMobile }) => {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   let fail = true;
@@ -26,7 +27,7 @@ test("a failed or decoding slide keeps the last photograph and can be retried", 
     const position = hero.locator(".carousel-position > span").first();
     const src = await hero.locator("img").first().evaluate(img => img.currentSrc);
     const old = hero.locator("img").filter({ visible: true }).first();
-    await hero.getByRole("button", { name: "Следующий кадр" }).click();
+    await changeFrame(hero, isMobile);
     await expect(hero.getByRole("status")).toContainText("Загрузка");
     await expect(position).toHaveText("1 / 3");
     expect(await old.evaluate(img => img.currentSrc)).toBe(src);
@@ -62,16 +63,15 @@ test("a failed or decoding slide keeps the last photograph and can be retried", 
   } finally { release(); }
 });
 
-test("a slow slide cannot replace a later selection", async ({ page }) => {
+test("a slow slide cannot replace a later selection", async ({ page, isMobile }) => {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   await page.route(secondHeroImage, async route => { await gate; await route.continue().catch(() => {}); });
   try {
     const hero = await openHero(page);
-    const next = hero.getByRole("button", { name: "Следующий кадр" });
-    await next.click();
+    await changeFrame(hero, isMobile);
     await expect(hero.getByRole("status")).toContainText("Загрузка");
-    await next.click();
+    await changeFrame(hero, isMobile);
     const current = hero.locator(".carousel-position > span").first();
     await expect(current).toHaveText("3 / 3");
     release();
@@ -79,6 +79,34 @@ test("a slow slide cannot replace a later selection", async ({ page }) => {
     await expect(current).toHaveText("3 / 3");
     expect(await hero.locator("img:visible").evaluate(img => img.complete && img.naturalWidth > 0 && img.currentSrc)).toContain("/alta-");
   } finally { release(); }
+});
+
+test("home carousels keep arrows and swipes across rotation except for the swipe-only length band", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Touch navigation");
+  const initial = page.viewportSize();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const hero = await openHero(page);
+  const pause = hero.getByRole("button", { name: "Остановить перелистывание" });
+  await pause.tap();
+  const resume = hero.getByRole("button", { name: "Возобновить перелистывание" });
+  for (const viewport of [initial, { width: 932, height: 430 }, initial]) {
+    await page.setViewportSize(viewport);
+    await expect(page.locator(".featured__arrow:visible")).toHaveCount(0);
+    await expect(page.locator(".featured__gesture")).toBeVisible();
+    await expect(resume).toBeVisible();
+    for (const carousel of [hero, page.locator(".reason-carousel")]) {
+      await expect(carousel.locator(".carousel-arrow:visible")).toHaveCount(2);
+      const count = carousel.locator(".carousel-position > span").first();
+      await expect(count).toHaveText(/^1 \//);
+      await changeFrame(carousel, isMobile);
+      await expect(count).toHaveText(/^2 \//);
+      await swipeFrame(carousel.locator(".media-carousel__frame:not([data-pending])"), -1);
+      await expect(count).toHaveText(/^1 \//);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await resume.tap();
+  await expect(pause).toBeVisible();
 });
 
 test("pointer and keyboard pauses follow the visitor's playback choice", async ({ page, isMobile }) => {

@@ -115,7 +115,7 @@ test("a cruise keeps its own galleries, cabin tour, boarding details, video and 
   await expect(page.getByRole("heading", { name: "Описание каюты" })).toBeVisible();
 });
 
-test("the other vessels rail reaches every yacht independently of card photographs", async ({ page }) => {
+test("the other vessels rail reaches every yacht independently of card photographs", async ({ page, isMobile }) => {
   await page.goto("/arenda-yachty?size=all");
   const fleet = await page.locator("[data-vessel]").evaluateAll(cards => cards.map(c => c.dataset.vessel));
   await page.goto("/arenda-yachty/majesty-44");
@@ -130,17 +130,52 @@ test("the other vessels rail reaches every yacht independently of card photograp
   expect(first.tags).toContain("flybridge");
   const back = section.getByRole("button", { name: "Предыдущие суда" });
   const next = section.getByRole("button", { name: "Следующие суда" });
-  await expect(back).toBeDisabled();
   const range = section.locator(".related-pager span");
+  const slots = await rail.evaluate(list => Math.round(list.clientWidth / list.firstElementChild.clientWidth));
+  const label = start => start + (slots > 1 ? "–" + (start + slots - 1) : "") + " / " + ids.length;
+  await expect(range).toHaveText(label(1));
+  if (isMobile) {
+    await expect(back).toBeVisible();
+    await expect(back).toBeDisabled();
+    await expect(next).toBeEnabled();
+    const portrait = page.viewportSize();
+    await rail.evaluate(list => list.scrollIntoView({ block: "center", behavior: "instant" }));
+    await next.tap();
+    await expect(range).toHaveText(label(slots + 1));
+    await back.tap();
+    await expect(range).toHaveText(label(1));
+    for (const index of [1, ids.length - slots, 0]) {
+      await rail.evaluate((list, i) => list.scrollTo({
+        left: list.children[i].offsetLeft - list.firstElementChild.offsetLeft, behavior: "instant",
+      }), index);
+      await expect(range).toHaveText(label(index + 1));
+      await expect(rail.locator("li").nth(index)).toBeInViewport({ ratio: 0.94 });
+      if (slots === 1 && index > 0) {
+        await page.setViewportSize({ width: 915, height: 412 });
+        const start = Math.min(index + 1, ids.length - 2);
+        await expect(range).toHaveText(start + "–" + (start + 2) + " / " + ids.length);
+        await expect(section.locator(".related-pager button:visible")).toHaveCount(2);
+        if (index === 1) {
+          await next.tap();
+          await expect(range).toHaveText("5–7 / " + ids.length);
+          await back.tap();
+          await expect(range).toHaveText("2–4 / " + ids.length);
+        }
+        await page.setViewportSize(portrait);
+        await expect(range).toHaveText(label(index + 1));
+        await rail.evaluate(list => list.scrollIntoView({ block: "center", behavior: "instant" }));
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    return;
+  }
+  await expect(back).toBeDisabled();
   await next.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - (innerHeight - 12)));
   const point = await next.evaluate(el => {
     const box = el.getBoundingClientRect();
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   });
   expect(await next.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point)).toBe(true);
-  const slots = await rail.evaluate(list => Math.round(list.clientWidth / list.firstElementChild.clientWidth));
-  const label = start => start + (slots > 1 ? "–" + (start + slots - 1) : "") + " / " + ids.length;
-  await expect(range).toHaveText(label(1));
   await page.mouse.click(point.x, point.y);
   await expect(range).toHaveText(label(1 + slots));
   for (let n = 0; n < ids.length && await next.isEnabled(); n++) {

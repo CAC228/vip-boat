@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { setTimeout as delay } from "node:timers/promises";
+import { swipeFrame } from "./carousel.mjs";
 
 const catalog = "/arenda-yachty";
 const meridian = '[data-vessel="meridian-381"]';
@@ -107,6 +108,42 @@ test("the card keeps the chosen photo and catalog position through gallery and v
   await expect(photos).toHaveText("Фото 3/15");
   await track.locator(".card-photo-slide").nth(2).getByRole("link").tap();
   await expect(page).toHaveURL(/\/arenda-yachty\/meridian-381$/);
+});
+
+test("the open gallery keeps the current photo when rotating between list and slides", async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile, "Touch gallery");
+  const portrait = { width: 390, height: 844 };
+  const landscape = { width: 915, height: 412 };
+  await page.setViewportSize(portrait);
+  await page.goto(catalog + "/meridian-381");
+  await page.locator(".vessel-gallery__all").tap();
+  const dialog = page.locator(".vessel-lightbox[open]");
+  const list = dialog.locator(".vessel-lightbox__stack");
+  const media = dialog.locator(".vessel-lightbox__media");
+  await expect(list).toBeVisible();
+  await list.evaluate(el => new Promise(resolve => {
+    el.addEventListener("scroll", () => resolve(), { once: true });
+    el.scrollTop = el.children[3].offsetTop;
+  }));
+  for (const index of [3, 4]) {
+    await page.setViewportSize(landscape);
+    await expect(media.locator(".carousel-position")).toHaveText((index + 1) + " / 15");
+    await expect(media.locator(".carousel-arrow:visible")).toHaveCount(2);
+    await media.getByRole("button", { name: "Предыдущий кадр" }).tap();
+    await expect(media.locator(".carousel-position")).toHaveText(index + " / 15");
+    await media.getByRole("button", { name: "Следующий кадр" }).tap();
+    await expect(media.locator(".carousel-position")).toHaveText((index + 1) + " / 15");
+    const frame = media.locator(".media-carousel__frame").first();
+    if (browserName === "chromium") await swipe(page, frame);
+    else await swipeFrame(frame);
+    await expect(media.locator(".carousel-position")).toHaveText((index + 2) + " / 15");
+    await page.setViewportSize(portrait);
+    await expect(list).toBeVisible();
+    await expect.poll(() => list.evaluate((el, i) => Math.abs(el.scrollTop - el.children[i].offsetTop), index + 1)).toBeLessThan(2);
+  }
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/meridian-381$/);
 });
 
 test("a vertical touch across a vessel photo scrolls the catalog", async ({ page, isMobile, browserName }) => {

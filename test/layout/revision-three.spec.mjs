@@ -25,6 +25,17 @@ test("the length band groups yachts by size and remains usable without animation
   await expect(slider).toHaveAttribute("aria-valuetext", "13 м");
   await expect.poll(links).toEqual([jocore]);
 
+  if (isMobile) {
+    const portrait = page.viewportSize();
+    for (const viewport of [{ width: 932, height: 430 }, portrait]) {
+      await page.setViewportSize(viewport);
+      await expect(section.locator(".featured__arrow:visible")).toHaveCount(0);
+      await expect(section.locator(".featured__gesture")).toBeVisible();
+      await expect(slider).toHaveAttribute("aria-valuetext", "13 м");
+      await expect.poll(links).toEqual([jocore]);
+    }
+  }
+
   await slider.press("End");
   const last = await slider.getAttribute("aria-valuemax");
   await expect(slider).toHaveAttribute("aria-valuenow", last);
