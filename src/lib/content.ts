@@ -7,6 +7,7 @@ import { managedRows, settings } from "./managed";
 import { editorial, type EditorialSection } from "@/data/editorial";
 import { saleListings, site, manifesto, reasons, reviews, vessels, occasions, sale } from "@/data/site";
 import { photoKey } from "./media";
+import { gallerySelection } from "./vessel-photos";
 import { importedFleet, importedPrograms } from "./imported-catalog";
 import { listJson, readJson } from "./store";
 import { applyFleetOrder, readFleetOrder, salesCatalog, type OrderedCatalog } from "./fleet-order";
@@ -78,18 +79,18 @@ const originalFleet = cache(async (section: FleetSection) => {
     if (!example && !saved) return vessel;
     const update = { ...example, ...saved };
     const inheritedInterior = update.replacePhotos ? [] : vessel.interiorImages ?? [];
-    const interior = new Set([...inheritedInterior, ...(update.interiorPhotos ?? [])].map(photoKey));
     const photos = new Map<string, string>();
     const inheritedPhotos = update.replacePhotos ? [] : vessel.images;
     for (const asset of [...inheritedPhotos, ...(update.photos ?? []), ...(update.interiorPhotos ?? [])]) {
       const key = photoKey(asset);
       if (!photos.has(key)) photos.set(key, asset);
     }
+    const images = Array.from(photos.values());
     return {
       ...vessel,
       tags: saved?.tags ?? [...new Set([...(vessel.tags ?? []), ...(example?.tags ?? [])])],
-      images: Array.from(photos.values()),
-      interiorImages: Array.from(photos).filter(([key]) => interior.has(key)).map(([, asset]) => asset),
+      images,
+      interiorImages: gallerySelection(images, [...inheritedInterior, ...(update.interiorPhotos ?? [])]),
       previewVideo: update.previewVideo,
       video: update.video ?? vessel.video,
       tourUrl: saved?.tourUrl ?? vessel.tourUrl ?? example?.tourUrl,
@@ -111,6 +112,7 @@ export const vesselRows = cache(async () => {
   return (await managedRows("vessels", seeds)).map(item => {
     const seed = original.get(item.slug);
     return { ...item, bodyRu: item.bodyRu ?? seed?.bodyRu, faqRu: item.faqRu ?? seed?.faqRu, specifications: item.specifications ?? seed?.specifications,
+      interiorImages: item.interiorImages ?? gallerySelection(item.images, seed?.interiorImages),
       catalogRating: item.catalogRating === undefined ? seed?.catalogRating : item.catalogRating,
       companyReviews: item.companyReviews ?? seed?.companyReviews,
       materials: item.materials ?? seed?.materials, guestReviews: item.guestReviews ?? seed?.guestReviews,

@@ -6,6 +6,7 @@ import type { CatalogCopy } from "@/data/types";
 import { isFleetSection, type FleetSection, type RentalVessel } from "@/data/rental";
 import type { EditorialCard, EditorialSection } from "@/data/editorial";
 import { photoKey } from "./media";
+import { catalogInteriors } from "./vessel-photos";
 
 type SourceCard = typeof catalog[number];
 const byPath = new Map(catalog.map(card => ["/" + card.section + "/" + card.slug, card]));
@@ -57,8 +58,7 @@ export function importedFleet(section: FleetSection, existing: RentalVessel[]) {
     if (card.section !== section || !isFleetSection(card.section)) continue;
     const seed = rows.get(card.slug);
     const images = uniquePhotos([...localImages(card.images), ...(seed?.images ?? [])]);
-    const inside = new Set([...(seed?.interiorImages ?? []), ...localImages(card.images.filter(src => /(?:салон|кают|интерьер|salon|cabin)/i.test(src)))].map(photoKey));
-    const interiorImages = images.filter(asset => inside.has(photoKey(asset)));
+    const interiorImages = catalogInteriors(card.slug, images, seed?.interiorImages);
     const tags = (card.searchTags ?? []).flatMap(tag => sourceFilters[tag] ? [sourceFilters[tag]] : []);
     rows.set(card.slug, {
       ...seed, section, slug: card.slug, href: "/" + section + "/" + card.slug,

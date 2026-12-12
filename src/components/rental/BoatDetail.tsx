@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
 import { similarVessels } from "@/data/fleet-filters";
+import { gallerySelection } from "@/lib/vessel-photos";
 import { boatSummary, vesselName } from "@/data/pages";
 import { CatalogDetails } from "./CatalogDetails";
 import { CatalogRating } from "./CatalogRating";
@@ -38,25 +39,25 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const name = vesselName(vessel, language);
   const labels = copy[language];
   const assets = images.filter(asset => responsivePhoto(asset, "") || publicMediaUrl(asset));
-  const inside = new Set(vessel.interiorImages);
+  const interior = gallerySelection(assets, vessel.interiorImages);
+  const inside = new Map(interior.map((asset, index) => [asset, index]));
   const exterior = assets.filter(asset => !inside.has(asset));
-  const interior = assets.filter(asset => inside.has(asset));
   const cover = assets[0];
   const tileSizes = "(max-width: 680px) 44vw, 18vw";
   const options = [exterior.find(asset => asset !== cover), interior.find(asset => asset !== cover), ...assets.filter(asset => asset !== cover)];
-  const thumbnails = new Set([...new Set(options.filter(Boolean))].slice(0, vessel.tourUrl ? 2 : 3));
+  const thumbnails = [...new Set(options.filter(asset => asset !== undefined))].slice(0, vessel.tourUrl ? 2 : 3);
   const photos: VesselGalleryPhoto[] = assets.map(asset => {
     const area = inside.has(asset) ? "interior" : "exterior";
     return {
-      asset, areas: [area],
+      asset, areas: [area], interiorRank: inside.get(asset),
       frame: <Photo key={asset} src={asset} label={labels[area] + " · " + name}
         sizes="(max-width: 680px) 100vw, (max-width: 1152px) calc(100vw - 32px), 1120px" />,
     };
   });
-  const previews = photos.filter(photo => thumbnails.has(photo.asset)).map(photo => ({
-    asset: photo.asset, area: photo.areas[0], image: <Photo src={photo.asset} sizes={tileSizes} />,
+  const previews = thumbnails.map(asset => ({
+    asset, area: inside.has(asset) ? "interior" as const : "exterior" as const, image: <Photo src={asset} sizes={tileSizes} />,
   }));
-  const galleryPreview = [...interior, ...exterior].find(asset => asset !== cover && !thumbnails.has(asset))
+  const galleryPreview = [...interior, ...exterior].find(asset => asset !== cover && !thumbnails.includes(asset))
     ?? interior.at(-1) ?? assets.at(-1);
   const tourPreview = interior.find(asset => asset !== galleryPreview) ?? cover;
   const showTourModel = vessel.tourUrl === azimutTour && vessel.slug !== "azimut-62";

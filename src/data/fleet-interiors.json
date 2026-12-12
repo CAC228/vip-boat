@@ -1,0 +1,936 @@
+{
+  "meridian-381": {
+    "interior": [
+      "meridian-381-salon",
+      "meridian-381-salon-3",
+      "meridian-381-salon-4",
+      "meridian-381-salon-5",
+      "meridian-381-salon-1"
+    ]
+  },
+  "yahta-monaco": {
+    "interior": [
+      "/media/catalog/71d78ce110988b4f281af10c-1100x733.webp",
+      "/media/catalog/c1c8ff637d0d736d384d8435-1100x733.webp",
+      "yahta-monaco-salon",
+      "/media/catalog/27bd77bb43d9ee425fe79e93-1100x733.webp",
+      "/media/catalog/e0d4010cf232daa743c818f1-1100x733.webp",
+      "/media/catalog/f821137e92ecb2e4e6377c1d-1100x733.webp",
+      "/media/catalog/fb3e0683367747b18408f460-1100x733.webp",
+      "/media/catalog/97df35147c528cd294f2ed60-1100x733.webp",
+      "/media/catalog/b1e2b0b4f9c43c761a9ee09e-733x1100.webp",
+      "/media/catalog/36867236d035db52237b5118-733x1100.webp"
+    ]
+  },
+  "kalifornia-62": {
+    "interior": [
+      "kalifornia-62-salon",
+      "/media/catalog/f32dca04d1c274ad2f1b8190-1200x800.webp",
+      "/media/catalog/a99ac57ef06bc229b9f7ca33-1200x800.webp",
+      "/media/catalog/be0c347ec263159c446ce71f-1200x800.webp",
+      "/media/catalog/c2f608a0d94afe2759503396-1224x816.webp",
+      "/media/catalog/250dff699fae3931f9dd4143-1200x800.webp",
+      "/media/catalog/2f5200f1ffbb16bb3aa3f25a-1200x800.webp",
+      "/media/catalog/a66ae1bc20820b8b4320ecc5-1224x816.webp",
+      "/media/catalog/d49fe0bca22b829d9a4d6b21-1200x800.webp",
+      "/media/catalog/bf1f4b493f43cd23c558e661-1224x816.webp",
+      "/media/catalog/eafa90f5bd709cb94e3bc947-1200x800.webp",
+      "/media/catalog/f6ec7eb5e0c435c35ff552cf-1200x800.webp",
+      "/media/catalog/1a8feea25225b569fbc036da-1200x800.webp",
+      "/media/catalog/d0f5942fd1d24dfd6c686c08-1224x816.webp",
+      "/media/catalog/a4f3af6709326cbf9b6a4db0-1224x816.webp",
+      "/media/catalog/24c226635a0d745f32bd9ae8-960x1440.webp"
+    ]
+  },
+  "majesty-44": {
+    "interior": [
+      "/media/catalog/38e5969ed9c711f4f3399ac8-1440x960.webp",
+      "/media/catalog/7fee326b735e5a5b25b89f84-1440x960.webp",
+      "/media/catalog/20fa545146e71a6c03799a67-1440x960.webp",
+      "/media/catalog/9c76a2e1cb2bef4791ce7cee-1440x960.webp",
+      "majesty-44-salon",
+      "/media/catalog/561a73b629b7c768402e4c3a-1440x960.webp",
+      "/media/catalog/e51bc6dac9e1d95b580e7470-1440x960.webp",
+      "/media/catalog/6c4013dc725d4e55ee060dfb-1440x960.webp",
+      "/media/catalog/1d5cd6ef16caf7bff87f32d2-1440x960.webp",
+      "/media/catalog/cb97b90836deba5aae484a81-960x1440.webp"
+    ]
+  },
+  "sunseeker-70-pallada": {
+    "interior": [
+      "reason-salon",
+      "/media/catalog/ac8326ce9384369d6ebfc230-1440x960.webp",
+      "sunseeker-70-pallada-salon",
+      "/media/catalog/0807eb68da4c1dccfc54ff1f-1170x781.webp",
+      "/media/catalog/860ca34c6832d13933c43891-1170x781.webp",
+      "/media/catalog/c9cf2abdba2419ef5eab3664-1440x960.webp",
+      "/media/catalog/14a924e1570c2a7db8c96b88-1440x960.webp",
+      "/media/catalog/02b35eb2b3a8cbfc9624aca7-1440x960.webp",
+      "/media/catalog/221133be434f84d49c43fcaf-1440x960.webp",
+      "/media/catalog/ad7be7a9d387d18df4a3bdb4-1440x960.webp",
+      "/media/catalog/e8a5f344ad7a3708befce502-1170x781.webp",
+      "/media/catalog/925f057039a981056be74108-1170x781.webp",
+      "/media/catalog/25b53cb8b4bbb2a2dc6b43e2-1170x781.webp",
+      "/media/catalog/9835dccce1ebeecae4b2b759-1170x781.webp",
+      "/media/catalog/6e602ceabe94d496bf4a837d-960x1440.webp",
+      "/media/catalog/8853cc09a55d79268edf5b54-1170x781.webp",
+      "/media/catalog/350fc2549726e96a31f62703-1170x781.webp",
+      "/media/catalog/cc55e97819e8242aaa87e9e8-1170x781.webp"
+    ]
+  },
+  "azimut-62": {
+    "interior": [
+      "/media/catalog/fc4ebae2ebe1770b85c5fa88-1440x960.webp",
+      "/media/catalog/3933686dc79ce7fdc9a36d0a-1440x960.webp",
+      "/media/catalog/8cfa97472f7d5518558c1b4d-1440x960.webp",
+      "azimut-62-salon",
+      "/media/catalog/2e6fad190ccd1fdc62c6cbc1-1440x941.webp",
+      "/media/catalog/bf817cc7c24d323ffeeafcf5-1440x960.webp",
+      "/media/catalog/d2d6fa1a952918d99ad6d591-1440x960.webp",
+      "/media/catalog/5021c8644c3f77319ef059b4-1440x960.webp",
+      "/media/catalog/4c82d7c3eeca1c2cd6283f81-1440x1080.webp",
+      "/media/catalog/6978689b0a5f55a741cf1c55-1440x960.webp",
+      "/media/catalog/baccc1b785b65e5b2d9ceafa-1440x960.webp",
+      "/media/catalog/93da7923898f86fcfc606bad-1440x960.webp"
+    ]
+  },
+  "princess-68": {
+    "interior": [
+      "/media/catalog/411c974cc1bc664a9cf3f730-1440x960.webp",
+      "/media/catalog/280d4a090b2978497b370e9f-1440x960.webp",
+      "/media/catalog/223f000c4f03315ea5b48542-1440x960.webp",
+      "/media/catalog/a665dabc245495cf32b3f404-1440x960.webp",
+      "princess-68-salon",
+      "/media/catalog/680170d8225ff3aee24c547e-1440x960.webp",
+      "/media/catalog/0458a87be60cb3fc6f6cd5b1-1440x960.webp",
+      "/media/catalog/2745d080e0dde42c097feabb-1440x960.webp",
+      "/media/catalog/dcc8a293d78b1daf906d1f35-1440x960.webp",
+      "/media/catalog/6d0f802e3a406f144f5013bb-1440x960.webp",
+      "/media/catalog/42cba00276039d7707b880f9-960x1440.webp",
+      "/media/catalog/e389e69a8c77407534cea4ca-1280x855.webp",
+      "/media/catalog/04a22db210d68475ad766aae-1440x960.webp",
+      "/media/catalog/c0cd56ef890807a65d6aa92d-1440x960.webp",
+      "/media/catalog/1b3f884624c6fb2d0b06b81a-1440x960.webp",
+      "/media/catalog/90f950325f86ce872bcfbb67-960x1440.webp",
+      "/media/catalog/9f272a44320e8beb1afec585-960x1440.webp"
+    ]
+  },
+  "fairline-65": {
+    "interior": [
+      "/media/catalog/5b7a5ceaa6322211ef73d725-1200x800.webp",
+      "/media/catalog/9c0ebf13117ad31c13ec39e6-1200x800.webp",
+      "/media/catalog/e598a89181af4781d5168122-1200x800.webp",
+      "/media/catalog/96220ea171f0f18a4e1444a4-1200x800.webp",
+      "/media/catalog/5dedfc47b5e204a3f5396ace-1200x800.webp",
+      "/media/catalog/179d8cde7f934ea039603733-1200x800.webp",
+      "/media/catalog/149a59664f5a11333e32098f-1200x800.webp",
+      "/media/catalog/cea475985e2fde5dff968c34-1200x800.webp",
+      "/media/catalog/47cb7053ab35ecc21d83f59b-1200x800.webp",
+      "/media/catalog/b6f077def8f35fdce4ac5829-1200x800.webp",
+      "fairline-65-salon",
+      "/media/catalog/c6106cacec777a209faaccf5-1200x800.webp",
+      "/media/catalog/81e78eb67ea5a827f4a70259-1200x800.webp"
+    ]
+  },
+  "galeon-440": {
+    "interior": [
+      "galeon-440-salon",
+      "/media/catalog/1d1a8e4323df647d8c8b9a19-1200x800.webp",
+      "/media/catalog/0bd4e6e99b7343e6ea95a4f2-1200x800.webp",
+      "/media/catalog/a63105251c99ab6dce95b443-1200x800.webp",
+      "/media/catalog/170a693688a6299e1712d1e3-1200x800.webp",
+      "/media/catalog/caf46c86ce7113ff997b7646-1200x800.webp",
+      "/media/catalog/41543bf0fad032a328e7392b-1440x960.webp",
+      "/media/catalog/7090c8de745c733506c38b6a-1440x960.webp",
+      "/media/catalog/e3db1fe7c9c755257ebe555a-1440x960.webp",
+      "/media/catalog/0cc1ac9b1adc3b2e9bc704df-960x1440.webp",
+      "/media/catalog/a573c4c91ecb249d0d504cc6-960x1440.webp"
+    ]
+  },
+  "bangkok": {
+    "interior": [
+      "/media/catalog/d54a3016055cf2beb2bb1a5a-1200x900.webp",
+      "/media/catalog/78bb29d3e630eacc3745be5c-1200x800.webp",
+      "/media/catalog/10a7b8f5fb80c2f3cb46da39-1200x800.webp",
+      "/media/catalog/3c3e05a487931c461827d0c8-1200x800.webp",
+      "/media/catalog/0e3577b75e5057f1be51a6e3-1200x800.webp",
+      "/media/catalog/31857ee89f9011bd7d16ea1b-1200x800.webp",
+      "/media/catalog/b218dcd51d3b10e054a4d39f-1200x800.webp",
+      "/media/catalog/9b8b4143fd6c4f0b8d46403f-1200x800.webp",
+      "/media/catalog/5a0078d89f0df650017d2e4d-1200x800.webp",
+      "/media/catalog/59ca3965282e8a684065f5ce-1080x1440.webp",
+      "/media/catalog/bfa28651a0b90db808dc1fa9-1080x1440.webp"
+    ]
+  },
+  "jocore-a": {
+    "interior": [
+      "/media/catalog/9bd4a09e811b2bb25019934c-1200x800.webp",
+      "/media/catalog/a4dec6389d2e01d7b44ff18f-1440x1080.webp",
+      "/media/catalog/381ea0b0c5fe35a3ff77e627-1200x800.webp",
+      "/media/catalog/27254dfd6094663097659750-1200x800.webp",
+      "/media/catalog/40995c9917c687b177feb688-1200x800.webp",
+      "/media/catalog/13149ba7eb6de74d76c4d810-1200x800.webp"
+    ]
+  },
+  "princess-50": {
+    "interior": [
+      "/media/catalog/5f1f3fb087040421ac1b6441-1170x780.webp",
+      "/media/catalog/dfd5825d09a5442ddeeca07f-1170x780.webp",
+      "/media/catalog/5445af133b3665454731cde9-1170x780.webp",
+      "/media/catalog/091b572f43e66c82f22fe4a2-1170x780.webp",
+      "/media/catalog/9b0d9b918cea21538827a90b-1170x780.webp",
+      "/media/catalog/e2a12d1022e02f9f9dc2e810-1170x780.webp",
+      "/media/catalog/3721ecffcbad9f52c40c161b-853x1280.webp",
+      "/media/catalog/ff66c5ea9eba2511b260a39c-853x1280.webp"
+    ]
+  },
+  "yalta": {
+    "interior": [
+      "/media/catalog/d03482ee696b20e16f4ab57f-1440x960.webp",
+      "/media/catalog/c230b7194bd69522f197aa9d-1440x960.webp",
+      "/media/catalog/3dfaf141b928ca6c5655766e-1440x960.webp",
+      "/media/catalog/cec3116b0422f0dfdbf25d56-1440x960.webp",
+      "/media/catalog/3104b510d1184371d8e85d6d-960x1440.webp",
+      "/media/catalog/774612b3091abae0f7623ae2-1440x960.webp",
+      "/media/catalog/f150bbfc9056a3e2f4771ccf-1440x960.webp",
+      "/media/catalog/9028f3bcc75d0dc2f9c6cc98-1440x960.webp",
+      "/media/catalog/bec8e7829939440630e09d24-960x1440.webp"
+    ]
+  },
+  "princess-58": {
+    "interior": [
+      "/media/catalog/54df5a349a31644baa3e12da-1170x780.webp",
+      "/media/catalog/54aa304cfe73af60e2cdb852-1170x780.webp",
+      "/media/catalog/4e5e8bdc0f903788bca4de2f-1170x780.webp",
+      "/media/catalog/e262b851fd6f151832b45b9e-1170x780.webp",
+      "/media/catalog/ef548f33a02e26d0fff5819a-1170x780.webp",
+      "/media/catalog/846459f27e4d20940380e4a3-1170x780.webp",
+      "/media/catalog/6e54d594fb7da98321d0ee89-1170x780.webp",
+      "/media/catalog/3355a36d7ba00662f5cfc444-1170x780.webp",
+      "/media/catalog/e4a9f25a2407d9a0fd75bf11-1170x780.webp"
+    ]
+  },
+  "amsterdam": {
+    "interior": [
+      "/media/catalog/faa1b35d1321ec3ce6d65d09-1440x1080.webp",
+      "/media/catalog/bb3c3a1f6955e82482fc884f-1440x960.webp",
+      "/media/catalog/cf0649bc417976cfc61d171b-1440x960.webp",
+      "/media/catalog/76e90fea9517eb304f8c369d-1440x960.webp",
+      "/media/catalog/272f63d65dca9a5a85ec934b-1440x960.webp",
+      "/media/catalog/660c42337f66f5326c84d449-1440x960.webp",
+      "/media/catalog/403a64bd094bea0f3623985a-1440x960.webp",
+      "/media/catalog/0030af6644ec110105d81c74-1440x960.webp",
+      "/media/catalog/1ebb37c2f3935fd98c5cd6ab-960x1440.webp"
+    ]
+  },
+  "princess-57-esperanza": {
+    "interior": [
+      "/media/catalog/bb03b842363d430e833551f8-1440x960.webp",
+      "/media/catalog/62cefb4614e610a483a1f229-1440x960.webp",
+      "/media/catalog/61e96caa18e1ad4697dab73f-1440x960.webp",
+      "/media/catalog/05b65dd905d97acb72572950-1440x960.webp",
+      "/media/catalog/42af1720d716cffc6462909e-1440x960.webp",
+      "/media/catalog/aab86af954a26977ea948518-1440x960.webp",
+      "/media/catalog/ad63314d2d22b3be2d2cef15-1440x960.webp",
+      "/media/catalog/e3643a86240852c5bee97559-1440x960.webp",
+      "/media/catalog/2d07288a9cbef7e8d4ce4661-1440x960.webp",
+      "/media/catalog/97a2991c0493735759a28d68-1440x960.webp",
+      "/media/catalog/7157248fe5fb22bb0ca0c63a-1440x960.webp",
+      "/media/catalog/a486de0c1d29f7d4471eff80-1440x960.webp",
+      "/media/catalog/c15063d22af4671da83759e5-1440x960.webp",
+      "/media/catalog/d90f4a5a37ce2e8b94579b64-1440x960.webp",
+      "/media/catalog/f55c08d7d62b5c1b6c41c86f-960x1440.webp",
+      "/media/catalog/5ec72f908b497c57e4159f47-960x1440.webp",
+      "/media/catalog/90664765ae70b1ae993833fe-960x1440.webp",
+      "/media/catalog/3fc0f1e91554abafc93e8573-1440x960.webp",
+      "/media/catalog/6ce03e2b3cbe879765de090e-1440x960.webp",
+      "/media/catalog/b35e61b9d6404d5d4a6c5211-1440x960.webp",
+      "/media/catalog/c5da40e3652d28876250cc72-1440x960.webp"
+    ]
+  },
+  "elegance-65": {
+    "interior": [
+      "/media/catalog/31c521e32fea332441ef05a5-1100x733.webp",
+      "/media/catalog/034e28cb54e80448a8f81c3c-1100x733.webp",
+      "/media/catalog/0bfdc9313b1b47bf06871ade-1100x733.webp",
+      "/media/catalog/ce9fb5c805529f0cf712241a-1100x733.webp",
+      "/media/catalog/46f90da3b1434522b71a7f92-733x1100.webp",
+      "/media/catalog/91736d405771f3bf2d75063f-1100x733.webp",
+      "/media/catalog/e9ea8e4e523cc873181f8cb7-733x1100.webp",
+      "/media/catalog/2b0f4f304761ede758670506-733x1100.webp",
+      "/media/catalog/d7f146b4a297db6123c0859b-733x1100.webp"
+    ]
+  },
+  "galeon-640": {
+    "interior": [
+      "/media/catalog/6b82c800a0565652b84c940b-1440x960.webp",
+      "/media/catalog/f4bb2de409ad8975f1103006-1440x960.webp",
+      "/media/catalog/d52bf19f183882783add1c65-1440x960.webp",
+      "/media/catalog/2cfc70697bc7903adc122dfa-1440x960.webp",
+      "/media/catalog/2ba1fcefa22da98f75730b55-1440x960.webp",
+      "/media/catalog/f87b085da44000813ae3b54a-1440x960.webp",
+      "/media/catalog/605b2d84426722657f9ac06f-960x1440.webp",
+      "/media/catalog/044d7b34c5c4bb1bea2308ed-960x1440.webp",
+      "/media/catalog/07f0a404a71bf26e20410891-1440x960.webp",
+      "/media/catalog/005516e4af6c4c07ec033457-1440x960.webp",
+      "/media/catalog/f63d3a356b9c63a9553e425a-1440x960.webp",
+      "/media/catalog/fe4140147cf6553efb2946da-1440x960.webp",
+      "/media/catalog/ae3b6174d7876477de4318b6-1440x960.webp",
+      "/media/catalog/8ea79c39df4c4ba6fe3fe817-1440x960.webp",
+      "/media/catalog/e5130f25ba6faa338b4e711d-1440x960.webp",
+      "/media/catalog/25dc8fb8e46e2d4fa8b3f484-1440x960.webp",
+      "/media/catalog/746df1a48788fdc2696d9532-1440x960.webp",
+      "/media/catalog/e8e9283ab4cee23823f973b9-1440x960.webp",
+      "/media/catalog/004224ae8c0bd1481f7ed7f6-1440x960.webp",
+      "/media/catalog/7997b60d5dfd09a17b2bc778-960x1440.webp",
+      "/media/catalog/87ee686705d3b55f7a72c2b0-1440x960.webp",
+      "/media/catalog/14a92ff8f5998d63ce26af7a-1440x960.webp",
+      "/media/catalog/7986367777f3778464210e37-1440x960.webp",
+      "/media/catalog/93472518000acadf684f9d0f-960x1440.webp",
+      "/media/catalog/78843352f5badc1efb6036f4-1440x960.webp"
+    ]
+  },
+  "broward-98": {
+    "interior": [
+      "/media/catalog/d6e79164b5f7e2e7ec9c3126-1440x790.webp",
+      "/media/catalog/c4ef97427b4d3f4246c030a0-1440x770.webp",
+      "/media/catalog/a87802955ed8d42d00ab1c49-1440x834.webp",
+      "/media/catalog/783336a811f41d4da1292a1d-1440x775.webp",
+      "/media/catalog/f8df498c61564c17a181d293-1440x972.webp",
+      "/media/catalog/1d3f3565e6ac8985062022e9-1440x833.webp",
+      "/media/catalog/db789e6f54c24b75bb445a9a-1440x805.webp",
+      "/media/catalog/35d9d954b9e4badee21036b1-1440x892.webp",
+      "/media/catalog/190ce9220dc95d6e0b3e362c-1440x960.webp",
+      "/media/catalog/937ec1a15a9a48edba0567eb-1440x960.webp",
+      "/media/catalog/49a817744526609b56044fdd-1440x814.webp",
+      "/media/catalog/b665e11bac47d719378cca1f-1440x826.webp",
+      "/media/catalog/adcb0c921a65f17fd41154b3-1440x932.webp",
+      "/media/catalog/a635a5acb134147ae98c6210-1440x960.webp",
+      "/media/catalog/19c34832da7a28af211b4e3a-1440x963.webp",
+      "/media/catalog/0bb23abad116adf79b2e9b22-1440x883.webp",
+      "/media/catalog/3e43eed3a1a06bd3463d33d6-1440x810.webp",
+      "/media/catalog/06f73634bc04cfc4eeb9e6d6-1440x1080.webp",
+      "/media/catalog/2fa0c9211d88fc2e6325052a-1440x960.webp",
+      "/media/catalog/2f4825ec668924992da5b134-981x1440.webp",
+      "/media/catalog/0a8d3b8ab87e2f720febd453-1440x960.webp"
+    ]
+  },
+  "sealine-39-amo": {
+    "interior": [
+      "/media/catalog/443c10530c8921b3bffecca8-1440x960.webp",
+      "/media/catalog/3344ca53ab6aac906d1ef5c9-1440x960.webp",
+      "/media/catalog/cd09c24ed8af319d6af4a050-960x1440.webp",
+      "/media/catalog/dd1c956ce2a2517a10392804-1440x960.webp",
+      "/media/catalog/299e2b2c4eb2946a208908c1-960x1440.webp",
+      "/media/catalog/d9995e8cffa616b447a4ef67-1440x960.webp",
+      "/media/catalog/53a9d8f9d889c0f37a49df47-1440x960.webp",
+      "/media/catalog/5ee408e77b11d147835d34de-1440x960.webp",
+      "/media/catalog/b84b0ed997b6c67ffddd9295-1440x960.webp",
+      "/media/catalog/0bae9635e417c271e60f428d-960x1440.webp",
+      "/media/catalog/11cbe43611689e7755dab927-960x1440.webp"
+    ]
+  },
+  "yahta-atlantis-3": {
+    "interior": [
+      "/media/catalog/264512622f6ffe2254f3780e-1440x960.webp",
+      "/media/catalog/8c574ef8cc07dc04cb74ac73-1440x960.webp",
+      "/media/catalog/7400faa218d5cc41421a6802-1440x960.webp",
+      "/media/catalog/70d3b6c839096a0e13426ed0-1440x960.webp",
+      "/media/catalog/3ffbfba8aaed12e18eec6635-1440x960.webp",
+      "/media/catalog/bc24a2090a19fe7d05e8c854-1440x960.webp",
+      "/media/catalog/e893c09c4d74bf00c516d71d-960x1440.webp",
+      "/media/catalog/95afecc4f148b9ed5d7ed172-960x1440.webp",
+      "/media/catalog/37a202a2b902e8ea9a9a7e2c-1440x960.webp",
+      "/media/catalog/8c4f5942a2b3525e602bf313-960x1440.webp",
+      "/media/catalog/c74b0b8eecdb20c0e2ffcc0f-1440x960.webp",
+      "/media/catalog/7f76b96492fa32538dba98c0-1440x960.webp",
+      "/media/catalog/cf411ba144e8d8100ad1cee3-1440x960.webp",
+      "/media/catalog/856ba5ce10b1cc51182b0b79-1440x960.webp",
+      "/media/catalog/2c06e18737068b7bbe15d678-1440x960.webp",
+      "/media/catalog/6fc15aed00a61c7367e04ecb-1440x960.webp",
+      "/media/catalog/c9a6d083fa58c6a129995fe4-1440x960.webp",
+      "/media/catalog/6c610f1c81a6ade75c865945-1440x960.webp",
+      "/media/catalog/212a6632bfffac90a90f39e1-1440x960.webp",
+      "/media/catalog/71a64af6db8da3725ce0ee33-960x1440.webp",
+      "/media/catalog/aa98930517a7e6a9565c8502-1440x960.webp",
+      "/media/catalog/b4e46aba65efde713568597b-1440x960.webp",
+      "/media/catalog/b2e8deea922738132705f0d5-1440x960.webp",
+      "/media/catalog/187e99028e43c80e75369874-960x1440.webp",
+      "/media/catalog/82d568dd98edfc707ffc8a72-1440x960.webp",
+      "/media/catalog/59bd4638700e11a5c40f9887-960x1440.webp"
+    ]
+  },
+  "livadia": {
+    "interior": [
+      "/media/catalog/97543cf56593b35f1b132a07-1152x768.webp",
+      "/media/catalog/c195cb0a339cb7eb72de906d-1152x768.webp"
+    ]
+  },
+  "azimut-46": {
+    "interior": [
+      "/media/catalog/4764b1d892dc11ef2bff6487-900x600.webp",
+      "/media/catalog/52681a0fdcbdb69dd28574ef-800x1067.webp",
+      "/media/catalog/3fdb9f4188984be47d8db4e4-800x1067.webp",
+      "/media/catalog/cb5719ae75a9a649dcdc66af-900x600.webp",
+      "/media/catalog/7c3844efe576cca780f5646e-800x1067.webp",
+      "/media/catalog/e68cca3c6aeafc52ec288222-800x1067.webp"
+    ]
+  },
+  "yahta-fairline-squadron-68": {
+    "interior": [
+      "/media/catalog/1545d00644a563055ad936ab-1440x960.webp",
+      "/media/catalog/b8fa7607dde309dd9da977b4-1440x792.webp",
+      "/media/catalog/2e92a69788e2ec9a507d5635-1440x764.webp",
+      "/media/catalog/a8d4370eddf67d49ed71ed62-1440x691.webp",
+      "/media/catalog/6be2ed6801043e12227039e5-1440x781.webp",
+      "/media/catalog/ee2c5bf88c25e7be9860d0e6-1440x960.webp",
+      "/media/catalog/f686c2657ddea7ce08bd4fac-1440x823.webp",
+      "/media/catalog/577c827868254287d067bd7b-1440x960.webp",
+      "/media/catalog/35f7235241b01d5d5082d326-960x1440.webp",
+      "/media/catalog/f5e4453e5ad665fb9745941e-960x1440.webp",
+      "/media/catalog/13cbdea2c03f84f5951cb744-1440x960.webp",
+      "/media/catalog/bb319b4ba3022d1fe29e4217-1440x960.webp",
+      "/media/catalog/aa798e7c557d106b51d2add4-1440x960.webp",
+      "/media/catalog/6105c756abc08aa7a4c39fb8-1440x960.webp",
+      "/media/catalog/83b738d140fea858571c2379-1440x960.webp",
+      "/media/catalog/a14b64890baf142583a85abd-960x1440.webp",
+      "/media/catalog/65dfc4856f605bfce4d7e86d-1440x960.webp",
+      "/media/catalog/1e6b285bb0c11d86c2574abb-960x1440.webp",
+      "/media/catalog/8e17b0a56ea6c1bd1889d3c6-960x1440.webp",
+      "/media/catalog/cb88363b96a79fd8c917a5dc-960x1440.webp",
+      "/media/catalog/c9cc09327cdb6809feb65506-960x1440.webp"
+    ]
+  },
+  "impozant": {
+    "interior": [
+      "/media/catalog/a3bdb44ff110045074ae54e7-1200x862.webp",
+      "/media/catalog/487868e1492fe3db940e1add-1440x961.webp",
+      "/media/catalog/ce89fe0b26b0026752fc9c00-1440x961.webp",
+      "/media/catalog/841ec7200570d7a914cbfd93-1440x961.webp",
+      "/media/catalog/8b10f8a5927c6780d8bbdd8c-961x1440.webp",
+      "/media/catalog/522e2ff8e7d16985c6814069-1440x961.webp",
+      "/media/catalog/cfb3e856e0ff498a1d156eb7-1440x961.webp",
+      "/media/catalog/48a1cabe788f5690e3ac2d8f-961x1440.webp"
+    ]
+  },
+  "inkognito": {
+    "interior": [
+      "/media/catalog/1517cdb3b27ba152ae995b60-1200x862.webp",
+      "/media/catalog/69b66f696a64db9851daf6d3-1280x720.webp",
+      "/media/catalog/d99c569ed94546f7e2e76fa3-1080x1440.webp",
+      "/media/catalog/173eb9695d6282c6735a099f-1080x1440.webp",
+      "/media/catalog/f2b9fa4546808811c9db6ee3-960x1440.webp"
+    ]
+  },
+  "oniks": {
+    "interior": [
+      "/media/catalog/017c1ae3ba41838c1c67363a-1200x862.webp",
+      "/media/catalog/e3b595deb409e575c8f288c9-1440x960.webp",
+      "/media/catalog/43bfa090cf62a2a1992e91b0-1440x960.webp",
+      "/media/catalog/3ed27de4d2e48e3c330a8bb7-1440x960.webp",
+      "/media/catalog/f1ea7badb162ef2dd4c21a56-1440x960.webp",
+      "/media/catalog/94ac3ad96fa5791c4fdf65f4-960x1440.webp",
+      "/media/catalog/8192dbd4ee60fc7580a99289-960x1440.webp",
+      "/media/catalog/af0e6c1a70ce292de584c103-1200x862.webp"
+    ]
+  },
+  "leopard-23": {
+    "interior": [
+      "/media/catalog/50a40fd6a422b314bda012ee-1296x936.webp",
+      "/media/catalog/c2c310444a3f3b0cc6a14538-1440x960.webp",
+      "/media/catalog/27f7e9632519c930c33334c7-1440x960.webp",
+      "/media/catalog/7400871a57276defd9900fc8-1440x960.webp",
+      "/media/catalog/549be8c2a1591644956ac0ba-1440x960.webp",
+      "/media/catalog/a97212b4b4e940fb77b732ba-1440x960.webp",
+      "/media/catalog/022122ab8d3c2cd63e69308d-960x1440.webp",
+      "/media/catalog/416d316e80f98e3f90caee42-960x1440.webp",
+      "/media/catalog/89abad3b347821429ec1eef4-960x1440.webp",
+      "/media/catalog/75ca0413cb12edadcf91fd5f-960x1440.webp",
+      "/media/catalog/ff57012193674af64cb81473-960x1440.webp"
+    ]
+  },
+  "kater-larson-210-spanch-bob": {
+    "onBoard": "/media/catalog/55f816d6eeedf5ec07c1d58b-1152x768.webp"
+  },
+  "nord": {
+    "onBoard": "/media/catalog/3383e211a0bd350963e2d3e1-1152x828.webp"
+  },
+  "moulin-rouge": {
+    "onBoard": "/media/catalog/424033c900a88d1b5b8156b4-1200x800.webp"
+  },
+  "chaparral-240-signature": {
+    "interior": [
+      "/media/catalog/4a75cd708de6429d7af623b0-1200x800.webp",
+      "/media/catalog/95610986dd6dce1467b40f3e-960x1440.webp"
+    ]
+  },
+  "formula-260-magnum": {
+    "interior": [
+      "/media/catalog/409442a416582fc5ef38bb18-1200x800.webp",
+      "/media/catalog/941ca3caba3ccee3c567beae-1200x800.webp",
+      "/media/catalog/27e6ddd963e6477e18336072-960x1440.webp"
+    ]
+  },
+  "sea-ray-270": {
+    "onBoard": "/media/catalog/aea87a64c5e0ca63117d469f-1200x800.webp"
+  },
+  "velvette-33-intelligent": {
+    "interior": [
+      "/media/catalog/9393cc0ce0791692fbd4649c-1200x800.webp",
+      "/media/catalog/5e545e91e590ab4bad5e1f00-1200x800.webp",
+      "/media/catalog/34ab989165ade541397af1de-800x1200.webp",
+      "/media/catalog/af61cf28e65f5f33dab8863a-800x1200.webp"
+    ]
+  },
+  "montferrand": {
+    "interior": [
+      "/media/catalog/c9fd59adaf9cc6518e7a5ea7-1100x733.webp",
+      "/media/catalog/c9982335c7c443c1bc959ba8-1100x733.webp",
+      "/media/catalog/4ee2e0f2ddcaa4c6f156559d-1100x733.webp",
+      "/media/catalog/0edb72ef4eaa9518257d991b-1100x733.webp",
+      "/media/catalog/356fd3f64334b3d8a4fc9c5c-1100x733.webp",
+      "/media/catalog/ddea8f79a50257b98245c9ad-1100x733.webp",
+      "/media/catalog/b87b32ff90b9896319263d69-1100x733.webp",
+      "/media/catalog/fb80636f8c6ce725a1254ce0-1100x733.webp",
+      "/media/catalog/a1b3404a3050ab41dc7ccaa4-1100x733.webp",
+      "/media/catalog/180a3ca22a3207f5b6609ed6-733x1100.webp"
+    ]
+  },
+  "venezia-nord": {
+    "interior": [
+      "/media/catalog/8cefed92eff6a989b204627f-1152x828.webp",
+      "/media/catalog/21dee64080d8ef8955e427f7-1152x828.webp",
+      "/media/catalog/d42a51592b5d945961acd7a1-1152x828.webp",
+      "/media/catalog/ed3a66c107cefb0e4a6bd2aa-1152x828.webp",
+      "/media/catalog/5df57428d38cc41330e8c35f-1152x828.webp",
+      "/media/catalog/716e1399ba54bb95c80c83a8-1152x828.webp",
+      "/media/catalog/4ed0ff37f3fdb720c8798f47-1152x828.webp"
+    ]
+  },
+  "kater-blueberry": {
+    "onBoard": "/media/catalog/9a3e55f141f360a6121df189-1440x960.webp"
+  },
+  "silver": {
+    "interior": [
+      "/media/catalog/98d2e2eee603e087f0608f69-1440x960.webp",
+      "/media/catalog/7fe2cc1d47f5cbc1052b48af-1440x960.webp",
+      "/media/catalog/8e9c88485261f0671c373230-960x1440.webp"
+    ]
+  },
+  "veneciya": {
+    "interior": [
+      "/media/catalog/83e6fe738b7a71827ced85ea-1440x960.webp",
+      "/media/catalog/a2f167e30659ac07122f1949-1440x960.webp",
+      "/media/catalog/20570edc75669eba31d12a4d-1440x960.webp",
+      "/media/catalog/4af742a50c2536a015987fd1-1440x960.webp",
+      "/media/catalog/ed22355bf49e4d2339c3702b-1440x960.webp",
+      "/media/catalog/54cadadf0ceae7da24eb051b-960x1440.webp"
+    ]
+  },
+  "sea-ray-240-mokko": {
+    "onBoard": "/media/catalog/01b1af432986a19486ec23d8-1440x960.webp"
+  },
+  "modena": {
+    "interior": [
+      "/media/catalog/2beaa2089036099cba6abe46-1440x960.webp",
+      "/media/catalog/145cc3a36849c84a2e8372a9-1440x960.webp",
+      "/media/catalog/270ff4c8b912f4fe86c397fa-1440x960.webp",
+      "/media/catalog/47db5a541cd2e8e290fc1b61-1440x960.webp",
+      "/media/catalog/28aad17ea4650d946812622e-1440x960.webp",
+      "/media/catalog/d64a47d24cc3f2bfc8e6ad3b-960x1440.webp",
+      "/media/catalog/f2fcafb4cba4096b23bfa061-960x1440.webp",
+      "/media/catalog/f5762712503b4144c03ee2b9-960x1440.webp",
+      "/media/catalog/5d87c9e12c4c7b06b312b832-1440x960.webp",
+      "/media/catalog/fd5a9f60ff4e7265f0244134-1440x960.webp"
+    ]
+  },
+  "venissa": {
+    "interior": [
+      "/media/catalog/02107dfa4e01420e52841b29-1440x1035.webp",
+      "/media/catalog/51b5f78475260ffa82e73c52-1440x1035.webp",
+      "/media/catalog/53c6c4eafe088fe42cbfea46-1440x1035.webp",
+      "/media/catalog/9cd1cf4fe3b2b92b5184b83b-1440x1035.webp",
+      "/media/catalog/d422d52c5d041208e162ad62-1440x1035.webp",
+      "/media/catalog/22376f20503d9d3628d2dfb6-1440x1035.webp",
+      "/media/catalog/ddc793b0464a367df1fb494c-1440x1035.webp",
+      "/media/catalog/3b9b77496cb83382b3202b1c-1440x1035.webp"
+    ]
+  },
+  "maxum-2400-kot-kokos": {
+    "interior": [
+      "/media/catalog/2a9d74b34ad4078991394a87-1440x960.webp",
+      "/media/catalog/f091db496a031c0de18c64df-960x1440.webp"
+    ]
+  },
+  "chaparral-330": {
+    "interior": [
+      "/media/catalog/bdd2a95b3063c3e8d7571542-1170x780.webp",
+      "/media/catalog/da6dff081097d2e68a896b00-1170x780.webp",
+      "/media/catalog/0f66acbfe1132cda62399049-1170x780.webp",
+      "/media/catalog/57fbdeefd50bd03ca2c84b5c-853x1280.webp",
+      "/media/catalog/89c6452cdb422ddc3fb7b394-1170x780.webp"
+    ]
+  },
+  "bayliner305": {
+    "interior": [
+      "/media/catalog/9314954bc6d8746cb5b5e0a5-1024x683.webp",
+      "/media/catalog/1119c75328ed9a4c1bc8fef1-1024x683.webp",
+      "/media/catalog/6b0ad4dd78f37ac389d29a3c-1024x683.webp"
+    ]
+  },
+  "burlesk": {
+    "onBoard": "/media/catalog/15c5d899e70dfe43d5edb163-1440x960.webp"
+  },
+  "chikago": {
+    "onBoard": "/media/catalog/67bfa5c1d53998d50c77e3aa-1440x960.webp"
+  },
+  "flash-royal": {
+    "interior": [
+      "/media/catalog/15b469e06c9294cf40f7bcbd-1440x960.webp",
+      "/media/catalog/3b36cf04fe8dd26f97f257e8-1440x960.webp",
+      "/media/catalog/d7892bf4b87696caa7e0054d-1440x960.webp",
+      "/media/catalog/4a9d08232d5901557ec374ec-960x1440.webp",
+      "/media/catalog/c1d215d3220a6d2a6ed3834c-960x1440.webp",
+      "/media/catalog/13a7ce3a91b18d8226fb73d1-960x1440.webp",
+      "/media/catalog/369bf6e31adb8e7f0ea74346-960x1440.webp",
+      "/media/catalog/98b893bb8b88a0602e2c43c9-960x1440.webp"
+    ]
+  },
+  "elena": {
+    "interior": [
+      "/media/catalog/d796c9070f6a8398575e0e62-1200x862.webp",
+      "/media/catalog/3f80cde62d62ff2093f79942-1440x960.webp",
+      "/media/catalog/04fe163748c95ee6063b35aa-1440x960.webp",
+      "/media/catalog/9f069d5dd861c579a56314f2-960x1440.webp",
+      "/media/catalog/39064457813cc505c976d50c-1440x960.webp",
+      "/media/catalog/df573020cf60b5c83949e32d-1440x960.webp",
+      "/media/catalog/317511294489e96c60e8d059-960x1440.webp"
+    ]
+  },
+  "beluga": {
+    "onBoard": "/media/catalog/8048c0e36c43f7bf6b6231e9-1296x936.webp"
+  },
+  "lambada": {
+    "onBoard": "/media/catalog/c52a4f11743e184795173b61-1440x960.webp"
+  },
+  "hammerton-20-br": {
+    "onBoard": "/media/catalog/9fc750f332a34da9f9b6b097-1296x936.webp"
+  },
+  "phoenix-510-br": {
+    "onBoard": "/media/catalog/2c1024441fe9fbae58360fc0-1296x936.webp"
+  },
+  "briolin": {
+    "onBoard": "/media/catalog/588c133e5285a57852ab47e4-810x1440.webp"
+  },
+  "rinker-310": {
+    "interior": [
+      "/media/catalog/12e4c6073e04c51be0c36836-1200x800.webp",
+      "/media/catalog/7f77f0b0b1ca6659a6333cc9-1200x800.webp",
+      "/media/catalog/1a9191202f469ef63062916f-1200x800.webp",
+      "/media/catalog/3b72b611cb91b8502b579246-1200x800.webp",
+      "/media/catalog/360cb0100a4c161118dd7742-1200x800.webp",
+      "/media/catalog/05958a176d3f9d5e76fc593b-960x1440.webp"
+    ]
+  },
+  "ameli": {
+    "interior": [
+      "ameli-salon",
+      "/media/catalog/3172d1842bf957cb3ac4399b-1200x800.webp",
+      "/media/catalog/1771e4cef2d850f2bd1d2190-1200x800.webp",
+      "/media/catalog/0637c0b862a59cc82e3e70a6-1200x800.webp",
+      "/media/catalog/e275283034eb6696ec89e185-1200x800.webp",
+      "/media/catalog/fdceca23e023bc438cef1a15-1200x800.webp",
+      "/media/catalog/80a31c5d51436cfe6ec91279-1200x800.webp",
+      "/media/catalog/ae5d49d1419df1b1546fdf7d-1200x800.webp",
+      "/media/catalog/cef2b34f03b62a43e762cb3f-1200x800.webp",
+      "/media/catalog/e0acde9ecf2724070033e36a-1200x800.webp",
+      "/media/catalog/c2853382f12d5fd8ed899547-1200x800.webp",
+      "/media/catalog/4ba2fa91706bc05100b0c785-1200x800.webp",
+      "/media/catalog/bcb3fcb3feb7f448029bd1ba-1200x800.webp"
+    ]
+  },
+  "antverpen": {
+    "interior": [
+      "/media/catalog/1899c119122c984223891f40-1200x800.webp",
+      "/media/catalog/6a64e0c8b5b3ee7713831d88-1296x936.webp",
+      "/media/catalog/42313db0fea48722a82e7778-1200x800.webp",
+      "/media/catalog/2f2a0af336372d40536bc841-1200x800.webp",
+      "/media/catalog/3e4e4668c60728f28043166f-1200x800.webp",
+      "/media/catalog/6f89483d084e675b2262b5f1-1200x800.webp",
+      "/media/catalog/cb76f27e361023de385b482f-1200x800.webp",
+      "/media/catalog/80eaff796b163cfdcf7169bf-1200x800.webp",
+      "/media/catalog/0da50b390da54b5898f75546-1200x800.webp",
+      "/media/catalog/34cacd24554662ff67bc942a-1200x800.webp",
+      "/media/catalog/eb2428d7a982d64d79fde69b-1200x800.webp",
+      "/media/catalog/bcc19f254a9260f36de1bb84-1200x800.webp",
+      "/media/catalog/5f1742d384ef729ee0f6f7f7-1200x800.webp",
+      "/media/catalog/3b66ec73e6cb99225241f4a0-1200x800.webp",
+      "/media/catalog/bbf1023026675c34f7a4b852-1200x800.webp",
+      "/media/catalog/aadca4fc364e3594ab9a849b-1200x800.webp",
+      "/media/catalog/8f76fb6c8e642d982207c655-1200x800.webp",
+      "/media/catalog/294337f94d869b1c3f482040-1200x800.webp",
+      "/media/catalog/992b852336cd6f876debd407-1200x800.webp",
+      "/media/catalog/99aea4fa2033009790e0ce3f-1200x800.webp",
+      "/media/catalog/e1f74011028ee60dc7f79c27-1200x800.webp",
+      "/media/catalog/163637fbd58571a4a2642b85-1200x800.webp",
+      "/media/catalog/53f9643b4e58470b5c4fb6d0-1200x800.webp",
+      "/media/catalog/927db9a3ed95a65e66711149-1200x800.webp"
+    ]
+  },
+  "siesta": {
+    "interior": [
+      "/media/catalog/621f1770ac2d75347b9d5def-1440x1080.webp",
+      "siesta-salon",
+      "/media/catalog/659692acee6cd2a1adb58010-1440x1080.webp",
+      "/media/catalog/ba734dcfa0bba2aaecd1d6a9-1440x1080.webp",
+      "/media/catalog/01da679cb3b570d7c018b8d9-1440x1080.webp",
+      "/media/catalog/8953c1e088c82079545be9b1-1440x1080.webp",
+      "/media/catalog/47c19d4576a004693a40c152-1440x1080.webp",
+      "/media/catalog/38a125364e7f9d8ad6662cde-1440x1080.webp"
+    ]
+  },
+  "fitzgerald": {
+    "interior": [
+      "/media/catalog/de3cc8f87d4fab3657f01c7c-1200x800.webp",
+      "/media/catalog/58cea6116da343993d684536-1296x936.webp",
+      "/media/catalog/a361319a6997af19e8c20fab-1200x800.webp",
+      "/media/catalog/f4278c0cd6c6399b7c021a4f-1200x800.webp",
+      "/media/catalog/968a461fe9542e72209a7ef9-1200x800.webp",
+      "/media/catalog/3507dcf17522eb8e457eb77f-1200x800.webp",
+      "/media/catalog/51343e1b28bd6cd74d84e8ba-1200x800.webp",
+      "/media/catalog/ed859d71d19f23e22cfe6521-1200x800.webp",
+      "/media/catalog/7086063bbee2c0a7e4d007ea-1200x800.webp",
+      "/media/catalog/123130deb1bcb9dcf85dfb7d-1200x800.webp",
+      "/media/catalog/d64c1419d78bbef11e044e31-1200x800.webp",
+      "/media/catalog/511813f0c6b7f29a8396985b-1200x800.webp"
+    ]
+  },
+  "alta": {
+    "interior": [
+      "/media/catalog/7aa8ca04d2f1b99ac36c61a9-1200x800.webp",
+      "alta-salon",
+      "/media/catalog/62c78a08408227459847e4c0-1200x800.webp"
+    ]
+  },
+  "vasiliy": {
+    "interior": [
+      "/media/catalog/bd641c15c429395187202a8b-1200x800.webp",
+      "vasiliy-salon",
+      "/media/catalog/4f9d674999f3be59a11668b1-1200x800.webp",
+      "vasiliy",
+      "/media/catalog/8ec9e9078711fa50f8534266-1200x800.webp",
+      "/media/catalog/852177245f4a139ec5aa0a88-1200x800.webp",
+      "/media/catalog/b3a1c47f2763b3a5d0ce37fe-1200x800.webp",
+      "/media/catalog/96583543f2e16e96fbe3222a-1200x800.webp"
+    ]
+  },
+  "general": {
+    "interior": [
+      "/media/catalog/9588e0ba1d0d8ef3e2b125ed-1200x800.webp",
+      "/media/catalog/49c60b5311565f8c667404b7-1200x800.webp",
+      "/media/catalog/41c857b828e21b323ba02850-1200x800.webp",
+      "/media/catalog/5225e5d9a0a26ff4bffcadc8-1200x800.webp"
+    ]
+  },
+  "mirazh": {
+    "interior": [
+      "/media/catalog/002b11d748cf280dca459e9d-1200x800.webp",
+      "mirazh",
+      "/media/catalog/c172b98d8792af93e9d9fa2c-1200x800.webp",
+      "mirazh-salon"
+    ]
+  },
+  "pereyaslav": {
+    "interior": [
+      "/media/catalog/8beb27363041f9dac00efd9e-1200x800.webp",
+      "/media/catalog/8880d16d665b3cecfda16ae5-1200x800.webp",
+      "/media/catalog/c3838c228ec918127ccd29c8-1200x800.webp",
+      "/media/catalog/77500159288fe11507ae3298-1200x800.webp",
+      "/media/catalog/fbde2c10a8266647df0c05b6-1200x800.webp",
+      "/media/catalog/e840c6afed641728f0730ebd-1200x800.webp"
+    ]
+  },
+  "slavutich": {
+    "interior": [
+      "/media/catalog/dfb03595011074f9138edde1-1200x800.webp",
+      "/media/catalog/1aadc83fb6a68ea78015774d-1200x800.webp",
+      "/media/catalog/290f192b222a95afa92617e0-1200x800.webp",
+      "/media/catalog/238a4612cb8b51929432465c-1200x800.webp",
+      "/media/catalog/d7822bd97235adf7385b95bd-1200x800.webp",
+      "/media/catalog/8a75ec61568afd6a95d3ed03-1200x800.webp",
+      "/media/catalog/a3297f34c5fd3b3385f8e192-1200x800.webp",
+      "/media/catalog/11a9aca057f540a7d1ddb8a9-1200x800.webp",
+      "/media/catalog/43d2ba38045f51bb7ba88d4a-1200x800.webp",
+      "/media/catalog/f4ff424de77706d938630a5a-1200x800.webp",
+      "/media/catalog/4dee7d9733c89644ba6c510c-1200x800.webp",
+      "/media/catalog/c179755959ca67e9eb911995-1200x800.webp",
+      "/media/catalog/13585169c26ac29295062156-1200x800.webp",
+      "/media/catalog/75bc0082a9daa1efdffd5ed3-1200x800.webp"
+    ]
+  },
+  "galaktika": {
+    "interior": [
+      "/media/catalog/c565707d687384c17c671e28-1200x800.webp",
+      "/media/catalog/7d997da79153b46ecccd8197-1200x800.webp",
+      "/media/catalog/78ff299261cee503e3736e75-1200x800.webp",
+      "/media/catalog/66c354bbab657edffdfe7cce-1200x800.webp",
+      "/media/catalog/444ba83f166a5213ba186526-1200x800.webp",
+      "/media/catalog/359e25f2cc50640c6518fef5-1200x800.webp",
+      "/media/catalog/74bf44643dd252334538f014-1200x800.webp",
+      "/media/catalog/b389f1f1950b034d34be3904-1200x800.webp",
+      "/media/catalog/a5b5a963e325908410170a59-1200x800.webp"
+    ]
+  },
+  "nota": {
+    "interior": [
+      "/media/catalog/ea730456e4ae4612db02c942-1200x801.webp",
+      "/media/catalog/53a11d7fa95989835f7bb9d5-1200x801.webp",
+      "/media/catalog/0cc81d55093b2555c578082a-1200x800.webp",
+      "/media/catalog/59249658a238c538ad5b4b2f-1200x800.webp",
+      "/media/catalog/64e14dfd3bffeedf891c7199-1200x800.webp",
+      "/media/catalog/e5535883128146a69d79b03b-1200x800.webp",
+      "/media/catalog/c88969262685966d3427d5a8-1200x800.webp",
+      "/media/catalog/3eae68364001db5d5d6fb9b7-1200x800.webp",
+      "/media/catalog/c9d845a54032400334dc06e5-1200x801.webp"
+    ]
+  },
+  "politruk-bocharov": {
+    "interior": [
+      "/media/catalog/6c9b575290c30ae7ef5a3823-1440x960.webp",
+      "politruk-bocharov-salon",
+      "/media/catalog/fad1f1b8078eccfb14109c4e-1440x810.webp",
+      "/media/catalog/61b8c3d183c45039c9f697c4-1440x810.webp",
+      "/media/catalog/9b7d2db83e67f66b19158688-1440x960.webp",
+      "/media/catalog/9bfe0aeaf9449da0d7613c79-960x1440.webp",
+      "/media/catalog/958e0374728808fd7493f68d-960x1440.webp",
+      "/media/catalog/545c28e081059e6ad7c52221-1440x810.webp",
+      "/media/catalog/39b311acd62402f2e0a3b03b-1440x810.webp",
+      "/media/catalog/615e3d48d5b8e06db2efcf6a-960x1440.webp",
+      "/media/catalog/043976b3a1ff5bfd658d0bfd-960x1440.webp"
+    ]
+  },
+  "mikonos": {
+    "interior": [
+      "/media/catalog/660e23ba6ff1ae6b66dd78dd-1200x800.webp",
+      "/media/catalog/919622a9a845216d18ff9766-1296x936.webp",
+      "/media/catalog/67e2f26ca5b63f593b7fd7ce-1200x800.webp",
+      "/media/catalog/c9eadda83509298e37faad2c-1200x800.webp",
+      "/media/catalog/6fb8e9b2f5f56017ac72a76a-1200x800.webp",
+      "/media/catalog/1ae30631cf69d26e12a4f1d7-1200x800.webp",
+      "/media/catalog/5bffcce2b9b24ba0b25bfbd6-1200x800.webp",
+      "/media/catalog/3ca891a203ca36dc004982fb-1200x800.webp",
+      "/media/catalog/45fa3ff7ce7123bbb7264e60-1200x800.webp",
+      "/media/catalog/9cf0f66f7668893cfea1299d-1200x800.webp",
+      "/media/catalog/4412e3dfbf3672a87a8fbdc3-1200x800.webp",
+      "/media/catalog/870e15028bdcf9947fadb336-1200x800.webp"
+    ]
+  },
+  "konstantin": {
+    "interior": [
+      "/media/catalog/cc002adb9f5745533e7d1e05-1200x800.webp",
+      "/media/catalog/754a1c94077c26489078e7ed-1200x800.webp",
+      "/media/catalog/f660e5267e0e7a128fa818fc-1200x800.webp",
+      "/media/catalog/506237b04a0a20ab372d723a-1200x800.webp",
+      "/media/catalog/dfaae36096be406d7e1789cd-1200x800.webp",
+      "/media/catalog/82c045d632b8b0402fe862ba-1200x800.webp",
+      "/media/catalog/25e8c12be6078eb8c55d5e22-1200x800.webp",
+      "/media/catalog/45dacb9e571f97d9715b3e4a-1200x800.webp"
+    ]
+  },
+  "odissey": {
+    "interior": [
+      "/media/catalog/f5b9ed2363b7b9fc71e79ca8-1440x960.webp",
+      "/media/catalog/c3db01b0d3b4e9f0497854c9-1440x960.webp",
+      "/media/catalog/fc6db35f0e497ef1e8104e22-1440x960.webp",
+      "/media/catalog/fb52c86ce2e011c00c26a7a4-1440x960.webp",
+      "/media/catalog/9825384e65e1deb1355a87d6-1440x960.webp",
+      "/media/catalog/5a7f5e80bae2c6cafa42c5cd-1440x960.webp",
+      "/media/catalog/50a26e8bd6a5ff98a4cfe7f4-1440x960.webp",
+      "/media/catalog/f229ca42515e6600954a31b7-1440x960.webp",
+      "/media/catalog/5a642c8e0858fb7716528a75-1440x960.webp",
+      "/media/catalog/33c1e22988d37a4a149af429-1440x960.webp",
+      "/media/catalog/40cb0870b7f1ce28768bacbc-1440x960.webp",
+      "/media/catalog/28667110fd802c7b2d2eb1d6-1440x960.webp",
+      "/media/catalog/72cee0ff9b15f9134cc076d1-1440x960.webp"
+    ]
+  },
+  "olimpiya": {
+    "interior": [
+      "/media/catalog/484af313b9885a190e6da1b6-1200x800.webp",
+      "/media/catalog/3d2f6a0395e5886a1ff36d4d-1200x800.webp",
+      "/media/catalog/960c5ab3898c5c637c60aae9-1200x800.webp",
+      "/media/catalog/68b15d90c396cb79ad92b18c-1200x800.webp",
+      "/media/catalog/6ac3b50eaa7af764ddd68a86-1200x800.webp",
+      "/media/catalog/bb86cf2e9d1973b3901c0c8d-1200x800.webp",
+      "/media/catalog/36ca7f15d497272289ac6bfc-1200x800.webp",
+      "/media/catalog/15206c01cef5673134848a97-1200x800.webp",
+      "/media/catalog/8e1551735f091ed7779f0967-1200x800.webp"
+    ]
+  },
+  "aurora": {
+    "interior": [
+      "/media/catalog/e14ee5a13832eaf31b5914ee-1365x1024.webp",
+      "/media/catalog/16648c524f9189197970dc58-1152x828.webp",
+      "/media/catalog/53fa3f3056e043d449c4614b-1365x1024.webp",
+      "/media/catalog/83e8d2866a1fc359e25fe427-1365x1024.webp",
+      "/media/catalog/10facb974015aed48a6c9cec-1365x1024.webp"
+    ]
+  },
+  "chaika-spg": {
+    "interior": [
+      "/media/catalog/b91f286724540978b4525b5c-1280x853.webp",
+      "/media/catalog/e41f607f417f54209376c0a6-1440x960.webp",
+      "/media/catalog/4c4af49cce1b13dd6af22b30-1440x960.webp",
+      "/media/catalog/d8e9feba5769f0de3364314d-960x1280.webp",
+      "/media/catalog/3da7ac412d1e86a7acd8d14f-960x1440.webp",
+      "/media/catalog/28dafc0593fb9106d725007b-1440x960.webp",
+      "/media/catalog/a0efef076eed430b68506645-1440x960.webp",
+      "/media/catalog/917fbf0faacc1de7ca713f21-1440x960.webp",
+      "/media/catalog/da69066fbd46f38422a3a4b3-960x1280.webp"
+    ]
+  },
+  "severnoe-siyanie": {
+    "interior": [
+      "/media/catalog/d9c91025548cbc01137284af-1440x960.webp",
+      "/media/catalog/2514460b057b13f5afe368a3-1440x1035.webp",
+      "/media/catalog/23a7510485a581420dcc2ff9-960x1440.webp",
+      "/media/catalog/1a6f3c51e6456212c7c05281-1440x960.webp",
+      "/media/catalog/9511603bacd70477b27a4158-1440x960.webp",
+      "/media/catalog/7913e61e800eb1e35a959a0d-1440x670.webp",
+      "/media/catalog/b230bd4fe085b6582cec6c74-1440x960.webp",
+      "/media/catalog/19efe7ab072cac0d50410dcd-1440x960.webp",
+      "/media/catalog/6cf694f3f0f4167591f268c6-1440x796.webp",
+      "/media/catalog/98e010c22c23c1894caee839-960x1440.webp",
+      "/media/catalog/c11818608fe568f8cc81092c-1440x960.webp",
+      "/media/catalog/c4576979051873c29e264411-1440x863.webp",
+      "/media/catalog/1083d31c4e6e62badc0d96d1-1440x621.webp"
+    ]
+  },
+  "gloria": {
+    "interior": [
+      "/media/catalog/1d4c51a644900856d4d404ed-1440x961.webp",
+      "/media/catalog/85b36301aacb1043a3db179b-1296x936.webp",
+      "/media/catalog/bfb7499ea823e82d5ca8b0d1-1440x961.webp",
+      "/media/catalog/b154bc3e53e74393f828de35-1440x961.webp",
+      "/media/catalog/6ed0e40d3a7a79eb3c046255-1440x961.webp",
+      "/media/catalog/3fbb2b439e322ed747952753-1440x960.webp",
+      "/media/catalog/2d53baf0827dbc40bc9d95da-1440x961.webp",
+      "/media/catalog/45cc4147802faeae27113f13-1440x961.webp",
+      "/media/catalog/e83e8f6ca2b29329ac5b776a-1440x961.webp",
+      "/media/catalog/75ed9a41f6fd1748c68e78b5-1440x960.webp",
+      "/media/catalog/63782a2d3fac495b94853c45-1440x961.webp",
+      "/media/catalog/75197434bf4d7aacb40feba0-1440x961.webp",
+      "/media/catalog/173e558f3945f278c405a466-1440x961.webp",
+      "/media/catalog/61a9e88d65020090f121a277-1440x961.webp",
+      "/media/catalog/0cce9a9610208ce2ac874074-1440x961.webp",
+      "/media/catalog/81e649eca2cd2316aaecf550-1440x961.webp",
+      "/media/catalog/c6f2fa4399fba9d7804092c9-1440x961.webp",
+      "/media/catalog/d9d6cda16b07cab37ae76804-1440x961.webp",
+      "/media/catalog/9323f6da8b73a01eae3e851b-1440x960.webp",
+      "/media/catalog/f8f24694e4c4f1dc0f9693c8-1440x961.webp"
+    ]
+  },
+  "pauline": {
+    "onBoard": "/media/showcase/pauline-cockpit.webp"
+  }
+}

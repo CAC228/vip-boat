@@ -38,6 +38,88 @@ test("the server renders the linked cover once, with separate photo and video ac
   expect(card).not.toMatch(/<(?:video|iframe)\b/);
 });
 
+test("the interior preview never changes the selected slide or the next arrow", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Mouse preview");
+  for (const path of ["/", catalog]) {
+    await page.goto(path);
+    await expect(page.locator(".header-logo")).toHaveAttribute("data-cutout-ready", "");
+    const card = page.locator(meridian);
+    const frame = card.locator(".media-carousel__frame:not([data-pending])");
+    const position = card.locator(".carousel-position");
+    const next = card.getByRole("button", { name: "Следующий кадр" });
+    const previous = card.getByRole("button", { name: "Предыдущий кадр" });
+    const preview = card.locator(".card-cover__interior");
+    await frame.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(position).toHaveText("1 / 16");
+    const cover = await frame.locator("img").first().getAttribute("src");
+    await frame.hover({ position: { x: 80, y: 60 } });
+    await expect(preview).toHaveCSS("opacity", "1");
+    await expect(preview).toHaveText("Интерьер");
+    await expect(preview.locator("span")).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(preview.locator("img")).toHaveAttribute("src", /\/meridian-381-salon-\d{3,4}\.webp$/);
+    await expect(position).toHaveText("1 / 16");
+
+    await next.hover();
+    await expect(preview).toHaveCount(0);
+    await expect(frame.locator("img")).toHaveAttribute("src", cover);
+    await next.click();
+    await expect(position).toHaveText("2 / 16");
+    await expect(frame.locator("img")).not.toHaveAttribute("src", cover);
+    await previous.click();
+    await expect(position).toHaveText("1 / 16");
+    await frame.hover({ position: { x: 80, y: 60 } });
+    await expect(preview).toHaveCSS("opacity", "1");
+    await next.press("Enter");
+    await expect(position).toHaveText("2 / 16");
+    await expect(preview).toHaveCount(0);
+  }
+});
+
+test("open decks are not labelled as cabins and deleted previews stay gone", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Mouse preview");
+  await page.goto("/arenda-catera");
+  const nord = page.locator('[data-vessel="nord"]');
+  await nord.locator(".card-cover").hover();
+  await expect(nord.locator(".card-cover__interior[data-ready]")).toHaveText("На борту");
+  const replaced = page.locator('[data-vessel="moulin-rouge"]');
+  await expect(replaced.locator(".card-cover")).toHaveCount(0);
+});
+
+test("slow card photos keep the selected frame unobstructed and errors can still be retried", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop carousel");
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let fail = true;
+  await page.route(/\/meridian-381-river-1-\d+\.(?:avif|webp)$/, async route => {
+    await gate;
+    if (fail) await route.abort();
+    else await route.continue();
+  });
+  try {
+    await page.goto(catalog);
+    const card = page.locator(meridian);
+    const position = card.locator(".carousel-position");
+    const frame = card.locator(".media-carousel__frame:not([data-pending]) img").first();
+    await expect(page.locator(".header-logo")).toHaveAttribute("data-cutout-ready", "");
+    await frame.evaluate(img => img.decode());
+    const cover = await frame.getAttribute("src");
+    await card.getByRole("button", { name: "Следующий кадр" }).click();
+    await expect(card.locator(".visually-hidden [role=status]")).toHaveText("Загрузка…");
+    await expect(card.locator(".media-carousel__feedback")).toHaveCount(0);
+    await expect(position).toHaveText("1 / 16");
+    await expect(frame).toHaveAttribute("src", cover);
+    release();
+    const retry = card.getByRole("button", { name: "Повторить" });
+    await expect(retry).toBeVisible();
+    await expect(position).toHaveText("1 / 16");
+    fail = false;
+    await retry.click();
+    await expect(position).toHaveText("2 / 16");
+    await expect(retry).toHaveCount(0);
+    await expect(frame).not.toHaveAttribute("src", cover);
+  } finally { release(); }
+});
+
 test("the card keeps the chosen photo and catalog position through gallery and video playback", async ({ page, isMobile, browserName }) => {
   const videoRequests = [];
   page.on("request", req => { if (req.url().includes("meridian-preview.mp4")) videoRequests.push(req.url()); });

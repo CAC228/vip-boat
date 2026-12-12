@@ -474,6 +474,13 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .fleet-card .card__media { width: 100%; padding-top: 0; aspect-ratio: 334.2 / 180; }
 .fleet-card .card__carousel { position: absolute; inset: 0; }
 .card__image-link { display: block; height: 100%; }
+.card-cover { position: relative; height: 100%; }
+.card-cover__interior { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.card-cover__interior[data-ready] { opacity: 1; }
+.card-cover__interior span { position: absolute; left: 8px; top: 8px; color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .card-cover__interior { transition: opacity .16s ease-out; }
+}
 .card-photo-track { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .card-photo-track::-webkit-scrollbar { display: none; }
 .card-photo-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
@@ -481,7 +488,7 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .card-media-action { position: absolute; z-index: 2; display: none; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: white; }
 .card-media-action--photos { top: 0; right: 2px; }
 .card-media-action--video { bottom: 0; left: 2px; }
-.card-media-action span { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 3px 10px; border-radius: 20px; background: #142b31eb; font: 650 12px/1.3 var(--sans); font-variant-numeric: tabular-nums; }
+.card-media-action span, .card-cover__interior span { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 3px 10px; border-radius: 20px; background: #142b31eb; font: 650 12px/1.3 var(--sans); font-variant-numeric: tabular-nums; }
 .card-media-action i { width: 0; height: 0; border-block: 4px solid transparent; border-left: 7px solid currentColor; }
 @media (width < 768px), (hover: none) and (pointer: coarse) {
   .card-media-action { display: inline-flex; }

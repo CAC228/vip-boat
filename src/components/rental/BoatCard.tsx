@@ -3,6 +3,7 @@ import { localized, type Language } from "@/data/locale";
 import type { RentalVessel } from "@/data/rental";
 import { rub } from "@/lib/img";
 import { responsivePhoto } from "@/lib/media";
+import { cardPreview } from "@/lib/vessel-photos";
 import { publicMediaUrl, videoSource } from "@/lib/media-urls";
 import { BoatCardMedia } from "./BoatCardMedia";
 import { CatalogRating } from "./CatalogRating";
@@ -24,12 +25,12 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
     zh: { from: "起价", hour: "小时", metre: "米", guests: "位客人", buffet: "酒会", banquet: "宴会", tables: "桌", chairs: "椅", media: "图片" },
   }[language];
   const photos = images.filter(asset => responsivePhoto(asset, "") || publicMediaUrl(asset));
-  const interiorIndex = photos.findIndex(asset => vessel.interiorImages?.includes(asset));
+  const preview = cardPreview(vessel.slug, photos, vessel.interiorImages);
   return (
     <article className="card fleet-card" data-vessel={vessel.slug}>
       <div className="card__media">
         <BoatCardMedia name={name} href={path} label={copy.media + " · " + name} language={language} video={video?.src}
-          hoverIndex={interiorIndex > 0 ? interiorIndex : undefined}
+          preview={preview}
           assets={photos} priority={priority} />
       </div>
       <Link href={path} className="card__body" prefetch={false}>

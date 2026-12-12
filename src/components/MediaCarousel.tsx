@@ -12,7 +12,7 @@ const interval = 5500;
 const photoTimeout = 12000;
 type Slide = { index: number; key: string; external?: boolean };
 
-export function MediaCarousel({ frames, label, language = "ru", autoplay = false, pauseOnHover = true, initialIndex = 0, onSlideChange, hoverIndex, className = "", backgroundVideos, fallback }: {
+export function MediaCarousel({ frames, label, language = "ru", autoplay = false, pauseOnHover = true, initialIndex = 0, onSlideChange, className = "", backgroundVideos, fallback, showLoading = true }: {
   frames: ReactNode[];
   label: string;
   language?: Language;
@@ -20,10 +20,10 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   pauseOnHover?: boolean;
   initialIndex?: number;
   onSlideChange?: (index: number) => void;
-  hoverIndex?: number;
   className?: string;
   backgroundVideos?: (string | null)[];
   fallback?: ReactNode;
+  showLoading?: boolean;
 }) {
   const [index, setIndex] = useState(initialIndex);
   const [attempt, setAttempt] = useState(0);
@@ -33,7 +33,6 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const [boot, setBoot] = useState(true);
   const [rotation, setRotation] = useState<"auto" | "stopped" | "requested">("auto");
   const [hovered, setHovered] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
   const [reduced, setReduced] = useState(true);
   const [saveData, setSaveData] = useState(false);
   const [clipIssue, setClipIssue] = useState<{ key: string; failed: boolean } | null>(null);
@@ -45,7 +44,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const pointerAction = useRef<"requested" | "stopped" | null>(null);
   const copy = labels[language];
   const count = frames.length;
-  const target = Math.max(0, Math.min(count - 1, previewing && index === 0 ? hoverIndex ?? index : index));
+  const target = Math.max(0, Math.min(count - 1, index));
   const content = frames[target];
   const key = `${target}:${isValidElement(content) ? content.key ?? "" : ""}:${attempt}`;
   const pending = ready?.key !== key;
@@ -54,7 +53,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const failed = failure === key;
   const clip = backgroundVideos?.[target];
   const issue = clipIssue?.key === key ? clipIssue : null;
-  const loadOnRequest = Boolean(previous) || index !== initialIndex || previewing || attempt > 0;
+  const loadOnRequest = Boolean(previous) || index !== initialIndex || attempt > 0;
   const waitingForPhoto = loadOnRequest || visible === true;
   const stopped = rotation === "stopped";
   const manualClip = Boolean(clip) && (Boolean(issue) || ((reduced || saveData) && rotation !== "requested"));
@@ -176,11 +175,9 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   }, []);
 
   function step(direction: number) {
-    const from = previewing && index === 0 ? displayed : target;
     setFailure(null);
     setClipIssue(null);
-    setPreviewing(false);
-    setIndex((from + direction + count) % count);
+    setIndex((target + direction + count) % count);
   }
 
   if (!count) return null;
@@ -194,11 +191,9 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
           setHovered(true);
           if (!clip) setRotation(value => value === "requested" ? "auto" : value);
         }
-        if (hoverIndex !== undefined) setPreviewing(true);
       }}
       onPointerLeave={() => {
         if (autoplay && pauseOnHover) setHovered(false);
-        if (hoverIndex !== undefined) setPreviewing(false);
       }}
       onFocusCapture={event => {
         if (autoplay && !event.currentTarget.contains(event.relatedTarget)) setRotation("stopped");
@@ -244,7 +239,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
         </div>;
       })}
       {((failed && !clip) || (pending && loadOnRequest)) && (
-        <div className="media-carousel__feedback">
+        <div className={failed || showLoading ? "media-carousel__feedback" : "visually-hidden"}>
           <span role="status">{failed ? copy.error : copy.loading}</span>
           {failed && <button type="button" onClick={() => {
             root.current?.focus({ preventScroll: true });

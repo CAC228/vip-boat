@@ -18,6 +18,7 @@ export function photoOrder(field: "photos" | "interiorPhotos", photos: string[],
   return '<section class="photo-order" data-photo-order="' + (exterior ? "exterior" : "interior") +
     '" data-photo-previews="' + escape(JSON.stringify(previews)) + '"><div data-photo-order-ui hidden>' +
     '<h3>' + title + '</h3>' +
+    (exterior ? '' : '<p class="photo-order-hint">При наведении на карточку показывается первое фото интерьера, которое отличается от обложки.</p>') +
     '<ol class="photo-order-list" aria-label="' + title + '" role="list"></ol>' +
     '<p class="photo-order-hint" data-photo-empty>Фото пока нет.</p><p class="sr-only" role="status"></p></div>' +
     '<details class="photo-order-links" open><summary hidden>Ссылки на фото</summary>' + input + '</details></section>';

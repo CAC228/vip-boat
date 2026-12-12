@@ -54,6 +54,34 @@ async function verifyPhotoOrder(page, context, json) {
   assert.deepEqual(saved.interiorImages, initial.interiorImages);
 }
 
+async function verifyInteriorPreview(page, browser, base, json) {
+  const api = "/api/v1/vessels/majesty-44";
+  const before = await json(api);
+  const visitor = await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } });
+  async function checkPreview(photo) {
+    await visitor.goto("/arenda-yachty");
+    const card = visitor.locator('[data-vessel="majesty-44"]');
+    await card.locator(".card-cover").hover();
+    await expect(card.locator(".card-cover__interior[data-ready] img")).toHaveAttribute("src", photo);
+    await visitor.goto("/arenda-yachty/majesty-44");
+    const tile = visitor.locator(".vessel-gallery__thumbnail").filter({ hasText: "Интерьер" }).first();
+    await expect(tile.locator("img")).toHaveAttribute("src", photo);
+  }
+  try {
+    await checkPreview(before.interiorImages[0]);
+    await page.goto("/admin?boat=majesty-44#edit-photos");
+    const list = page.getByRole("list", { name: "Фотографии интерьера" });
+    await list.getByRole("button", { name: "Поднять фото 3", exact: true }).tap();
+    await list.getByRole("button", { name: "Поднять фото 2", exact: true }).tap();
+    await page.getByRole("button", { name: "Сохранить изменения", exact: true }).tap();
+    await expect(page.getByText("Изменения сохранены.", { exact: true })).toBeVisible();
+    const saved = await json(api);
+    assert.equal(saved.images[0], before.images[0]);
+    assert.equal(saved.interiorImages[0], before.interiorImages[2]);
+    await checkPreview(saved.interiorImages[0]);
+  } finally { await visitor.close(); }
+}
+
 export async function verifyFleetAndPhotoControls({ base, password, json, call, version }) {
   const section = "arenda-catera";
   const api = "/api/admin/fleet-order/" + section;
@@ -108,6 +136,7 @@ export async function verifyFleetAndPhotoControls({ base, password, json, call, 
     await expect(page.locator(".fleet-order-list li a")).toHaveText([saleB.name, saleA.name]);
 
     await verifyPhotoOrder(page, context, json);
+    await verifyInteriorPreview(page, browser, base, json);
 
     const name = "Проверка удаления фото.png";
     const bytes = await sharp({ create: { width: 37, height: 29, channels: 3, background: "#2c78ab" } }).png().toBuffer();

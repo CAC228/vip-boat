@@ -6,7 +6,7 @@ import { MediaCarousel } from "../MediaCarousel";
 
 type PhotoArea = "exterior" | "interior";
 type Group = "all" | PhotoArea;
-export type VesselGalleryPhoto = { asset: string; areas: PhotoArea[]; frame: ReactNode };
+export type VesselGalleryPhoto = { asset: string; areas: PhotoArea[]; frame: ReactNode; interiorRank?: number };
 type GalleryTile = { asset: string; area: PhotoArea; image: ReactNode };
 type Selection = { group: Group; index: number };
 
@@ -95,7 +95,8 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
   const [selection, setSelection] = useState<Selection | null>(null);
   const text = { ...copy[language], ...groupLabels };
   const exterior = photos.filter(photo => photo.areas.includes("exterior"));
-  const interior = photos.filter(photo => photo.areas.includes("interior"));
+  const interior = photos.filter(photo => photo.areas.includes("interior"))
+    .sort((a, b) => (a.interiorRank ?? 0) - (b.interiorRank ?? 0));
   const groups = { all: photos, exterior, interior };
   const mobilePreview = previews.find(photo => photo.area === "interior") ?? previews[0];
   const coverArea = groupLabels ? "all" : photos[0]?.areas[0] ?? "all";

@@ -158,7 +158,11 @@ function formGalleryOrder(previous: Gallery, next: Gallery) {
   const lastExterior = priorSlots.lastIndexOf(false);
   const lastInterior = priorSlots.lastIndexOf(true);
   if (lastExterior < 0 || lastInterior < 0) return next.images;
-  const inside = sameInterior ? previous.images.filter((_, i) => priorSlots[i]) : [...interior];
+  // Первым в подборке может быть превью. При добавлении и удалении не переставляем остальные кадры.
+  const retained = priorInterior.filter(photo => interiorKeys.has(photoKey(photo)));
+  const reordered = !same(retained, interior.filter(photo => priorKeys.has(photoKey(photo))));
+  const inGallery = previous.images.filter((photo, i) => priorSlots[i] && interiorKeys.has(photoKey(photo)));
+  const inside = interior.map(photo => !reordered && priorKeys.has(photoKey(photo)) ? inGallery.shift() ?? photo : photo);
   return priorSlots.flatMap((wasInterior, index) => {
     const photos = wasInterior ? inside : exterior;
     return photos.splice(0, index === (wasInterior ? lastInterior : lastExterior) ? photos.length : 1);

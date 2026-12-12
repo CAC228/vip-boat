@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { interfaceText, type Language } from "@/data/locale";
 import { ExternalMedia, type ExternalMediaHandle } from "../ExternalMedia";
@@ -18,9 +18,9 @@ function subscribeViewport(change: () => void) {
 }
 
 const labels = {
-  ru: { photo: "Фото", photos: "Фотографии", all: "Открыть все фотографии", video: "Видео", play: "Смотреть видео" },
-  en: { photo: "Photo", photos: "Photos", all: "Open all photos", video: "Video", play: "Play video" },
-  zh: { photo: "照片", photos: "照片", all: "查看全部照片", video: "视频", play: "播放视频" },
+  ru: { photo: "Фото", photos: "Фотографии", all: "Открыть все фотографии", video: "Видео", play: "Смотреть видео", interior: "Интерьер", onBoard: "На борту" },
+  en: { photo: "Photo", photos: "Photos", all: "Open all photos", video: "Video", play: "Play video", interior: "Interior", onBoard: "On board" },
+  zh: { photo: "照片", photos: "照片", all: "查看全部照片", video: "视频", play: "播放视频", interior: "内部", onBoard: "船上" },
 };
 
 type CardMedia = { name: string; label: string; language: Language; photos: ReactNode[]; video?: string };
@@ -30,19 +30,47 @@ function alignPhoto(track: HTMLDivElement, index: number) {
   if (slide instanceof HTMLElement) track.scrollLeft = slide.offsetLeft;
 }
 
-export function BoatCardMedia({ href, hoverIndex, assets, priority, name, label, language, video }:
-  Omit<CardMedia, "photos"> & { href: string; hoverIndex?: number; assets: string[]; priority: boolean }) {
+// Предпросмотр принадлежит обложке и не меняет позицию в галерее.
+function CardCover({ cover, photo, caption }: { cover: ReactNode; photo: ReactNode; caption: string }) {
+  const [preview, setPreview] = useState<"idle" | "loading" | "ready">("idle");
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function reset() {
+    window.clearTimeout(timer.current);
+    setPreview("idle");
+  }
+
+  return <div className="card-cover" onPointerEnter={event => {
+    if (event.pointerType !== "mouse" || event.buttons) return;
+    timer.current = window.setTimeout(() => setPreview("loading"), 250);
+  }} onPointerLeave={reset} onPointerCancel={reset}>
+    {cover}
+    {preview !== "idle" && <div className="card-cover__interior" aria-hidden="true" data-ready={preview === "ready" || undefined}
+      onLoadCapture={() => setPreview("ready")} onErrorCapture={reset}>
+      {photo}
+      <span>{caption}</span>
+    </div>}
+  </div>;
+}
+
+export function BoatCardMedia({ href, preview, assets, priority, name, label, language, video }:
+  Omit<CardMedia, "photos"> & { href: string; preview?: { index: number; kind: "interior" | "onBoard" }; assets: string[]; priority: boolean }) {
   const compact = useSyncExternalStore<boolean | null>(subscribeViewport, readViewport, serverViewport);
   const photos = assets.map((asset, i) => <Photo key={asset} src={asset} label={name}
     sizes="auto, (width < 768px) 92vw, 36vw" priority={priority && i === 0} />);
   const slides = photos.map((photo, i) => <Link key={i} className="card__image-link" href={href}
-    aria-label={name} prefetch={false} tabIndex={-1}>{photo}</Link>);
+    aria-label={name} prefetch={false} tabIndex={-1}>
+    {i === 0 && compact !== true && preview
+      ? <CardCover cover={photo} photo={photos[preview.index]} caption={labels[language][preview.kind]} />
+      : photo}
+  </Link>);
   const desktopFrames = video ? [...slides, <ExternalMedia key="video" src={video} title={name} language={language} />] : slides;
 
   // The server sends one cover. CSS shows the appropriate controls before hydration.
   return <>
-    {compact !== true && <MediaCarousel frames={desktopFrames} label={label} hoverIndex={hoverIndex}
-      language={language} className="card__carousel" />}
+    {compact !== true && <MediaCarousel frames={desktopFrames} label={label}
+      language={language} className="card__carousel" showLoading={false} />}
     {compact !== false && <MobileCardMedia {...{ name, label, language, photos, video, slides }} showTrack={compact === true} />}
   </>;
 }
