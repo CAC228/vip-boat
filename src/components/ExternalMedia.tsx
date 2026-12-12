@@ -53,9 +53,9 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
   useImperativeHandle(ref, () => ({ play }));
   if (!source) return null;
   return (
-    <div className="external-media" ref={host} data-media-boot={status === "boot" ? "" : undefined} suppressHydrationWarning>
-      {status !== "ready" && poster && <div className="external-media__poster">{poster}</div>}
-      {status === "loading" && <span className="media-carousel__loading" role="status">{copy.loading}</span>}
+    <div className="external-media relative grid place-items-center h-full min-h-full bg-[#172e35]" ref={host} data-media-boot={status === "boot" ? "" : undefined} suppressHydrationWarning>
+      {status !== "ready" && poster && <div className="external-media__poster absolute z-1 inset-0 pointer-events-none">{poster}</div>}
+      {status === "loading" && <span className="media-carousel__loading absolute z-4 top-2.5 right-3 py-[5px] px-[9px] bg-[#172e35e8] text-xs" role="status">{copy.loading}</span>}
       {(active || status === "boot") && (
         source.direct ? <InlineVideo player={video} src={source.src} standby={status === "boot"} title={title} language={language}
           onReady={() => setStatus("ready")} onError={() => setStatus("failed")} /> :
@@ -65,7 +65,7 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
               if (frame && active && frame.getAttribute("src") !== source.src) frame.src = source.src;
             }} onLoad={event => { if (event.currentTarget.hasAttribute("src")) setStatus("ready"); }} />
       )}
-      {!active && <div className="external-media__action">
+      {!active && <div className="external-media__action relative z-2 p-2 text-center">
         {status === "failed" && <p role="alert">{copy.unavailable}</p>}
         <button className="btn btn--solid" type="button" data-media-start="" onClick={play}>{status === "failed" ? copy.retry : copy.play}</button>
       </div>}

@@ -23,19 +23,19 @@ export async function Footer({ language }: { language: Language }) {
   ];
   return (
     <footer className="footer" id="contacts">
-      <div className="footer__top">
+      <div className="footer__top grid gap-columns pb-17.5 border-b border-b-rule">
         <div className="footer__form">
           <h2 className="h2">{copy.enquiry}</h2>
           <EnquireForm language={language} />
         </div>
 
-        <div className="footer__contacts">
+        <div className="footer__contacts flex flex-col gap-2.5 text-[15px]">
           <h3>{copy.contact}</h3>
-          <a href={site.phoneHref} className="footer__phone">
+          <a href={site.phoneHref} className="footer__phone font-display text-[34px]">
             {site.phone}
           </a>
           {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
-          <ul className="footer__socials">
+          <ul className="footer__socials flex gap-4.5 flex-wrap mt-3.5 text-[13px] tracking-[0.08em]">
             {site.socials.map((s) => (
               <li key={s.label}>
                 <a href={s.href} target="_blank" rel="noopener noreferrer">
@@ -47,7 +47,7 @@ export async function Footer({ language }: { language: Language }) {
         </div>
       </div>
 
-      <div className="footer__dir">
+      <div className="footer__dir grid grid-cols-3 gap-10 py-15 tablet:grid-cols-2">
         <div>
           <h3>{copy.fleet}</h3>
           {catalogue.map((c) => (
@@ -73,7 +73,7 @@ export async function Footer({ language }: { language: Language }) {
         </div>}
       </div>
 
-      <div className="footer__legal">
+      <div className="footer__legal pt-6.5 border-t border-t-rule grid gap-2 text-xs text-muted">
         <p>© {site.name}, {new Date().getFullYear()}.</p>
         {language === "ru" && <p>{site.legal.owner} (ИНН {site.legal.inn}, ОГРНИП {site.legal.ogrnip})</p>}
         <LanguageSwitch language={language} />

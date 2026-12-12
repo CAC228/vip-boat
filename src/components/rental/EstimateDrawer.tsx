@@ -78,7 +78,7 @@ export function EstimateDrawer({ vessel, config, language }: { vessel: RentalPri
         }}>{title} →</button>
       <dialog ref={dialogue} id="estimate-drawer" className="estimate-drawer" aria-label={title}
         onCancel={event => { event.preventDefault(); dismiss(); }}>
-        <div className="estimate-drawer__top">
+        <div className="estimate-drawer__top sticky top-0 z-4 flex justify-between items-center gap-2 py-[9px] px-4 border-b border-b-rule bg-paper text-ink">
           <span>{vessel.name}</span>
           <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={dismiss} />
         </div>

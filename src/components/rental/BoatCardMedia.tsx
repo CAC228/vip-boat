@@ -41,12 +41,12 @@ function CardCover({ cover, photo, caption }: { cover: ReactNode; photo: ReactNo
     setPreview("idle");
   }
 
-  return <div className="card-cover" onPointerEnter={event => {
+  return <div className="card-cover relative h-full" onPointerEnter={event => {
     if (event.pointerType !== "mouse" || event.buttons) return;
     timer.current = window.setTimeout(() => setPreview("loading"), 250);
   }} onPointerLeave={reset} onPointerCancel={reset}>
     {cover}
-    {preview !== "idle" && <div className="card-cover__interior" aria-hidden="true" data-ready={preview === "ready" || undefined}
+    {preview !== "idle" && <div className="card-cover__interior absolute inset-0 pointer-events-none opacity-0" aria-hidden="true" data-ready={preview === "ready" || undefined}
       onLoadCapture={() => setPreview("ready")} onErrorCapture={reset}>
       {photo}
       <span>{caption}</span>
@@ -59,7 +59,7 @@ export function BoatCardMedia({ href, preview, assets, priority, name, label, la
   const compact = useSyncExternalStore<boolean | null>(subscribeViewport, readViewport, serverViewport);
   const photos = assets.map((asset, i) => <Photo key={asset} src={asset} label={name}
     sizes="auto, (width < 768px) 92vw, 36vw" priority={priority && i === 0} />);
-  const slides = photos.map((photo, i) => <Link key={i} className="card__image-link" href={href}
+  const slides = photos.map((photo, i) => <Link key={i} className="block h-full" href={href}
     aria-label={name} prefetch={false} tabIndex={-1}>
     {i === 0 && compact !== true && preview
       ? <CardCover cover={photo} photo={photos[preview.index]} caption={labels[language][preview.kind]} />
@@ -125,7 +125,7 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
   }
 
   return <>
-    {showTrack && count > 0 && <div className="card-photo-track" role="region" aria-label={label} ref={track}
+    {showTrack && count > 0 && <div className="card-photo-track absolute inset-0 flex scrollbar-none" role="region" aria-label={label} ref={track}
       onPointerDown={() => setBrowsing(true)} onScroll={event => {
         const el = event.currentTarget;
         const width = el.getBoundingClientRect().width;
@@ -134,7 +134,7 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
         setIndex(selectedPhoto.current);
         setBrowsing(true);
       }}>
-      {slides.map((slide, i) => <div key={i} className="card-photo-slide" aria-hidden={i !== current}>
+      {slides.map((slide, i) => <div key={i} className="card-photo-slide min-w-0 snap-start snap-always" aria-hidden={i !== current}>
         {(i === current || (browsing && Math.abs(i - current) === 1)) && slide}
       </div>)}
     </div>}
@@ -145,23 +145,23 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
       aria-label={copy.play + " · " + name} onClick={event => open("video", event.currentTarget)}>
       <span><i aria-hidden="true" />{copy.video}</span>
     </button>}
-    {panel && <dialog ref={dialog} className="card-media-dialog" data-panel={panel}
+    {panel && <dialog ref={dialog} className="card-media-dialog max-w-full m-auto p-0 overflow-hidden overscroll-contain bg-paper text-ink" data-panel={panel}
       aria-label={copy[panel] + " · " + name} onClose={() => {
         if (track.current) alignPhoto(track.current, selectedPhoto.current);
         setPanel(null);
         opener.current?.focus({ preventScroll: true });
       }}>
-      <header className="card-media-dialog__header">
+      <header className="card-media-dialog__header flex flex-none items-center justify-between gap-2 py-[5px] pl-4 pr-2.5 border-b border-b-rule">
         <h2>{copy[panel]} · {name}</h2>
         <button type="button" className="vessel-lightbox__close" aria-label={interfaceText[language].close}
           onClick={() => dialog.current?.close()} />
       </header>
-      {panel === "photos" ? <ul ref={list} className="card-media-dialog__photos">
+      {panel === "photos" ? <ul ref={list} className="card-media-dialog__photos relative grid gap-3 min-h-0 m-0 p-2 overflow-y-auto overscroll-contain list-none">
         {photos.map((photo, i) => <li key={i}><button type="button" aria-label={copy.photo + " " + (i + 1) + "/" + count}
           aria-current={i === current ? "true" : undefined} onClick={() => selectPhoto(i)}>
           {photo}<span>{copy.photo} {i + 1}/{count}</span>
         </button></li>)}
-      </ul> : video && <div className="card-media-dialog__player">
+      </ul> : video && <div className="card-media-dialog__player relative w-full min-h-0 aspect-video bg-[#172e35]">
         <ExternalMedia ref={player} src={video} title={name} language={language} />
       </div>}
     </dialog>}

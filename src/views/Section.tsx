@@ -72,7 +72,7 @@ async function SectionContent({ language, params }: SectionProps & { language: L
   if (section === "sudovladeltsam") return (
     <>
       <InteriorHeading home={home} title={supplementary.sudovladeltsam.title} subtitle={supplementary.sudovladeltsam.description} />
-      <section className="interior-content owners">
+      <section className="interior-content owners grid">
         <div>
           <h2 className="h2">Добавить судно</h2>
           <p>Расскажите о судне, вместимости, причале и условиях аренды. Если есть галерея или видео, приложите ссылку. Мы свяжемся с вами и согласуем публикацию.</p>
@@ -87,7 +87,7 @@ async function SectionContent({ language, params }: SectionProps & { language: L
     return (
     <>
       <InteriorHeading title={documents[section]} />
-      <div className="interior-content document-page">
+      <div className="interior-content document-page max-w-[860px]">
         <p>{documentPreviews[section]}</p>
         <p className="media-credit">Здесь приведена краткая информация. <Link href="/contacts">Запросить полный текст документа</Link></p>
       </div>

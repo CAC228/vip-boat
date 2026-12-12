@@ -204,10 +204,10 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
       onVolumeChange={event => setMuted(event.currentTarget.muted || event.currentTarget.volume === 0)}
       onRateChange={event => setSpeed(event.currentTarget.playbackRate)}
       onClick={compact ? showControls : undefined} onPointerMove={compact ? event => { if (event.pointerType === "mouse") showControls(); } : undefined} />
-    {compact && <div className="video-controls" data-hidden={!visible && !paused && !settingsOpen || undefined}
+    {compact && <div className="video-controls absolute z-2 flex items-center gap-1 px-0.5 rounded-md text-white" data-hidden={!visible && !paused && !settingsOpen || undefined}
       onPointerDown={() => clearTimeout(timer.current)} onPointerUp={showControls} onPointerCancel={showControls} onFocus={showControls}>
       <button type="button" aria-label={paused ? copy.play : copy.pause} onClick={togglePlayback}><Icon name={paused ? "play" : "pause"} /></button>
-      <label className="video-controls__seek">
+      <label className="video-controls__seek relative flex-1 min-w-0 h-11">
         <span aria-hidden="true">{clock(position)}{duration > 0 && <> / {clock(duration)}</>}</span>
         <input type="range" min="0" max={duration} step="1" value={Math.round(position)} disabled={!duration}
           aria-label={copy.seek} aria-valuetext={clock(position) + " / " + clock(duration)}
@@ -218,7 +218,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
       <button ref={gear} type="button" aria-label={copy.settings} title={copy.settings} aria-expanded={settingsOpen}
         aria-controls={settingsOpen ? settingsId : undefined} onClick={() => setSettingsOpen(open => !open)}><Icon name="settings" /></button>
     </div>}
-    {compact && settingsOpen && <div ref={panel} id={settingsId} className="video-settings" role="group" aria-label={copy.settings}>
+    {compact && settingsOpen && <div ref={panel} id={settingsId} className="video-settings absolute z-3 right-2 bottom-14 overflow-auto overscroll-contain px-2.5 border border-[#536a70] bg-[#10262c] text-white" role="group" aria-label={copy.settings}>
       <label>
         {copy.speed}
         <select value={speed} onChange={event => changeSpeed(Number(event.currentTarget.value))}>

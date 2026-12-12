@@ -22,9 +22,10 @@ RUN apk add --no-cache python3 make g++ && npm ci
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
-COPY next.config.mjs tsconfig.json eslint.config.mjs ./
+COPY next.config.mjs postcss.config.mjs tsconfig.json eslint.config.mjs ./
 COPY src ./src
 COPY scripts/database.* ./scripts/
+COPY scripts/build-admin-css.mjs ./scripts/
 
 RUN npm run build
 
@@ -45,6 +46,7 @@ RUN addgroup --system --gid 1001 nodejs \
 
 # Изменения кода не должны сбрасывать кеш слоя с фотографиями каталога.
 COPY --chown=nextjs:nodejs public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/public/admin-workspace.css ./public/admin-workspace.css
 COPY --from=migration-cli /cli/node_modules ./node_modules
 COPY prisma.config.ts ./
 COPY prisma ./prisma

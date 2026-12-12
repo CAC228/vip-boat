@@ -67,10 +67,10 @@ function GalleryPhotos({ photos, initialIndex, label, language }: {
 
   return (
     <>
-      {slide !== null && <MediaCarousel frames={photos.map(photo => photo.frame)} className="vessel-lightbox__media"
+      {slide !== null && <MediaCarousel frames={photos.map(photo => photo.frame)} className="vessel-lightbox__media min-h-0 bg-[#101f25]"
         initialIndex={slide} onSlideChange={index => { current.current = index; }}
         label={label} language={language} />}
-      <ul className="vessel-lightbox__stack" ref={stack} aria-label={label} tabIndex={0}>
+      <ul className="vessel-lightbox__stack hidden" ref={stack} aria-label={label} tabIndex={0}>
         {photos.map(photo => <li key={photo.asset}>{photo.frame}</li>)}
       </ul>
     </>
@@ -160,22 +160,22 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
   }
 
   return (
-    <section className="vessel-gallery" data-has-tour={Boolean(tour)} data-cover-only={!showRail || undefined}>
-      <div className="vessel-gallery__cover">
+    <section className="vessel-gallery grid" data-has-tour={Boolean(tour)} data-cover-only={!showRail || undefined}>
+      <div className="vessel-gallery__cover relative isolate overflow-hidden w-full min-w-0 bg-[#172e35] rounded-[3px]">
         {cover}
         {previewVideo}
         {children}
         {photos.length > 0 && (
-          <button className="vessel-gallery__cover-action" type="button" aria-label={text.action} aria-haspopup="dialog"
+          <button className="vessel-gallery__cover-action absolute inset-0 z-3 p-0 bg-transparent" type="button" aria-label={text.action} aria-haspopup="dialog"
             onClick={event => open(event.currentTarget, coverArea)}>
-            <span className="gallery-expand" aria-hidden="true" />
+            <span className="gallery-expand relative grid place-items-center size-8 text-inherit" aria-hidden="true" />
           </button>
         )}
       </div>
       {showRail && (
-        <div className="vessel-gallery__rail">
+        <div className="vessel-gallery__rail grid grid-cols-2">
           {previews.map(photo => (
-            <button type="button" className="vessel-gallery__tile vessel-gallery__thumbnail"
+            <button type="button" className="vessel-gallery__tile vessel-gallery__thumbnail grid-cols-1"
               data-mobile={Boolean(groupLabels) || photo === mobilePreview} aria-haspopup="dialog" key={photo.area + photo.asset}
               onClick={event => open(event.currentTarget, photo.area, groups[photo.area].findIndex(frame => frame.asset === photo.asset))}>
               {photo.image}
@@ -192,10 +192,10 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
           )}
         </div>
       )}
-      <dialog className="vessel-lightbox" ref={panel} aria-labelledby="vessel-lightbox-title"
+      <dialog className="vessel-lightbox p-0 text-ink bg-paper" ref={panel} aria-labelledby="vessel-lightbox-title"
         onCancel={event => { event.preventDefault(); dismiss(); }}
         onClose={() => { setSelection(null); opener.current?.focus({ preventScroll: true }); }}>
-        <header className="vessel-lightbox__header">
+        <header className="vessel-lightbox__header flex justify-between items-center gap-3 border-b border-b-rule">
           <h2 id="vessel-lightbox-title">{name}</h2>
           <button type="button" className="vessel-lightbox__close" aria-label={interfaceText[language].close}
             onClick={dismiss} />

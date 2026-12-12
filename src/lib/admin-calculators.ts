@@ -64,11 +64,11 @@ function serviceRow(row: Row = {}) {
       .join("") +
     "</select></label>";
   return (
-    '<details class="calc-service" data-editor-row><summary><span class="service-summary"><strong data-service-name>' +
+    '<details class="calc-service" data-editor-row><summary><span class="service-summary inline-flex flex-wrap items-baseline wrap-anywhere"><strong data-service-name>' +
     escape(String(row.label || "Новая услуга")) +
     '</strong><span data-service-hidden' + (String(row.enabled) === "false" ? "" : " hidden") +
     '>Скрыта</span><span data-service-rate>' + escape(rate) +
-    '</span></span></summary><div class="service-fields"><input type="hidden" name="extra.id" value="' +
+    '</span></span></summary><div class="service-fields grid gap-3 pt-0.5 pb-4 px-0"><input type="hidden" name="extra.id" value="' +
     escape(String(row.id ?? "")) +
     '">' +
     '<div class="fields">' +

@@ -59,7 +59,7 @@ export function CruiseDetail({ item, sectionName, media, language }: {
   const included = paragraphs(item.included?.[language]);
   const programPhoto = item.cabinPhoto || media.onboard.find(asset => photoKey(asset) !== photoKey(item.image));
   return <article className="interior-content vessel-detail cruise-detail">
-    <nav className="vessel-detail__trail" aria-label={sectionName}>
+    <nav className="vessel-detail__trail flex flex-wrap gap-2 mb-3 text-muted text-[13px]" aria-label={sectionName}>
       <Link href={localized(language)}>{interfaceText[language].home}</Link><span aria-hidden="true">/</span>
       <Link href={localized(language, "/cruises")}>{sectionName}</Link>
     </nav>
@@ -69,21 +69,21 @@ export function CruiseDetail({ item, sectionName, media, language }: {
       tour={item.cabinTour && <VirtualTour url={item.cabinTour} name={item.cabinTour === azimutTour ? "Azimut 62S" : name}
         caption={l.tour} showModel={item.cabinTour === azimutTour} language={language}
         preview={<Photo src={item.cabinPhoto || media.onboard[0] || item.image} sizes="(max-width: 680px) 44vw, 18vw" />} />}>
-      <div className="vessel-panorama__info"><h1>{name}</h1>
-        {item.duration && <p className="vessel-panorama__facts">{item.duration[language]}</p>}
+      <div className="vessel-panorama__info absolute z-2 pointer-events-none"><h1>{name}</h1>
+        {item.duration && <p className="vessel-panorama__facts flex flex-wrap mt-2.5">{item.duration[language]}</p>}
       </div>
     </VesselGallery>
-    <div className="vessel-actions"><EnquireButton note={name}>{l.enquire}</EnquireButton>
+    <div className="vessel-actions flex items-center flex-wrap gap-2 pt-3.5 pb-4 px-0 border-b border-b-rule"><EnquireButton note={name}>{l.enquire}</EnquireButton>
       <ProgramTerms item={item} language={language} />
       {media.video && <a className="plain-link" href="#cruise-video">{l.video} ↓</a>}
       {item.menu && <a className="plain-link" href={item.menu} download>{interfaceText[language].menu} ↓</a>}
     </div>
-    <div className="cruise-detail__body">
-      <div className="cruise-detail__story">
+    <div className="cruise-detail__body grid">
+      <div className="cruise-detail__story grid min-w-0">
         {item.cabinDescription && <section><h2 className="vessel-section-title">{l.cabin}</h2>
           {paragraphs(item.cabinDescription?.[language]).map((line, i) => <p key={i}>{line}</p>)}
         </section>}
-        <section className="cruise-program">
+        <section className="cruise-program flow-root">
           {programPhoto && <Photo src={programPhoto} label={(item.cabinPhoto ? l.cabin : groupLabels.interior) + " · " + name}
             sizes="(max-width: 620px) 90vw, 320px" />}
           <div className="vessel-story__body"><h2 className="vessel-section-title">{l.story}</h2>

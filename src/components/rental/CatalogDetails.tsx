@@ -79,7 +79,7 @@ export function CatalogDetails({ item, language, vessel = false }: { item: Catal
   const specifications = vessel ? undefined : item.specifications;
   if (language !== "ru" || !(body || faq || specifications?.length || materials?.length || guestReviews?.length)) return null;
   const [intro, more] = body && vessel ? splitDescription(body) : [body];
-  return <section className="catalog-details">
+  return <section className="catalog-details max-w-[78ch] wrap-anywhere">
     {intro && <><h2 className="vessel-section-title">Подробное описание</h2>{description(intro)}
       {more && <DescriptionDisclosure>{description(more)}</DescriptionDisclosure>}</>}
     {Boolean(specifications?.length) && <><h2 className="vessel-section-title">Характеристики</h2>

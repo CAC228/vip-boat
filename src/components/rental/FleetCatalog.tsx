@@ -82,19 +82,19 @@ export function FleetCatalog({ section, listing, language }: {
     <>
       <InteriorHeading compact title={copy.title} subtitle={copy.description} home={{ href: localized(language), label: nav.home }} />
       <section className="interior-content fleet-content" aria-label={nav.fleet}>
-        <div className="catalog-layout">
-          <div className="fleet-toolbar">
-            <nav className="fleet-nav" aria-label={nav.fleet}>
+        <div className="catalog-layout grid">
+          <div className="fleet-toolbar flex flex-wrap items-center justify-between border-b border-b-rule">
+            <nav className="fleet-nav flex flex-wrap" aria-label={nav.fleet}>
               {sections.map(item => (
                 <Link key={item} href={localized(language, "/" + item)} aria-current={item === section ? "page" : undefined} prefetch={false}>
                   {fleetSectionCopy(item, language).name}
                 </Link>
               ))}
             </nav>
-            <p className="fleet-summary">{labels.results} · <strong>{matching}</strong></p>
+            <p className="fleet-summary m-0 text-muted text-sm">{labels.results} · <strong>{matching}</strong></p>
           </div>
           <aside>
-            <form className="catalog-filters" action={path} method="get">
+            <form className="catalog-filters grid gap-3 p-3.5 bg-sand text-[13px]" action={path} method="get">
               <label>{labels.guests}<input name="guests" type="number" inputMode="numeric" min="1" list={ships ? "fleet-party-sizes" : undefined} defaultValue={guests} placeholder={labels.guestHint} aria-describedby={ships && matching > 0 ? "fleet-guest-note" : undefined} /></label>
               {ships && <datalist id="fleet-party-sizes">{[10, 30, 50, 100, 150].map(size => <option key={size} value={size} />)}</datalist>}
               <label>{labels.sort}<select name="sort" defaultValue={sort}>
@@ -103,11 +103,11 @@ export function FleetCatalog({ section, listing, language }: {
               <details open={Boolean(deck || premium || type || size !== String(defaultFleetPageSize) || columns !== "3")}>
                 <summary>{labels.more}</summary>
                 {choices.length > 0 && (
-                  <fieldset className="catalog-types">
+                  <fieldset className="catalog-types min-w-0 p-0 mt-[5px] mb-0 mx-0">
                     <legend>{labels.type}</legend>
-                    <label className="catalog-type"><input name="type" type="radio" value="" defaultChecked={!type} />{labels.any}</label>
+                    <label className="catalog-type flex items-center gap-1.5 min-h-9.5 p-1 cursor-pointer"><input name="type" type="radio" value="" defaultChecked={!type} />{labels.any}</label>
                     {choices.map(choice => (
-                      <label key={choice.id} className="catalog-type">
+                      <label key={choice.id} className="catalog-type flex items-center gap-1.5 min-h-9.5 p-1 cursor-pointer">
                         <input name="type" type="radio" value={choice.id} defaultChecked={type === choice.id} />
                         <Photo src={choice.asset} sizes="40px" />
                         {choice.text[language]}
@@ -119,7 +119,7 @@ export function FleetCatalog({ section, listing, language }: {
                   <label>{labels.deck}<select name="deck" defaultValue={deck}>
                     <option value="">{labels.any}</option><option value="1">{labels.oneDeck}</option><option value="2">{labels.twoDecks}</option>
                   </select></label>
-                  <label className="catalog-checkbox"><input name="premium" type="checkbox" value="1" defaultChecked={premium} />{labels.premium}</label>
+                  <label className="catalog-checkbox flex items-center gap-[7px] min-h-9"><input name="premium" type="checkbox" value="1" defaultChecked={premium} />{labels.premium}</label>
                 </>}
                 <label>{labels.size}<select name="size" defaultValue={size}>
                   <option value={defaultFleetPageSize}>{defaultFleetPageSize}</option><option value="12">12</option><option value="all">{labels.any}</option>
@@ -139,14 +139,14 @@ export function FleetCatalog({ section, listing, language }: {
                 {visible.map((vessel, index) => <li key={vessel.slug}><BoatCard vessel={vessel} language={language} heading="h2" priority={index === 0} /></li>)}
               </ul>
             ) : (
-              <div className="fleet-empty">
+              <div className="fleet-empty py-10.5 px-0">
                 <h2>{labels.empty}</h2>
                 {section === "arenda-parusnyh-yacht" && emptyFleet
                   ? <EnquireButton note={labels.pick}>{labels.pick}</EnquireButton>
                   : <p>{labels.retry}</p>}
               </div>
             )}
-            {pages > 1 && <nav className="catalog-pagination" aria-label={labels.pager}>
+            {pages > 1 && <nav className="catalog-pagination flex flex-wrap gap-1.5 mt-6.5" aria-label={labels.pager}>
               {pagination.map(number => {
                 const next = new URLSearchParams(parameters);
                 if (number > 1) next.set("page", String(number));

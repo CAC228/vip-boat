@@ -1,4 +1,5 @@
 node_modules
+public/admin-workspace.css
 .next
 .git
 .gitignore

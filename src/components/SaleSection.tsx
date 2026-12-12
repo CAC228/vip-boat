@@ -10,7 +10,7 @@ export async function SaleSection() {
   const [blocks, saleListings] = await Promise.all([readLanding(), saleContent()]);
   const sale = { ...defaults, title:blocks.saleTitle, text:blocks.saleText, image:blocks.saleImage, steps:blocks.saleSteps };
   return (
-    <section id="sale" className="sale">
+    <section id="sale" className="sale bg-sand px-page py-section">
       <div className="sale__grid">
         <Reveal className="sale__media">
           <Photo src={sale.image} sizes="(max-width: 860px) 90vw, 45vw" label="Яхта на воде" />
@@ -23,7 +23,7 @@ export async function SaleSection() {
             {sale.title[1]}
           </h2>
           <p className="sale__text">{sale.text}</p>
-          <ol className="sale__steps">
+          <ol className="sale__steps grid gap-0 mb-9 max-w-[560px]">
             {sale.steps.map((s, i) => (
               <li key={s.title}>
                 <span>0{i + 1}</span>
@@ -34,7 +34,7 @@ export async function SaleSection() {
               </li>
             ))}
           </ol>
-          <div className="sale__cta">
+          <div className="flex gap-3 flex-wrap">
             <EnquireButton>Получить подборку</EnquireButton>
           </div>
         </Reveal>
@@ -45,10 +45,10 @@ export async function SaleSection() {
           {saleListings.map((it) => (
             <li key={it.slug}>
               <Link href={it.href} className="card">
-                <div className="card__media">
+                <div className="card__media relative block overflow-hidden bg-sand pt-[75%]">
                   <Photo src={it.image} className="card__photo" label={it.name} />
                 </div>
-                <div className="card__body">
+                <div className="card__body pt-4 pb-0 px-0 wrap-anywhere">
                   <h3>{it.name}</h3>
                   <p>{it.meta}</p>
                   <p className="card__price">{it.price}</p>

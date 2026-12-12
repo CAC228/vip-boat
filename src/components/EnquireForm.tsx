@@ -73,16 +73,16 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
       <input type="hidden" name="language" value={language} />
       {quote && <input type="hidden" name="estimate" value={JSON.stringify({ slug: quote.slug, selection: quote.selection, pricingRevision: quote.pricingRevision, expectedTotal: quote.total })} />}
       {owner && <input type="hidden" name="kind" value="owner" />}
-      <div className="form__trap" aria-hidden="true">
+      <div className="form__trap absolute size-px overflow-hidden" aria-hidden="true">
         <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>
       {quote && (
-        <section className="enquire-quote" aria-label={labels.title}>
-          <div className="enquire-quote__heading">
+        <section className="enquire-quote p-3 bg-sand border-t-2 border-t-brand" aria-label={labels.title}>
+          <div className="enquire-quote__heading flex flex-wrap items-baseline justify-between">
             <p className="enquire-quote__vessel">{quote.vessel}</p>
-            <p className="enquire-quote__total"><span>{labels.total}</span><strong>{rub(quote.total)}</strong></p>
+            <p className="enquire-quote__total flex flex-wrap items-baseline"><span>{labels.total}</span><strong>{rub(quote.total)}</strong></p>
           </div>
-          <dl className="enquire-quote__details">
+          <dl className="enquire-quote__details grid gap-[3px] mt-2 mb-0 mx-0 pt-2 border-t border-t-rule text-[13px]">
             <div><dt>{labels.trip}</dt><dd>
               <time dateTime={`${quote.date}T${quote.start}`}>{new Intl.DateTimeFormat(labels.locale, {
                 day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
@@ -95,7 +95,7 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
       )}
       <label><span>{copy.name}</span><input name="name" type="text" required pattern={".*\\S.*"} maxLength={80} autoComplete="off" /></label>
       <label><span>{copy.phone}</span><input name="contact" type="text" required pattern={".*\\S.*"} maxLength={120} autoComplete="off" spellCheck={false} /></label>
-      {owner && <div className="owner-fields">
+      {owner && <div className="owner-fields grid grid-cols-2 gap-3">
         <label><span>Название судна</span><input name="boat" required maxLength={100} /></label>
         <label><span>Тип судна</span><select name="type" required defaultValue="">
           <option value="" disabled>Выберите тип</option>
@@ -107,16 +107,16 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
         <label><span>Ссылка на фото и описание</span><input name="photos" type="url" maxLength={800} /></label>
       </div>}
       <label><span>{copy.message} <small>{labels.optional}</small></span><textarea name="message" rows={note ? 4 : 2} defaultValue={note} maxLength={800} /></label>
-      <div className="form__consents">
+      <div className="grid gap-2">
         {consentDocuments.map(([key, href], index) => (
-          <div className="form__consent" key={key}>
+          <div className="form__consent grid gap-2 text-[13px]" key={key}>
             <input id={consentId + key} name={key} type="checkbox" value="1" required />
             <label htmlFor={consentId + key}>{submission.consent[index]}</label>
             <a href={href} target="_blank" rel="noopener noreferrer" aria-label={submission.consent[index]}>↗</a>
           </div>
         ))}
       </div>
-      {error && <p className="form__err" role="alert">{error}</p>}
+      {error && <p className="text-[#b3392b] text-sm" role="alert">{error}</p>}
       <button className="btn btn--solid" type="submit" disabled={pending}>{pending ? submission.sending : submission.send}</button>
     </form>
   );

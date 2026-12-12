@@ -77,7 +77,7 @@ function page(group: PanelSection, title: string, content: string, status = 200,
   const links = navSections
     .map(
       ([label, keys]) =>
-        '<div class="nav-group"><span>' +
+        '<div class="nav-group grid gap-px mb-5.5"><span>' +
         label +
         "</span>" +
         keys
@@ -96,19 +96,19 @@ function page(group: PanelSection, title: string, content: string, status = 200,
     )
     .join("");
   const mobile =
-    '<details class="mobile"><summary>Разделы панели · ' +
+    '<details class="mobile hidden border-b border-b-rule bg-white tablet:block"><summary class="px-4 py-3 text-brand">Разделы панели · ' +
     panelLabels[group] +
-    '</summary><nav aria-label="Управление">' +
+    '</summary><nav class="grid grid-cols-2 px-3 py-2" aria-label="Управление">' +
     links +
     "</nav></details>";
   return new Response(
     '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
       escape(title) +
-      ' | Vip Boat</title><link rel="stylesheet" href="/admin-workspace.css"></head><body><a class="skip" href="#content" tabindex="0">Перейти к содержимому</a><header><a class="brand" href="/admin">VIP BOAT</a><span>Панель управления</span>' +
+      ' | Vip Boat</title><link rel="stylesheet" href="/admin-workspace.css"></head><body><a class="skip" href="#content" tabindex="0">Перейти к содержимому</a><header><a class="brand text-[22px] leading-none tracking-[0.18em] text-white whitespace-nowrap no-underline phone:text-[19px]" href="/admin">VIP BOAT</a><span>Панель управления</span>' +
       link("/", "Открыть сайт ↗", "site-link") +
       "</header>" +
       mobile +
-      '<div class="workspace"><aside><nav aria-label="Управление">' +
+      '<div class="workspace max-w-[1512px] m-auto grid"><aside class="tablet:hidden"><nav aria-label="Управление">' +
       links +
       '</nav></aside><main id="content" tabindex="-1">' + beforeTitle + '<h1>' +
       escape(title) +
@@ -185,7 +185,7 @@ function estimate(raw?: string) {
     ]);
     return (
       '<section class="sheet quote"><div class="quote-heading"><h2>Смета аренды</h2>' +
-      (typeof q.total === "number" ? '<p class="quote-total"><span>Предварительно</span><strong>' + cash(q.total) + "</strong></p>" : "") +
+      (typeof q.total === "number" ? '<p class="quote-total flex flex-wrap items-baseline"><span>Предварительно</span><strong>' + cash(q.total) + "</strong></p>" : "") +
       "</div>" +
       dl([
         ["Судно", q.vessel],
@@ -298,13 +298,13 @@ function emptyList(group: Collection | "enquiries", params: URLSearchParams) {
   const action = filtered
     ? link(url(group), leads ? "Показать все заявки" : "Очистить поиск")
     : leads ? "Здесь появятся обращения, отправленные с сайта." : "";
-  return '<div class="empty-list"><h2>' + heading + "</h2>" + (action ? "<p>" + action + "</p>" : "") + "</div>";
+  return '<div class="empty-list py-3 px-0"><h2>' + heading + "</h2>" + (action ? "<p>" + action + "</p>" : "") + "</div>";
 }
 function listFooter(group: Resource, params: URLSearchParams, page: number, limit: number, total: number) {
   const last = Math.ceil(total / limit);
   const u = (n: number) => url(group, { q: params.get("q") ?? "", status: params.get("status") ?? "", limit: String(limit), page: String(n) });
   const count = params.get("q")?.trim() || (group === "enquiries" && params.get("status")) ? "Найдено" : "Всего";
-  if (last < 2) return '<p class="list-count">' + count + " — " + total + "</p>";
+  if (last < 2) return '<p class="pt-2.5 m-0 border-t border-t-rule text-[#506662] text-[13px]">' + count + " — " + total + "</p>";
   return '<nav class="pager" aria-label="Страницы списка">' +
     (page > 1 ? link(u(page - 1), "← Назад") : "") + "<span>" +
     ((page - 1) * limit + 1) + "–" + Math.min(page * limit, total) + " из " + total + "</span>" +
@@ -344,7 +344,7 @@ async function catalog(group: Collection, params: URLSearchParams) {
       '</td><td><span class="badge' + (row.published ? "" : " muted") + '">' +
       (row.published ? "Опубликовано" : "Скрыто") + "</span></td></tr>";
   }).join("");
-  return '<div class="toolbar">' + filters(group, params, rows.length) +
+  return '<div class="toolbar justify-between mb-4.5">' + filters(group, params, rows.length) +
     (group === "vessels" ? link(url("fleet-order"), "Порядок показа", "secondary") : "") +
     (group === "sales" ? link(url("fleet-order", { category: salesCatalog }), "Порядок показа", "secondary") : "") +
     link(url(group, { new: "1" }), collectionCopy[group].add, "primary") + '</div><div class="sheet list-sheet">' +
@@ -361,7 +361,7 @@ function pricingNav(id?: string) {
     ]),
   ];
   return (
-    '<nav class="calc-scopes" aria-label="Категория судна">' +
+    '<nav class="calc-scopes flex flex-wrap gap-1.5 mt-0 mb-3 mx-0" aria-label="Категория судна">' +
     tabs
       .map(
         ([scope, label]) =>
@@ -441,7 +441,7 @@ async function render(
     body =
       (group === "pricing"
         ? pricingNav(id) +
-          '<p class="calc-inheritance">' +
+          '<p class="text-[#435b58] mb-5.5">' +
           (!id
             ? "Эти настройки действуют для категорий, у которых ещё нет своего калькулятора."
             : row.inherited
@@ -473,7 +473,7 @@ async function passwordPage(failure?: Problem) {
     ? '<p>Задайте личный пароль, чтобы открыть панель. Одноразовый код находится в файле <code>' +
       escape(file) + '</code> в каталоге данных на сервере.</p><label>Одноразовый код<input name="setupCode" autocomplete="one-time-code" required></label>'
     : "";
-  return page("password", "Пароль администратора", notice + '<form class="edit password-form" method="post" action="/admin?section=password"><fieldset>' +
+  return page("password", "Пароль администратора", notice + '<form class="edit password-form max-w-[34rem]" method="post" action="/admin?section=password"><fieldset>' +
     '<legend>Смена пароля</legend>' + setup +
     '<label>Текущий пароль<input name="currentPassword" type="password" autocomplete="current-password" required></label>' +
     '<label>Новый пароль<input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="password-length" required></label>' +

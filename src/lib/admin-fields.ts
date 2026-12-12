@@ -346,7 +346,7 @@ export function renderFields(
       (f.required ? " required" : "") +
       (f.range ? ` min="${f.range[0]}" max="${f.range[1]}"` : "") +
       (f.key === "slug" && row.slug ? " readonly" : "");
-    const label = (message ? '<div class="invalid-field">' : "") + "<label>" + escape(f.label);
+    const label = (message ? '<div class="invalid-field grid gap-1 min-w-0 text-[#892f23]">' : "") + "<label>" + escape(f.label);
     const end = message ? `</label><small id="${errorId}">${escape(message)}</small></div>` : "</label>";
     if (f.choices)
       return (
@@ -410,7 +410,7 @@ export function renderFields(
     );
   }
   const index = formSections.length >= 4
-    ? '<div class="edit-tools"><details class="section-jump"><summary>Разделы формы</summary><nav aria-label="Разделы формы">' +
+    ? '<div class="edit-tools"><details class="section-jump min-w-0"><summary>Разделы формы</summary><nav aria-label="Разделы формы">' +
       formSections.map((s) => `<a href="#${s.target}">${escape(s.title)}</a>`).join("") +
       '</nav></details><button type="submit" class="secondary">Сохранить изменения</button></div>'
     : "";

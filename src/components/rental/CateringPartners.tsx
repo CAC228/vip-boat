@@ -25,11 +25,11 @@ export async function CateringPartners({ language }: { language: Language }) {
       {partners.length ? <ul className="cards cards--3">
         {partners.map(partner => {
           const href = localized(language, "/catering/partners/" + partner.slug);
-          return <li key={partner.slug}><article className="partner-preview">
+          return <li key={partner.slug}><article className="partner-preview flex h-full flex-col bg-sand wrap-anywhere">
             {partner.photos[0] && <Link href={href} tabIndex={-1} aria-label={partner.name}>
               <Photo src={partner.photos[0]} />
             </Link>}
-            <div className="partner-preview__body">
+            <div className="partner-preview__body flex flex-1 flex-col items-start">
               <h3>{partner.name}</h3>
               <p>{descriptionTeaser(showcaseText(partner.description, language), language)}</p>
               <Link className="link-arrow" href={href}>{labels.details} →</Link>

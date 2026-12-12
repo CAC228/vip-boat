@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InteriorHeading } from "@/components/rental/InteriorHeading";
-import "./globals.css";
-import "./prototype.css";
+import "./site.css";
 
 const title = "Страница не найдена";
 

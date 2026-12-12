@@ -15,13 +15,13 @@ export function photoOrder(field: "photos" | "interiorPhotos", photos: string[],
     return [[photo, { src, srcset: srcSet }]];
   });
 
-  return '<section class="photo-order" data-photo-order="' + (exterior ? "exterior" : "interior") +
+  return '<section class="photo-order min-w-0" data-photo-order="' + (exterior ? "exterior" : "interior") +
     '" data-photo-previews="' + escape(JSON.stringify(previews)) + '"><div data-photo-order-ui hidden>' +
     '<h3>' + title + '</h3>' +
     (exterior ? '' : '<p class="photo-order-hint">При наведении на карточку показывается первое фото интерьера, которое отличается от обложки.</p>') +
-    '<ol class="photo-order-list" aria-label="' + title + '" role="list"></ol>' +
+    '<ol class="photo-order-list grid gap-[5px] m-0 p-0 list-none" aria-label="' + title + '" role="list"></ol>' +
     '<p class="photo-order-hint" data-photo-empty>Фото пока нет.</p><p class="sr-only" role="status"></p></div>' +
-    '<details class="photo-order-links" open><summary hidden>Ссылки на фото</summary>' + input + '</details></section>';
+    '<details class="photo-order-links mt-1.5" open><summary hidden>Ссылки на фото</summary>' + input + '</details></section>';
 }
 
 export const photoOrderScript = String.raw`
@@ -35,10 +35,10 @@ document.querySelectorAll("[data-photo-order]").forEach(editor => {
   const exteriorField = exterior ? null : editor.parentElement.querySelector('textarea[name="photos"]');
   const previews = new Map(JSON.parse(editor.dataset.photoPreviews));
   const template = document.createElement("template");
-  template.innerHTML = '<li class="photo-order-item"><div class="photo-order-grip" data-photo-grip aria-hidden="true">' +
-    '<span class="photo-order-dots">⠿</span><span class="photo-order-preview"><small>Нет превью</small></span></div>' +
-    '<div class="photo-order-index"><span data-photo-index></span><small data-photo-cover hidden>Обложка</small></div>' +
-    '<div class="photo-order-buttons"><button type="button" class="secondary" data-photo-move="up">↑</button>' +
+  template.innerHTML = '<li class="photo-order-item grid items-center gap-1.5 min-h-[65px] py-1 px-[5px] border border-rule bg-white"><div class="photo-order-grip grid items-center gap-1 text-[#536967] cursor-grab touch-none select-none" data-photo-grip aria-hidden="true">' +
+    '<span class="text-center text-lg">⠿</span><span class="photo-order-preview relative grid place-items-center h-[55px] overflow-hidden rounded-xs bg-paper text-center"><small>Нет превью</small></span></div>' +
+    '<div class="photo-order-index grid content-center"><span data-photo-index></span><small data-photo-cover hidden>Обложка</small></div>' +
+    '<div class="photo-order-buttons flex gap-1"><button type="button" class="secondary" data-photo-move="up">↑</button>' +
     '<button type="button" class="secondary" data-photo-move="down">↓</button></div></li>';
   let gesture;
 
