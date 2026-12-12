@@ -10,22 +10,37 @@ test("the home header keeps the page visible around the white logo plate", async
   const featured = page.locator(".featured");
   await expect(logo).toHaveAttribute("data-cutout-ready", "");
   await expect(header).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.evaluate(() => document.fonts.ready);
   const bar = await header.boundingBox();
-  const plate = await logo.boundingBox();
+  const plate = await logo.evaluate(el => el.getBoundingClientRect().toJSON());
+  const clip = { x: 0, y: 0, width: Math.floor(bar.width), height: Math.floor(bar.height) };
 
   const sampleHeader = async (style) => {
     // В WebKit атрибут шапки меняется раньше, чем отрисуется новый градиент.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const png = await page.screenshot({ style, scale: "css", clip: { x: 0, y: 0, width: Math.floor(bar.width), height: Math.floor(bar.height) } });
+    // У края на полпикселя WebKit при уменьшении снимка подмешивает цвет фона.
+    const png = await page.screenshot({ style, scale: "device", clip });
     const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    return (x, y) => {
-      const offset = (Math.floor(y) * info.width + Math.floor(x)) * 3;
+    const scale = info.width / clip.width;
+    const devicePixel = (x, y) => {
+      const offset = (y * info.width + x) * 3;
       return [...data.subarray(offset, offset + 3)];
     };
+    const pixel = (x, y) => devicePixel(Math.floor(x * scale), Math.floor(y * scale));
+    return { pixel, devicePixel, scale, png };
   };
-  const heroPixel = await sampleHeader();
-  for (const x of [Math.round(plate.x) + 1, Math.round(plate.x + plate.width) - 2]) {
-    expect(Math.min(...heroPixel(x, plate.y + plate.height / 2)), "clean inner edge of the logo").toBeGreaterThan(247);
+  const { devicePixel, scale, png } = await sampleHeader();
+  // Проверяем обе кромки по всей высоте, включая стык белой рамки и SVG.
+  for (const edge of ["left", "right"]) {
+    let minChannel = 255;
+    for (let dx = 1; dx < 3 * scale; dx++) {
+      const x = edge === "left" ? Math.ceil(plate.left * scale) + dx : Math.floor(plate.right * scale) - 1 - dx;
+      for (let y = Math.ceil(plate.top * scale) + 1; y < Math.floor(plate.bottom * scale) - 1; y++) {
+        minChannel = Math.min(minChannel, ...devicePixel(x, y));
+      }
+    }
+    if (minChannel <= 247) await test.info().attach("header", { body: png, contentType: "image/png" });
+    expect(minChannel, `clean inner edge of the logo (${edge})`).toBeGreaterThan(247);
   }
 
   const intro = page.locator(".manifesto");
@@ -33,8 +48,8 @@ test("the home header keeps the page visible around the white logo plate", async
   await expect(header).toHaveAttribute("data-past-hero", "");
   // Край фото над плашкой должен выглядеть так же, как при скрытой шапке.
   const checkBackground = async () => {
-    const pixel = await sampleHeader();
-    const pagePixel = await sampleHeader(".header { opacity: 0 !important }");
+    const { pixel } = await sampleHeader();
+    const { pixel: pagePixel } = await sampleHeader(".header { opacity: 0 !important }");
     for (const fraction of [0.2, 0.5, 0.8]) {
       const x = plate.x + plate.width * fraction;
       for (const y of [plate.y / 2, plate.y + plate.height + plate.y / 2]) {
