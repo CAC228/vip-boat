@@ -139,6 +139,7 @@ section[id], footer[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 .estimate__choices label { display: flex; gap: 6px; align-items: flex-start; padding: 8px; border: 1px solid #9daba7; cursor: pointer; font-size: 14px; }
 .estimate__choices label:has(:checked) { border-color: var(--accent); background: #ebf4f4; }
 .estimate__choices input { flex: 0 0 auto; margin: 4px 0 0; }
+.estimate small { font-size: max(.75rem, .86em); }
 .estimate__choices small { display: block; color: var(--ink-soft); line-height: 1.4; }
 .estimate__validation { margin-top: 10px; color: #8e3027; font-size: 14px; }
 .estimate__validation button { min-height: 44px; padding: 4px 0; background: transparent; border: 0; }

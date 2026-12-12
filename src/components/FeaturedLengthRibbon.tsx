@@ -126,7 +126,7 @@ export const FeaturedLengthRibbon = forwardRef<LengthRibbonHandle, Props>(functi
                   data-distance={Math.min(3, Math.round(distance))}
                   data-selected={!behind && step === centre ? "" : undefined}
                   onClick={behind ? undefined : () => onSelect(step)}>
-                  {lengths[index]} <tspan className="featured__unit">м</tspan>
+                  {lengths[index]}<tspan className="featured__unit"> м</tspan>
                 </text>
                 <path className="featured__ribbon-tick" d="M 0 5 v 5" />
               </g>
