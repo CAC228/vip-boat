@@ -81,7 +81,7 @@ export async function changePassword(currentPassword: string, next: string, conf
   }
 }
 
-export async function authorize(request: Request, allowInitial = false) {
+export async function authenticateAdmin(request: Request, allowInitial = false) {
   const challenge = () => Response.json({ error: "Требуется вход." }, {
     status: 401, headers: { ...privateHeaders, "WWW-Authenticate": 'Basic realm="Vip Boat", charset="UTF-8"' },
   });
@@ -90,17 +90,27 @@ export async function authorize(request: Request, allowInitial = false) {
   const supplied = Buffer.from(auth.slice(6), "base64").toString("utf8");
   if (!supplied.startsWith("admin:")) return challenge();
   try {
-    const { value } = await current();
+    const { value, revision } = await current();
     if (!await matches(supplied.slice(6), value)) return challenge();
     if (value.setupId && !allowInitial) {
       if (new URL(request.url).pathname === "/admin")
         return new Response(null, { status: 303, headers: { ...privateHeaders, Location: "/admin?section=password" } });
       return Response.json({ error: "Задайте личный пароль в разделе «Пароль»." }, { status: 403, headers: privateHeaders });
     }
+    return { revision };
   } catch (error) {
     console.error("VIP Boat authentication storage unavailable", (error as NodeJS.ErrnoException).code);
     return Response.json({ error: "Хранилище временно недоступно." }, { status: 503, headers: privateHeaders });
   }
+}
+
+export async function authorize(request: Request, allowInitial = false) {
+  const result = await authenticateAdmin(request, allowInitial);
+  if (result instanceof Response) return result;
+}
+
+export async function adminRevision() {
+  return (await record<Credential>(passwordKey))?.revision;
 }
 
 export function sameOrigin(request: Request) {

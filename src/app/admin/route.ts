@@ -1,4 +1,8 @@
 import { assetLibrary, uploadPanel, uploadScript } from "@/lib/admin-assets";
+import { fleetOrderPanel, fleetOrderScript, submitFleetOrder } from "@/lib/admin-fleet-order";
+import { salesCatalog } from "@/lib/fleet-order";
+import { adminChatScript, chatPanel, submitChatPrompt } from "@/lib/admin-chat";
+import { chatSocketPolicy } from "@/lib/chat-ticket";
 import { seoLink, seoPanel, saveSeoForm } from "@/lib/admin-seo";
 import { createHash } from "node:crypto";
 import { authorize, changePassword, sameOrigin, setupFile } from "@/lib/admin-auth";
@@ -23,6 +27,7 @@ import { statuses, type Lead } from "@/lib/admin-schema";
 import { editorScript, escape, InvalidInput } from "@/lib/admin-layout";
 import { editorValidation, renderFields, parseFields, stamp } from "@/lib/admin-fields";
 import { serviceScript } from "@/lib/admin-calculators";
+import { photoOrderScript } from "@/lib/admin-photo-order";
 import { vesselRatesScript } from "@/lib/admin-vessel-rates";
 import { calculatorFor } from "@/lib/calculator-settings";
 import { fleetSections, fleetSectionCopy, isFleetSection, type FleetSection } from "@/data/rental";
@@ -35,6 +40,9 @@ const script =
   serviceScript +
   vesselRatesScript +
   uploadScript +
+  fleetOrderScript +
+  adminChatScript +
+  photoOrderScript +
   '\ndocument.addEventListener("change", e => { if (e.target.name !== "section") return; document.querySelectorAll("[data-tags]").forEach(el => { el.hidden = el.dataset.tags !== e.target.value; el.querySelectorAll("input").forEach(i => { i.disabled = el.hidden; }); }); });';
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
@@ -47,7 +55,7 @@ const headers = {
     createHash("sha256").update(script).digest("base64") +
     "'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
 };
-const panelLabels = { ...groups, password: "Пароль", seo: "SEO страниц" };
+const panelLabels = { ...groups, password: "Пароль", seo: "SEO страниц", "fleet-order": "Порядок судов", chat: "Чаты" };
 type PanelSection = keyof typeof panelLabels;
 function url(section: PanelSection, params: Record<string, string> = {}) {
   return "/admin?" + new URLSearchParams({ section, ...params });
@@ -55,12 +63,17 @@ function url(section: PanelSection, params: Record<string, string> = {}) {
 const link = (href: string, label: string, css = "") =>
   '<a class="' + css + '" href="' + escape(href) + '">' + escape(label) + "</a>";
 const navSections = [
-  ["Работа", ["enquiries", "vessels", "sales", "pricing"]],
+  ["Работа", ["enquiries", "chat", "vessels", "fleet-order", "sales", "pricing"]],
   ["Программы", ["routes", "events", "cruises", "catering", "partners"]],
   ["Сайт", ["site", "landing", "media", "seo"]],
   ["Учётная запись", ["password"]],
 ] as const;
-function page(group: PanelSection, title: string, content: string, status = 200, beforeTitle = "") {
+function page(group: PanelSection, title: string, content: string, status = 200, beforeTitle = "",
+  options: { socketOrigin?: string; photoEditor?: boolean } = {},
+) {
+  let policy = headers["Content-Security-Policy"];
+  if (options.socketOrigin) policy = policy.replace("connect-src 'self'", "connect-src 'self' " + options.socketOrigin);
+  if (options.photoEditor) policy = policy.replace("img-src 'self' blob:;", "img-src 'self' blob: https:;");
   const links = navSections
     .map(
       ([label, keys]) =>
@@ -104,7 +117,7 @@ function page(group: PanelSection, title: string, content: string, status = 200,
       "</main></div><script>" +
       script +
       "</script></body></html>",
-    { status, headers },
+    { status, headers: { ...headers, "Content-Security-Policy": policy } },
   );
 }
 const cash = (n: unknown) =>
@@ -332,6 +345,8 @@ async function catalog(group: Collection, params: URLSearchParams) {
       (row.published ? "Опубликовано" : "Скрыто") + "</span></td></tr>";
   }).join("");
   return '<div class="toolbar">' + filters(group, params, rows.length) +
+    (group === "vessels" ? link(url("fleet-order"), "Порядок показа", "secondary") : "") +
+    (group === "sales" ? link(url("fleet-order", { category: salesCatalog }), "Порядок показа", "secondary") : "") +
     link(url(group, { new: "1" }), collectionCopy[group].add, "primary") + '</div><div class="sheet list-sheet">' +
     (entries ? recordTable(groups[group], ["Название", group === "vessels" ? "Категория и тариф" : "Адрес карточки", "Публикация"], entries) +
       listFooter(group, params, page, limit, rows.length) : emptyList(group, params)) + "</div>";
@@ -449,7 +464,7 @@ async function render(
       (single ? "" : link(url(group), "К списку")) +
       "</div></form></section>";
   } else body = await catalog(group, params);
-  return page(group, title, notice + body, failure?.status, beforeTitle);
+  return page(group, title, notice + body, failure?.status, beforeTitle, { photoEditor: group === "vessels" && Boolean(id || create) });
 }
 async function passwordPage(failure?: Problem) {
   const file = await setupFile();
@@ -473,6 +488,11 @@ export async function GET(request: Request) {
   const denied = await authorize(request, password);
   if (denied) return denied;
   try {
+    if (params.get("section") === "chat") {
+      const current = await chatPanel(params);
+      return page("chat", current.title, current.body, 200, "", { socketOrigin: chatSocketPolicy(request) });
+    }
+    if (params.get("section") === "fleet-order") return page("fleet-order", "Порядок судов", await fleetOrderPanel(params));
     if (params.get("section") === "seo") {
       const panel = await seoPanel(params);
       return page("seo", panel.title, panel.html, panel.status);
@@ -490,6 +510,25 @@ export async function POST(request: Request) {
   if (denied) return denied;
   if (!sameOrigin(request)) return new Response(null, { status: 403, headers });
   const params = new URL(request.url).searchParams;
+  if (params.get("section") === "chat" && params.get("prompt") === "1") {
+    try {
+      const location = await submitChatPrompt(request);
+      return new Response(null, { status: 303, headers: { ...headers, Location: location } });
+    } catch (error) {
+      const f = problem(error);
+      const current = await chatPanel(params, f.message);
+      return page("chat", current.title, current.body, f.status);
+    }
+  }
+  if (params.get("section") === "fleet-order") {
+    try {
+      const location = await submitFleetOrder(request, params);
+      return new Response(null, { status: 303, headers: { ...headers, Location: location } });
+    } catch (error) {
+      const f = problem(error);
+      return page("fleet-order", "Порядок судов", '<p class="error" role="alert">' + escape(f.message) + '</p>' + await fleetOrderPanel(params).catch(() => ""), f.status);
+    }
+  }
   if (params.get("section") === "seo") {
     try {
       const result = await saveSeoForm(request, params);
