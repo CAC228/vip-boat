@@ -1,17 +1,18 @@
 const { Client } = require("pg");
+const { connection, inspect, diagnostic } = require("./database.cjs");
 
+const info = { stage: "configuration", started: Date.now() };
 async function check() {
-  if (!process.env.DATABASE_URL && !process.env.PGHOST) throw new Error("Missing database configuration");
-  const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 10000 });
+  const client = new Client({ ...connection(), connectionTimeoutMillis: 10000 });
+  info.stage = "connect";
   await client.connect();
   try {
-    const { rows } = await client.query(`SELECT has_schema_privilege(current_schema(), 'USAGE')
-      AND has_schema_privilege(current_schema(), 'CREATE') AS ready`);
-    if (!rows[0].ready) throw new Error("Missing schema permissions");
-    console.log("VIP Boat PostgreSQL is ready.");
+    await inspect(client, info);
+    info.stage = "checked";
+    console.log("VIP Boat PostgreSQL preflight", JSON.stringify(diagnostic(info)));
   } finally { await client.end(); }
 }
 check().catch(error => {
-  console.error("VIP Boat requires PostgreSQL connectivity and schema permissions.", error.code || "");
+  console.error("VIP Boat PostgreSQL preflight failed", JSON.stringify(diagnostic(info, error)));
   process.exitCode = 1;
 });

@@ -34,7 +34,7 @@ RUN addgroup --system --gid 1001 nodejs \
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/scripts/check-postgres.cjs ./scripts/check-postgres.cjs
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/check-postgres.cjs /app/scripts/database.cjs ./scripts/
 
 # Если используешь public:
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public

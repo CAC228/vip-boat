@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import pg, { type Pool, type PoolClient } from "pg";
+import database, { type StorageInfo } from "../../scripts/database.cjs";
 import { migrate } from "./postgres-migration.ts";
 
 export class Conflict extends Error {
@@ -11,16 +12,17 @@ const shared = globalThis as typeof globalThis & { vipBoatPostgres?: { pool: Poo
 
 export function openStore(): Promise<Pool> {
   if (shared.vipBoatPostgres) return shared.vipBoatPostgres.ready;
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString && !process.env.PGHOST) throw new Error("Set DATABASE_URL or PGHOST for Vip Boat PostgreSQL");
-  const pool = new pg.Pool({ connectionString, max: 8, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
+  const info: StorageInfo = { stage: "connect", started: Date.now() };
+  const pool = new pg.Pool({ ...database.connection(), max: 8, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
   pool.on("error", (e: NodeJS.ErrnoException) => console.error("VIP Boat PostgreSQL connection error", e.code));
   const ready = pool.connect().then(async client => {
-    try { await migrate(client, resolve(process.env.VIP_BOAT_DATA_DIR || "data")); }
+    try { await migrate(client, resolve(process.env.VIP_BOAT_DATA_DIR || "data"), info); }
     finally { client.release(); }
+    console.info("VIP Boat storage (rollback)", JSON.stringify(database.diagnostic({ ...info, stage: "ready" })));
     return pool;
   }).catch(async error => {
     if (shared.vipBoatPostgres?.pool === pool) delete shared.vipBoatPostgres;
+    console.error("VIP Boat storage initialization failed", JSON.stringify(database.diagnostic(info, error)));
     await pool.end();
     throw error;
   });
@@ -135,7 +137,7 @@ export async function claimDelivery(channels: string[], now = Date.now()) {
   const db = await openStore();
   const result = await db.query<{ lead: string; channel: string; token: string; attempts: number }>(`
     WITH next AS (SELECT lead,channel FROM vip_boat_deliveries WHERE state IN ('pending','sending')
-      AND channel=ANY($1::text[]) AND due <= $2 ORDER BY due, lead, channel LIMIT 1 FOR UPDATE SKIP LOCKED)
+      AND lead NOT LIKE 'chat/%' AND channel=ANY($1::text[]) AND due <= $2 ORDER BY due, lead, channel LIMIT 1 FOR UPDATE SKIP LOCKED)
     UPDATE vip_boat_deliveries d SET state='sending',token=$3,due=$4,attempts=d.attempts+1
     FROM next WHERE d.lead=next.lead AND d.channel=next.channel RETURNING d.lead,d.channel,d.token,d.attempts`,
     [channels, now, randomUUID(), now + 120000]);

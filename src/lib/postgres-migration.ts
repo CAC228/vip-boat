@@ -1,3 +1,4 @@
+import database, { type StorageInfo } from "../../scripts/database.cjs";
 import type { PoolClient } from "pg";
 import { constants } from "node:fs";
 import { access, mkdir, readFile, readdir } from "node:fs/promises";
@@ -95,16 +96,19 @@ async function importLegacy(client: PoolClient, root: string) {
   return 0;
 }
 
-export async function migrate(client: PoolClient, root: string) {
+export async function migrate(client: PoolClient, root: string, info: StorageInfo) {
+  info.stage = "data-volume";
   await mkdir(root, { recursive: true, mode: 0o700 });
   await access(root, constants.R_OK | constants.W_OK | constants.X_OK);
+  info.stage = "migration-lock";
   await client.query("BEGIN");
   try {
     await client.query("SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema() || '/vip-boat'))");
+    // Chat migrations 4-6 are additive. Keep their history and pending work intact.
+    await database.inspect(client, info);
+    const version = info.version!;
+    info.stage = "legacy-migrations";
     await client.query("CREATE TABLE IF NOT EXISTS vip_boat_migrations (version integer PRIMARY KEY)");
-    const versions = await client.query<{ version: number }>("SELECT version FROM vip_boat_migrations ORDER BY version DESC LIMIT 1");
-    const version = versions.rows[0]?.version ?? 0;
-    if (version > 3) throw new Error("Unsupported Vip Boat PostgreSQL version");
     if (version === 0) {
       await client.query(`CREATE TABLE vip_boat_records (
         key text COLLATE "C" PRIMARY KEY, payload jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0)
@@ -144,6 +148,7 @@ export async function migrate(client: PoolClient, root: string) {
       await restoreVesselMedia(client);
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (3)");
     }
+    info.stage = "catalog-index";
     const index = await client.query("SELECT payload FROM vip_boat_records WHERE key='index/catalog-media'");
     if (index.rows[0]?.payload !== catalogLibrary.digest) {
       await client.query("DELETE FROM vip_boat_catalog_media");
@@ -153,6 +158,7 @@ export async function migrate(client: PoolClient, root: string) {
         ON CONFLICT (key) DO UPDATE SET payload=EXCLUDED.payload, revision=vip_boat_records.revision+1`, [catalogLibrary.digest]);
     }
     await client.query("COMMIT");
+    info.version = Math.max(version, 3);
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
