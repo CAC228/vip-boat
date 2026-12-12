@@ -48,3 +48,79 @@ test("the visible cross stays centred in the chat and other dialog buttons", asy
   await page.locator("button[aria-controls='estimate-drawer']").click();
   await checkClose("#estimate-drawer");
 });
+
+test("the floating chat leaves the page scrollable and the site menu usable", async ({ page, isMobile }) => {
+  await page.goto("/");
+  const launcher = page.locator(".visitor-chat-launcher");
+  const chat = page.locator("#visitor-chat[open]");
+  const menu = page.locator("#site-menu");
+  const burger = page.locator(".burger");
+  const draft = "Подберите яхту на 6 гостей";
+  await launcher.click();
+  await expect(chat.getByRole("checkbox")).toBeVisible();
+  expect(await chat.evaluate(el => el.matches(":modal"))).toBe(false);
+  await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
+  await chat.getByRole("textbox").fill(draft);
+  await chat.getByRole("checkbox").check();
+
+  if (!isMobile) {
+    const position = await chat.boundingBox();
+    await page.mouse.move(80, 260);
+    await page.mouse.wheel(0, 460);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    expect(await chat.boundingBox()).toEqual(position);
+  }
+  await burger.click();
+  await expect(menu).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("overflow-y", "hidden");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(chat).toBeVisible();
+  await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
+
+  await burger.click();
+  await menu.locator('a[href="/arenda-yachty"]').first().click();
+  await expect(page).toHaveURL(/\/arenda-yachty$/);
+  await expect(chat.getByRole("checkbox")).toBeChecked();
+  const input = chat.getByRole("textbox");
+  await expect(input).toHaveValue(draft);
+  await input.press("Escape");
+  await expect(chat).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+  await launcher.click();
+  await expect(chat.getByRole("textbox")).toHaveValue(draft);
+  await expect(chat.getByRole("checkbox")).toBeChecked();
+});
+
+test("chat keeps consent, the draft and the send button usable when a phone rotates", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Чат", exact: true }).click();
+  const chat = page.locator("#visitor-chat[open]");
+  const consent = chat.getByRole("checkbox");
+  const message = chat.getByRole("textbox", { name: "Сообщение" });
+  const send = chat.getByRole("button", { name: "Отправить" });
+  await expect(consent).toBeVisible();
+  await message.fill("Подберите яхту на 6 гостей");
+
+  for (const [width, height] of [[568, 320], [844, 390], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator(".burger").click({ trial: true });
+    await expect(async () => {
+      const intro = await chat.locator(".visitor-chat__intro").boundingBox();
+      const form = await chat.locator("form").boundingBox();
+      const panel = await chat.boundingBox();
+      const submit = await send.boundingBox();
+      expect(intro.height).toBeGreaterThan(60);
+      expect(intro.y + intro.height).toBeLessThanOrEqual(form.y + 1);
+      expect(submit.y + submit.height).toBeLessThanOrEqual(Math.min(panel.y + panel.height, height));
+      expect(await chat.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 2000 });
+    if (width === 568) await consent.click();
+    await expect(consent).toBeChecked();
+    await expect(message).toHaveValue("Подберите яхту на 6 гостей");
+    await send.click({ trial: true });
+  }
+  await chat.getByRole("button", { name: "Закрыть" }).click();
+  await expect(chat).toHaveCount(0);
+});

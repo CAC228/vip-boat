@@ -37,18 +37,20 @@ export async function mockGigaChat() {
   } };
 }
 
-export function assertChatContext(mock, last, prompt, guests, vessel = { path: "/arenda-yachty/meridian-381", guests: 11 }) {
+export function assertChatContext(mock, last, prompt, guests, vessel = { path: "/arenda-yachty/meridian-381", name: "Яхта Meridian 381", guests: 11 }) {
   const system = mock.calls.find(call => call.last === last)?.messages[0];
   assert.equal(system?.role, "system");
   assert.ok(system.content.startsWith(prompt));
-  assert.match(system.content, /Meridian 381/i);
   assert.match(system.content, /Санкт-Петербург/);
   assert.match(system.content, /Сервировка/);
   const records = JSON.parse(system.content.slice(system.content.lastIndexOf("\n") + 1));
   assert.equal(records.requestedGuests, guests);
   assert.equal(records.page, vessel.path);
   assert.equal(records.askedVessel.path, vessel.path);
+  assert.equal(records.askedVessel.name, vessel.name);
   assert.equal(records.askedVessel.guests, vessel.guests);
   assert.ok(records.details.length > 0 && records.details.every(vessel => vessel.guests >= guests));
+  assert.ok(records.catalog.every(category => !category.vessels), "do not send unfiltered vessel names alongside ranked results");
   assert.match(records.booking, /Рассчитать аренду.*Продолжить к заявке/);
+  return records;
 }

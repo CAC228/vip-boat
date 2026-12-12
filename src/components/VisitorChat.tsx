@@ -152,11 +152,16 @@ export function VisitorChat({ language }: { language: Language }) {
   }
 
   return <>
-    <button className="visitor-chat-launcher" type="button" ref={launcher} aria-haspopup="dialog" aria-controls="visitor-chat"
-      onClick={() => { setError(""); setOpen(true); panel.current?.showModal(); }}>
+    <button className="visitor-chat-launcher" type="button" ref={launcher} aria-haspopup="dialog" aria-controls="visitor-chat" aria-expanded={open}
+      onClick={() => { setError(""); setOpen(true); panel.current?.show(); }}>
       <span className="visitor-chat-icon" aria-hidden="true" />{copy.open}
     </button>
     <dialog className="visitor-chat" id="visitor-chat" ref={panel} aria-labelledby="visitor-chat-title"
+      onKeyDown={event => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented) return;
+        event.preventDefault();
+        event.currentTarget.close();
+      }}
       onClose={() => { setOpen(false); launcher.current?.focus({ preventScroll: true }); }}>
       <header className="visitor-chat__head">
         <div><h2 id="visitor-chat-title">{copy.title}</h2><p aria-live="polite">

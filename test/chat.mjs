@@ -142,7 +142,11 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     await admin.getByRole("button", { name: "Вернуть ИИ" }).click();
     await expect(admin.getByText("Диалог ведёт ИИ")).toBeVisible();
     await expect(draft).toBeVisible();
-    assertChatContext(provider, latest, prompt, 25, { path: currentPage, guests: 10 });
+    const selection = assertChatContext(provider, latest, prompt, 25, { path: currentPage, name: "Яхта Jocore A", guests: 10 });
+    const history = provider.calls.find(call => call.last === latest).messages;
+    assert.ok(history.some(message => message.role === "user" && message.content === first));
+    assert.equal(selection.details[0].path, "/arenda-teplohoda/odissey");
+    assert.equal(selection.details[0].guests, 25);
     const pending = await details();
     assert.equal(pending.source, "/arenda-yachty/meridian-381");
     assert.ok(pending.draft.sendAt - pending.now > 3500 && pending.draft.sendAt - pending.now <= 7000);
