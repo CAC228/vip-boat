@@ -12,23 +12,23 @@ type ChatFrame =
   | { type: "error"; requestId?: string; error: string };
 const labels = {
   ru: { open: "Чат", title: "Чат Vip Boat", intro: "Поможем подобрать судно, маршрут и услуги для вашей прогулки.",
-    disclosure: "В чате может отвечать ИИ. Менеджер видит переписку.", consent: "Я согласен на обработку данных и ознакомился с политикой конфиденциальности.",
+    consent: "Я согласен на обработку данных и ознакомился с политикой конфиденциальности.",
     privacy: "Политика", data: "Согласие", text: "Сообщение", placeholder: "Напишите ваш вопрос", send: "Отправить", sending: "Отправляем…",
     connecting: "Подключаем чат…", error: "Не удалось связаться с чатом. Попробуйте ещё раз.", retry: "Повторить",
-    status: { new: "Подбор аренды", ai: "ИИ-консультант", working: "ИИ готовит ответ…", manager: "Ответит менеджер" },
-    role: { visitor: "Вы", ai: "ИИ-консультант", manager: "Менеджер" } },
+    waiting: "Ожидание ответа", status: { new: "Подбор аренды", manager: "Ответит менеджер" },
+    role: { visitor: "Вы", manager: "Менеджер" } },
   en: { open: "Chat", title: "Vip Boat chat", intro: "We can help you choose a vessel, route and extras for your charter.",
-    disclosure: "AI can reply in this chat. Our team can see the conversation.", consent: "I consent to data processing and have read the privacy policy.",
+    consent: "I consent to data processing and have read the privacy policy.",
     privacy: "Privacy policy", data: "Consent", text: "Message", placeholder: "Write your question", send: "Send", sending: "Sending…",
     connecting: "Connecting…", error: "Chat is unavailable. Please try again.", retry: "Retry",
-    status: { new: "Charter enquiries", ai: "AI assistant", working: "The assistant is preparing a reply…", manager: "A manager will reply" },
-    role: { visitor: "You", ai: "AI assistant", manager: "Manager" } },
+    waiting: "Waiting for a reply", status: { new: "Charter enquiries", manager: "A manager will reply" },
+    role: { visitor: "You", manager: "Manager" } },
   zh: { open: "咨询", title: "Vip Boat 在线咨询", intro: "我们可以帮您选择船只、路线和租船服务。",
-    disclosure: "聊天中可能有 AI 回复。工作人员可以查看对话。", consent: "我同意处理个人数据并已阅读隐私政策。",
+    consent: "我同意处理个人数据并已阅读隐私政策。",
     privacy: "隐私政策", data: "数据同意", text: "消息", placeholder: "请输入您的问题", send: "发送", sending: "发送中…",
     connecting: "正在连接…", error: "暂时无法连接，请重试。", retry: "重试",
-    status: { new: "租船咨询", ai: "AI 顾问", working: "AI 正在准备回复…", manager: "工作人员将回复" },
-    role: { visitor: "您", ai: "AI 顾问", manager: "工作人员" } },
+    waiting: "等待回复", status: { new: "租船咨询", manager: "工作人员将回复" },
+    role: { visitor: "您", manager: "工作人员" } },
 };
 
 export function VisitorChat({ language }: { language: Language }) {
@@ -130,11 +130,14 @@ export function VisitorChat({ language }: { language: Language }) {
     };
   }, [open, attempt, copy.error, language]);
 
+  const status = !connected || !conversation ? copy.connecting
+    : conversation.status === "new" || conversation.status === "manager" ? copy.status[conversation.status] : null;
+  const waiting = connected && conversation?.status === "working";
   const last = conversation?.messages.at(-1)?.id;
   useEffect(() => {
     const list = thread.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [last, open]);
+  }, [last, open, waiting]);
 
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -152,9 +155,9 @@ export function VisitorChat({ language }: { language: Language }) {
   }
 
   return <>
-    <button className="visitor-chat-launcher" type="button" ref={launcher} aria-haspopup="dialog" aria-controls="visitor-chat" aria-expanded={open}
+    <button className="visitor-chat-launcher" type="button" ref={launcher} aria-label={copy.open} aria-haspopup="dialog" aria-controls="visitor-chat" aria-expanded={open}
       onClick={() => { setError(""); setOpen(true); panel.current?.show(); }}>
-      <span className="visitor-chat-icon" aria-hidden="true" />{copy.open}
+      <span className="visitor-chat-icon" aria-hidden="true" /><span className="visitor-chat-label">{copy.open}</span>
     </button>
     <dialog className="visitor-chat" id="visitor-chat" ref={panel} aria-labelledby="visitor-chat-title"
       onKeyDown={event => {
@@ -164,14 +167,16 @@ export function VisitorChat({ language }: { language: Language }) {
       }}
       onClose={() => { setOpen(false); launcher.current?.focus({ preventScroll: true }); }}>
       <header className="visitor-chat__head">
-        <div><h2 id="visitor-chat-title">{copy.title}</h2><p aria-live="polite">
-          {conversation && connected ? copy.status[conversation.status] : copy.connecting}</p></div>
+        <div><h2 id="visitor-chat-title">{copy.title}</h2>
+          {status && <p aria-live="polite">{status}</p>}</div>
         <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={() => panel.current?.close()} />
       </header>
       {conversation?.messages.length ? <ol className="visitor-chat__messages" ref={thread} aria-live="polite" aria-relevant="additions">
-        {conversation.messages.map(message => <li key={message.id} data-author={message.role}><strong>{copy.role[message.role]}</strong>
+        {conversation.messages.map(message => <li key={message.id} data-author={message.role}>
+          {message.role !== "ai" && <strong>{copy.role[message.role]}</strong>}
           <p>{message.body}</p></li>)}
-      </ol> : <div className="visitor-chat__intro"><p>{copy.intro}</p><p>{copy.disclosure}</p></div>}
+        {waiting && <li className="visitor-chat__waiting" aria-label={copy.waiting}><span /><span /><span /></li>}
+      </ol> : <p className="visitor-chat__intro">{copy.intro}</p>}
       <form className="visitor-chat__form" onSubmit={send}>
         {conversation?.status === "new" && <div className="visitor-chat__privacy">
           <label><input type="checkbox" checked={accepted} required onChange={event => setAccepted(event.target.checked)} />{copy.consent}</label>

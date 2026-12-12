@@ -11,6 +11,7 @@ import database from "../scripts/database.cjs";
 import { testDatabase } from "./postgres.mjs";
 import { moscowCruiseMedia } from "../src/data/showcase.ts";
 import repair from "../src/data/gallery-repair-v3.json" with { type: "json" };
+import library from "../src/data/catalog-library.json" with { type: "json" };
 import { openStore, closeStore, record, saveRecord, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
 import { adminChange, chatList, claimDraft, resolveDraft, sendReviewedDrafts, visitorSend } from "../src/lib/chat-store.ts";
 import { issuePromptTicket, takePromptTicket } from "../src/lib/chat-ticket.ts";
@@ -33,6 +34,86 @@ async function isolated(t) {
 }
 
 const deploy = () => promisify(execFile)(process.execPath, ["scripts/deploy-database.cjs"], { windowsHide: true });
+
+test("SQLite batches roll back on a damaged late row, then two servers import one read-only snapshot", async t => {
+  const { directory, db } = await isolated(t);
+  const path = join(directory, "vip-boat.sqlite");
+  const source = new DatabaseSync(path);
+  const due = 9007199254740993n;
+  try {
+    source.exec(`PRAGMA user_version=2;
+      CREATE TABLE records(key TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER NOT NULL);
+      CREATE TABLE deliveries(lead TEXT,channel TEXT,state TEXT,attempts INTEGER,due INTEGER,token TEXT);`);
+    const record = source.prepare("INSERT INTO records VALUES (?,?,7)");
+    const delivery = source.prepare("INSERT INTO deliveries VALUES (?, 'email', 'pending', 1, ?, NULL)");
+    source.exec("BEGIN");
+    for (let i = 0; i < 501; i++) {
+      record.run("leads/" + i, JSON.stringify({ id: String(i), name: "Катер " + i }));
+      delivery.run(String(i), due);
+    }
+    record.run("zz", "{");
+    source.exec("COMMIT");
+  } finally { source.close(); }
+  await deploy();
+  await assert.rejects(openStore(), SyntaxError);
+  for (const table of ["vip_boat_records", "vip_boat_deliveries", "vip_boat_migrations", "vip_boat_catalog_media"]) {
+    assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM " + table)).rows[0].n, 0);
+  }
+  const repair = new DatabaseSync(path);
+  try { repair.exec("UPDATE records SET payload='null' WHERE key='zz'"); }
+  finally { repair.close(); }
+  const initial = await readFile(path);
+  const start = () => promisify(execFile)(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e",
+    'import { openStore, closeStore } from "./src/lib/store.ts"; await openStore(); await closeStore();'], { windowsHide: true });
+  await Promise.all([start(), start()]);
+  const client = await openStore();
+  assert.equal(await client.leadSearch.count(), 501);
+  assert.equal(await client.delivery.count(), 501);
+  assert.equal((await client.delivery.findFirstOrThrow()).due, due);
+  assert.deepEqual(await record("leads/500"), { value: { id: "500", name: "Катер 500" }, revision: 7 });
+  assert.deepEqual(await record("zz"), { value: null, revision: 7 });
+  assert.equal(await client.legacyMigration.count(), 6);
+  assert.deepEqual(await readFile(path), initial);
+});
+
+test("a future or incomplete SQLite volume never falls through to stale JSON", async t => {
+  const { directory } = await isolated(t);
+  await writeFile(join(directory, "media.json"), '{"title":"stale"}');
+  for (const [version, code] of [[3, "DB_LEGACY"], [1, "DB_LEGACY_INCOMPLETE"]]) {
+    const source = new DatabaseSync(join(directory, "vip-boat.sqlite"));
+    try { source.exec("PRAGMA user_version=" + version); }
+    finally { source.close(); }
+    await assert.rejects(openStore(), { code });
+  }
+});
+
+test("a late catalog error preserves the previous index and digest, retry replaces them only once", async t => {
+  const { db } = await isolated(t);
+  const client = await openStore();
+  const key = "index/catalog-media";
+  const first = await record(key);
+  assert.deepEqual(first, { value: library.digest, revision: 1 });
+  await saveRecord(key, "old", first.revision);
+  await client.catalogMedia.deleteMany();
+  const previous = { ...library.assets[0], url: "/previous.webp" };
+  await client.catalogMedia.create({ data: previous });
+  await closeStore();
+  const last = library.assets.at(-1);
+  await db.pool.query(`CREATE FUNCTION refuse_last_asset() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF NEW.url=TG_ARGV[0] THEN RAISE EXCEPTION 'fixture failure'; END IF; RETURN NEW; END $$;
+    CREATE TRIGGER reject_asset BEFORE INSERT ON vip_boat_catalog_media
+    FOR EACH ROW EXECUTE FUNCTION refuse_last_asset('${last.url.replaceAll("'", "''")}')`);
+  await assert.rejects(openStore(), /fixture failure/);
+  assert.deepEqual((await db.pool.query("SELECT * FROM vip_boat_catalog_media")).rows, [previous]);
+  assert.deepEqual((await db.pool.query("SELECT payload,revision FROM vip_boat_records WHERE key=$1", [key])).rows, [{ payload: "old", revision: 2 }]);
+  await db.pool.query("DROP TRIGGER reject_asset ON vip_boat_catalog_media");
+  const repaired = await openStore();
+  assert.equal(await repaired.catalogMedia.count(), library.assets.length);
+  assert.deepEqual(await repaired.catalogMedia.findUnique({ where: { url: last.url } }), last);
+  assert.deepEqual(await record(key), { value: library.digest, revision: 3 });
+  await closeStore();
+  assert.deepEqual(await record(key), { value: library.digest, revision: 3 });
+});
 
 test("the admin views upgrade a Prisma installation without changing existing leads", async t => {
   const { db } = await isolated(t);

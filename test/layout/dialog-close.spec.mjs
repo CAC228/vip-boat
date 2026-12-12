@@ -58,6 +58,8 @@ test("the floating chat leaves the page scrollable and the site menu usable", as
   const draft = "Подберите яхту на 6 гостей";
   await launcher.click();
   await expect(chat.getByRole("checkbox")).toBeVisible();
+  await expect(chat.locator(".visitor-chat__intro")).toHaveText("Поможем подобрать судно, маршрут и услуги для вашей прогулки.");
+  await expect(page.locator('footer a[href="/ai-content-agreement"]')).toHaveCount(0);
   expect(await chat.evaluate(el => el.matches(":modal"))).toBe(false);
   await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
   await chat.getByRole("textbox").fill(draft);
@@ -90,6 +92,34 @@ test("the floating chat leaves the page scrollable and the site menu usable", as
   await launcher.click();
   await expect(chat.getByRole("textbox")).toHaveValue(draft);
   await expect(chat.getByRole("checkbox")).toBeChecked();
+});
+
+test("the chat preserves a draft when reconnecting on a short screen", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  let unavailable = true;
+  await page.route("**/api/v1/chat?socket=1", route => unavailable ? route.fulfill({ status: 503 }) : route.continue());
+  await page.goto("/cruises");
+  const launcher = page.getByRole("button", { name: "Чат", exact: true });
+  await launcher.click();
+  const chat = page.getByRole("dialog", { name: "Чат Vip Boat" });
+  const input = chat.getByRole("textbox");
+  const send = chat.getByRole("button", { name: "Отправить" });
+  await expect(chat.getByRole("alert")).toBeVisible();
+  await input.fill("Что входит в круиз?");
+  await expect(send).toBeDisabled();
+  await expect(send).toBeInViewport({ ratio: 1 });
+  const retry = chat.getByRole("button", { name: "Повторить" });
+  await retry.click();
+  await expect(chat.getByRole("alert")).toBeVisible();
+  unavailable = false;
+  await expect(chat.getByRole("checkbox")).toBeVisible();
+  await expect(chat.getByRole("alert")).toHaveCount(0);
+  await expect(input).toHaveValue("Что входит в круиз?");
+  await expect(send).toBeInViewport({ ratio: 1 });
+  await chat.getByRole("checkbox").check();
+  await send.click({ trial: true });
+  await input.press("Escape");
+  await expect(launcher).toBeFocused();
 });
 
 test("chat keeps consent, the draft and the send button usable when a phone rotates", async ({ page }) => {

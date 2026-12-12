@@ -76,7 +76,6 @@ export async function Footer({ language }: { language: Language }) {
       <div className="footer__legal">
         <p>© {site.name}, {new Date().getFullYear()}.</p>
         {language === "ru" && <p>{site.legal.owner} (ИНН {site.legal.inn}, ОГРНИП {site.legal.ogrnip})</p>}
-        {language === "ru" && <p><Link href="/ai-content-agreement" prefetch={false}>Информация об использовании ИИ</Link></p>}
         <LanguageSwitch language={language} />
       </div>
     </footer>

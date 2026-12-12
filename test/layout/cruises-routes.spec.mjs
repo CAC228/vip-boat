@@ -1,5 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
+import { ladogaIntro, ladogaStory } from "./cruise-copy.mjs";
+
+test("the cruise teaser is short and Details opens the full saved story", async ({ page }) => {
+  await page.goto("/cruises");
+  const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Ладожские шхеры" }) });
+  const description = card.locator(".editorial-feature__body > p:not(.kicker)");
+  expect(await description.textContent()).toBe(ladogaIntro);
+  await page.evaluate(() => document.fonts.ready);
+  const { topGap, overflow } = await card.evaluate(el => ({
+    topGap: el.querySelector(".editorial-carousel").getBoundingClientRect().top - el.getBoundingClientRect().top,
+    overflow: el.scrollWidth - el.clientWidth,
+  }));
+  expect(Math.abs(topGap)).toBeLessThanOrEqual(1);
+  expect(overflow).toBeLessThanOrEqual(1);
+  const details = card.getByRole("link", { name: /Подробнее/ });
+  await details.click();
+  await expect(page).toHaveURL(/\/cruises\/ladoga$/);
+  await expect(page.locator(".cruise-program .vessel-story__body > p")).toHaveText(ladogaStory.split("\n\n"));
+});
 
 test("the first route play gesture works before scripts arrive and survives hydration", async ({ page }) => {
   let release;

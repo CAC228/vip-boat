@@ -17,7 +17,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma.config.ts ./
 COPY prisma ./prisma
-RUN npm ci
+# Если для Alpine нет готового модуля чтения SQLite, собираем его только в builder.
+RUN apk add --no-cache python3 make g++ && npm ci
 
 ENV NEXT_TELEMETRY_DISABLED=1
 

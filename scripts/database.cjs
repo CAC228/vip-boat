@@ -8,7 +8,9 @@ const explanations = {
   DB_INCOMPLETE: "Schema and migration history disagree. Verify the selected schema and restore missing objects from a backup.",
   DB_PRISMA: "An unfinished Prisma migration exists. Inspect prisma migrate status before retrying.",
   DB_PENDING: "Required Prisma migrations are missing. Run npm run db:deploy before starting the application.",
+  DB_TRANSACTION: "Prisma did not acquire the expected startup transaction. Check the PostgreSQL driver adapter.",
   DB_LEGACY: "Unsupported legacy SQLite data version. Check the original volume.",
+  DB_LEGACY_INCOMPLETE: "The legacy SQLite file has no records table. Check the original volume and its WAL file.",
   DB_JSON: "Invalid JSON in the legacy volume. Repair the source file and retry.",
   DB_MIGRATE: "Prisma migration failed. Inspect prisma migrate status and the database logs.",
   '28P01': "PostgreSQL authentication failed. Check the configured application role and password.",
@@ -20,6 +22,10 @@ const explanations = {
   '55P03': "Timed out waiting for a database lock. Check for another deployment.",
   P1000: "Prisma could not authenticate to PostgreSQL. Verify the application credentials.",
   P1001: "Prisma could not reach PostgreSQL. Check the database host and port.",
+  P2002: "A duplicate record stopped the import. Check the source and target data before retrying.",
+  P2025: "A record changed during the upgrade. Pause concurrent edits and retry.",
+  P2028: "The import transaction could not finish. Check database availability and volume size before retrying.",
+  P2034: "A concurrent write interrupted the upgrade. Pause concurrent edits and retry.",
   P3005: "Non-empty schema without a recognized VIP Boat baseline. Verify the database and search_path.",
   P3009: "A previous migration failed. Inspect prisma migrate status and the failed migration before retrying.",
   P3018: "A Prisma migration failed. Check the migration name and PostgreSQL error code before retrying.",
@@ -62,7 +68,7 @@ const adminQueries = {
   vip_boat_media_sources: "key content",
   vip_boat_media_library: "url name type bytes created_at search_name search_text",
 };
-async function inspect(client, info) {
+async function inspectServer(client, info) {
   info.stage = "inspect-postgres";
   const { rows: [server] } = await client.query(`SELECT current_setting('server_version') AS postgres,
     current_database() AS database, current_schema() AS schema,
@@ -70,6 +76,10 @@ async function inspect(client, info) {
   Object.assign(info, server);
   if (!server.schema) throw problem("DB_SCHEMA");
   if (!server.permissions) throw problem("DB_PERMISSIONS");
+}
+
+async function inspect(client, info) {
+  await inspectServer(client, info);
   info.stage = "inspect-migrations";
   const { rows } = await client.query(`SELECT c.relname AS name, array_agg(a.attname::text) AS columns
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -122,6 +132,39 @@ async function inspect(client, info) {
   return { hasCore: tables.has("vip_boat_migrations"), hasAdminQueries, applied };
 }
 
+async function prepareSchema(client, info) {
+  info.stage = "migration-lock";
+  if (client?.getTransactionStatus() !== "T") throw problem("DB_TRANSACTION");
+  await client.query("SET LOCAL lock_timeout = '60s'");
+  await client.query("SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema() || '/vip-boat'))");
+  const schema = info.schema;
+  const { hasCore, hasAdminQueries, applied } = await inspect(client, info);
+  if (schema !== info.schema) throw problem("DB_SCHEMA");
+  const migrations = [
+    ["0001_core", !hasCore],
+    ["0002_catalog_chat", info.version < supported],
+    ["0003_admin_queries", !hasAdminQueries],
+  ];
+  if (applied.size) {
+    const pending = migrations.find(([name]) => !applied.has(name));
+    if (pending) {
+      info.migration = pending[0];
+      throw problem("DB_PENDING");
+    }
+    return;
+  }
+  // При прямом запуске Next на старом томе используем те же файлы, что и Prisma Migrate.
+  const { readFile } = require("node:fs/promises");
+  const { join } = require("node:path");
+  for (const [name, needed] of migrations) {
+    if (!needed) continue;
+    info.stage = "bootstrap";
+    info.migration = name;
+    await client.query(await readFile(join(process.cwd(), "prisma", "migrations", name, "migration.sql"), "utf8"));
+  }
+  delete info.migration;
+}
+
 function diagnostic(info, error) {
   // Сообщения драйвера могут содержать URL, SQL и значения полей.
   const safe = s => typeof s === "string" && /^[\w. -]{1,80}$/.test(s) ? s : undefined;
@@ -134,4 +177,4 @@ function diagnostic(info, error) {
       "Check the reported stage and server logs. No database reset is required to diagnose this error.") } : {}),
   };
 }
-module.exports = { supported, connection, inspect, problem, diagnostic };
+module.exports = { supported, connection, inspectServer, inspect, prepareSchema, problem, diagnostic };

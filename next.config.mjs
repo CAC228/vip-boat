@@ -7,8 +7,11 @@ const nextConfig = {
   // The catalog metadata is derived locally. Include it in the first HTML head.
   htmlLimitedBots: /.*/,
   output: 'standalone',
-  serverExternalPackages: ['ws', 'pg', '@prisma/client', '@prisma/adapter-pg'],
-  outputFileTracingIncludes: { '/*': ['./prisma/migrations/**/*.sql', './node_modules/.prisma/client/**/*'] },
+  serverExternalPackages: ['ws', 'pg', '@prisma/client', '@prisma/adapter-pg', '@vip-boat/legacy-client', '@prisma/adapter-better-sqlite3', 'better-sqlite3'],
+  outputFileTracingIncludes: { '/*': [
+    './prisma/migrations/**/*.sql', './node_modules/.prisma/client/**/*',
+    './node_modules/@vip-boat/legacy-client/**/*', './node_modules/better-sqlite3/build/Release/*.node',
+  ] },
   // Each locale has its own root layout and document language.
   experimental: { globalNotFound: true },
   async rewrites() {

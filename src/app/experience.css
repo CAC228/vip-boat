@@ -313,7 +313,8 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
     width: 100%;
     max-width: none;
     min-height: 44px;
-    justify-content: center;
+    padding-inline: 12px;
+    justify-content: flex-start;
   }
 }
 .hero--carousel { min-height: min(780px, 85svh); }
@@ -424,12 +425,11 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 
 @media (max-width: 860px) {
   .header__contact { bottom: max(12px, env(safe-area-inset-bottom)); }
-  .hero--carousel .media-carousel__controls { right: auto; left: var(--pad); }
   .featured__body { grid-template-columns: minmax(0, 1fr); }
   .featured__info { width: min(100%, 620px); margin-inline: auto; }
 }
 @media (max-width: 560px) {
-  .hero--carousel .hero__content { padding-top: clamp(152px, 48vw, 231px); padding-bottom: 75px; }
+  .hero--carousel .hero__content { padding-top: clamp(152px, 48vw, 231px); }
   .hero--carousel .media-carousel__feedback {
     top: calc(var(--header-h) + 10px);
     bottom: auto;
@@ -497,7 +497,7 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .card-photo-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
 .card-photo-slide .photo { height: 100%; }
 .card-media-action { position: absolute; z-index: 2; display: none; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: white; }
-.card-media-action--photos { top: 0; right: 2px; }
+.card-media-action--photos { top: 0; left: 2px; }
 .card-media-action--video { bottom: 0; left: 2px; }
 .card-media-action span, .card-cover__interior span { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 3px 10px; border-radius: 20px; background: #142b31eb; font: 650 12px/1.3 var(--sans); font-variant-numeric: tabular-nums; }
 .card-media-action i { width: 0; height: 0; border-block: 4px solid transparent; border-left: 7px solid currentColor; }
@@ -582,7 +582,7 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .vessel-actions button[aria-pressed="true"], .saved-vessels button[aria-pressed="true"] { background: var(--bg); color: var(--accent-hover); }
 .tile:not(:has(.tile__photo)) { background: #245861; }
 .vessel-detail__body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: clamp(22px, 5vw, 65px); margin-top: clamp(32px, 4vw, 60px); }
-.vessel-detail__body > section > p { margin: 12px 0 16px; max-width: 660px; }
+.vessel-detail__body > section > p { margin: 12px 0 16px; max-width: 660px; overflow-wrap: anywhere; }
 .vessel-detail__body .fleet-card__specs { max-width: 500px; }
 .vessel-detail__body > section:has(> .vessel-facts) { container-type: inline-size; }
 .vessel-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 clamp(16px, 3vw, 36px); margin: 20px 0 16px; }
@@ -779,6 +779,7 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
 @media (min-width: 768px) {
   /* Share caption tracks so long names do not push only one price down. */
   .fleet-grid { row-gap: 0; }
+  .card-media-action span { padding-inline: 5px; }
   .fleet-grid:not(.related-rail) > li { margin-block-end: 1.5vw; }
   .fleet-grid > li, .localized-home > div, .fleet-grid .fleet-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
   /* На страницах EN и ZH над каждой карточкой есть ссылка на категорию. */
@@ -809,7 +810,7 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .catalog-filters details[open] { grid-column: 1 / -1; }
   .fleet-preview { width: auto; margin-inline: calc(4vw - var(--pad)); }
   .cards.related-rail { --slots: 1; }
-  .related-pager { justify-content: center; }
+  .catalog-pagination { max-width: calc(96vw - var(--contact-space)); gap: 4px; }
   .fleet-grid { --card-gap: 4vw; grid-template-columns: minmax(0, 1fr); row-gap: 6vw; }
   .fleet-card .card__media { aspect-ratio: 1.84; }
 }
@@ -862,14 +863,15 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
 .catering-partners .cards { margin-top: 20px; }
 .catering-partners > p { margin-top: 12px; }
 .catering-partners > .btn { margin-top: 20px; }
-.partner-preview { height: 100%; background: var(--bg); }
+.partner-preview { display: flex; flex-direction: column; height: 100%; background: var(--bg); overflow-wrap: anywhere; }
 .partner-preview > a { display: block; }
 .partner-preview .photo { aspect-ratio: 16 / 10; }
-.partner-preview__body { padding: clamp(14px, 2vw, 24px); }
+.partner-preview__body { display: flex; flex: 1; flex-direction: column; align-items: flex-start; padding: clamp(14px, 2vw, 24px); }
 .partner-preview h3 { font: 400 clamp(25px, 3vw, 33px)/1.1 var(--serif); }
-.partner-preview p { margin: 8px 0 12px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.partner-preview p { margin: 8px 0 20px; }
+.partner-preview .link-arrow { margin-top: auto; }
 .partner-note { background: var(--bg); }
-.social-videos { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding: clamp(28px, 5vw, 72px) var(--pad); background: var(--bg); }
+.social-videos { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(290px, 1fr); gap: 20px; padding: clamp(28px, 5vw, 72px) var(--pad); background: var(--bg); }
 .social-videos > div:only-child { grid-column: 1 / -1; }
 .social-videos .h2 { font-size: clamp(28px, 4vw, 52px); }
 .social-videos .btn { margin-top: 14px; }
@@ -878,6 +880,24 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
 .reason-carousel .reason { min-height: clamp(340px, 38vw, 500px); }
 .reason-carousel .reason__body { padding-bottom: 82px; }
 .reason-carousel .media-carousel__controls { bottom: 17px; right: var(--pad); }
+/* При прокрутке правый край занимают закреплённые кнопки чата и контактов. */
+@media (max-width: 860px), (hover: none) and (pointer: coarse) {
+  :is(.hero--carousel, .reason-carousel) .media-carousel__controls { right: auto; left: var(--pad); }
+  .hero--carousel .hero__content { padding-bottom: clamp(75px, 8vh, 85px); }
+  .editorial-carousel .media-carousel__controls { right: auto; left: 12px; }
+  .vessel-plans__image .gallery-expand { right: auto; left: 8px; }
+  .related-pager { justify-content: center; }
+  /* Оставляем панели минимум 214px под три кнопки, время и перемотку, плюс 8px слева.
+     В модальном окне плеер уже находится над кнопками связи. */
+  .external-media:not(dialog *) :is(.video-controls, .video-settings) {
+    --player-inset: clamp(8px, var(--contact-space) - var(--pad), 100% - 222px);
+    right: var(--player-inset);
+    max-width: calc(100% - var(--player-inset) - 8px);
+  }
+}
+@media (max-width: 560px) {
+  .vessel-plans__choices { padding-right: calc(var(--contact-space) - var(--pad)); justify-content: flex-start; }
+}
 @media (max-width: 860px) {
   .reason-carousel .reason__media { height: clamp(185px, 38vw, 335px); }
 }

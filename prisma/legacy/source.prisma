@@ -1,0 +1,38 @@
+// Только чтение старого файла vip-boat.sqlite. Миграции применяются к PostgreSQL.
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["views"]
+  output          = "../../node_modules/@vip-boat/legacy-client"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+view FileFormat {
+  version Int @map("user_version")
+  @@map("pragma_user_version")
+}
+
+view SchemaObject {
+  name String
+  type String
+  @@map("sqlite_master")
+}
+
+view LegacyRecord {
+  key      String
+  payload  String
+  revision Int
+  @@map("records")
+}
+
+view LegacyDelivery {
+  lead     String
+  channel  String
+  state    String
+  attempts Int
+  due      BigInt
+  token    String?
+  @@map("deliveries")
+}

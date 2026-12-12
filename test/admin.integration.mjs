@@ -14,6 +14,7 @@ import { once } from "node:events";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -161,6 +162,9 @@ try {
     mkdir(join(data, "leads"), { recursive: true }),
   ]);
   await writeFile(join(data, "vessels/meridian-381.json"), JSON.stringify(legacy));
+  // Проверяем клиент SQLite внутри standalone-сборки и возврат к JSON на пустом томе.
+  const sqlite = new DatabaseSync(join(data, "vip-boat.sqlite"));
+  sqlite.close();
   const leadFile = join(data, "leads/" + leadId + ".json");
   await writeFile(leadFile, "{");
   await assert.rejects(start(""), /Local server failed to start/);

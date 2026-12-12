@@ -455,6 +455,9 @@ body:has(.menu[open]) { overflow: hidden; }
   color: #fff;
 }
 
+/* Ссылки и длинные названия в текстах из редактора не должны расширять колонки. */
+.manifesto, .reason__body, .vessel, .review, .sale__body, .chips li { overflow-wrap: anywhere; }
+
 /* ---------- Manifesto (беж) ---------- */
 .manifesto {
   background: var(--bg);
@@ -825,11 +828,14 @@ body:has(.menu[open]) { overflow: hidden; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: clamp(30px, 6vw, 100px);
-  align-items: center;
+  align-items: start;
 }
 .sale__media {
   aspect-ratio: 4 / 5;
   overflow: hidden;
+}
+@media (min-width: 861px) {
+  .sale__media { position: sticky; top: calc(var(--header-h) + 16px); }
 }
 .sale__title {
   font-family: var(--serif);
@@ -843,6 +849,7 @@ body:has(.menu[open]) { overflow: hidden; }
   color: var(--ink-soft);
   max-width: 560px;
   margin-bottom: 32px;
+  white-space: pre-line;
 }
 .sale__steps {
   display: grid;

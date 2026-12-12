@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { access, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import pg, { type Pool } from "pg";
+import pg, { type Pool, type PoolClient } from "pg";
 import database, { type StorageInfo } from "../../scripts/database.cjs";
 import { migrate } from "./postgres-migration.ts";
 
@@ -13,6 +15,24 @@ export class Conflict extends Error {
 type Store = { pool: Pool; db: PrismaClient; schema: string };
 const shared = globalThis as typeof globalThis & { vipBoatPostgres?: Promise<Store> };
 
+async function initializeData(pool: Pool, db: PrismaClient, root: string, info: StorageInfo) {
+  // До окончания запуска пул доступен только Prisma. Проверки схемы и DDL
+  // должны работать на том же соединении, чтобы откатить и таблицы, и данные.
+  let connection: PoolClient | undefined;
+  const acquired = (client: PoolClient) => { connection = client; };
+  pool.on("acquire", acquired);
+  try {
+    await db.$transaction(async tx => {
+      const client = connection;
+      if (!client || pool.totalCount - pool.idleCount !== 1) throw database.problem("DB_TRANSACTION");
+      await database.prepareSchema(client, info);
+      await migrate(tx, root, info);
+      if (info.version! < database.supported) await database.inspect(client, info);
+      info.stage = "commit";
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, maxWait: 10_000, timeout: 120_000 });
+  } finally { pool.off("acquire", acquired); }
+}
+
 async function initialize(): Promise<Store> {
   const info: StorageInfo = { stage: "configuration", started: Date.now() };
   let pool: Pool | undefined;
@@ -21,13 +41,15 @@ async function initialize(): Promise<Store> {
     pool = new pg.Pool({ ...database.connection(), max: 8, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
     pool.on("error", error => console.error("VIP Boat PostgreSQL connection error",
       JSON.stringify(database.diagnostic({ ...info, stage: "pool" }, error))));
+    info.stage = "data-volume";
+    const root = resolve(process.env.VIP_BOAT_DATA_DIR || "data");
+    await mkdir(root, { recursive: true, mode: 0o700 });
+    await access(root, constants.R_OK | constants.W_OK | constants.X_OK);
     info.stage = "connect";
-    const client = await pool.connect();
-    try { await migrate(client, resolve(process.env.VIP_BOAT_DATA_DIR || "data"), info); }
-    finally { client.release(); }
+    await database.inspectServer(pool, info);
     info.stage = "prisma-client";
     db = new PrismaClient({ adapter: new PrismaPg(pool, { schema: info.schema }) });
-    await db.legacyMigration.findUniqueOrThrow({ where: { version: database.supported } });
+    await initializeData(pool, db, root, info);
     info.stage = "ready";
     console.info("VIP Boat storage", JSON.stringify(database.diagnostic(info)));
     return { db, pool, schema: info.schema! };

@@ -113,15 +113,22 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     await admin.getByRole("link", { name: first, exact: true }).click();
     const draft = admin.locator("[data-chat-draft]");
     await expect(draft.getByRole("heading", { name: "Черновик ИИ" })).toBeVisible();
+    const waiting = dialog.getByRole("listitem", { name: "Ожидание ответа" });
+    await expect(waiting).toBeVisible();
+    await expect(waiting).toHaveText("");
+    await expect(waiting.locator("span")).toHaveCount(3);
+    await expect(dialog.locator(".visitor-chat__head p")).toHaveCount(0);
     await expect(draft.locator("time")).toHaveText(/^[1-7] с$/);
     await expect(dialog.locator('[data-author="ai"]')).toHaveCount(0);
     assertChatContext(provider, first, prompt, 6);
     await draft.getByRole("button", { name: "Отменить ответ" }).click();
     await expect(draft).toBeHidden();
     await expect(admin.getByText("Диалог ведёт менеджер")).toBeVisible();
+    await expect(waiting).toHaveCount(0);
     await admin.getByLabel("Ответ менеджера").fill("Менеджер подберёт варианты для вашей группы.");
     await admin.getByRole("button", { name: "Отправить", exact: true }).click();
     await expect(dialog.getByText("Менеджер подберёт варианты для вашей группы.")).toBeVisible();
+    await expect(dialog.locator('[data-author="manager"] strong')).toHaveText("Менеджер");
     assert.equal((await customer.request.get("/api/v1/chat")).status(), 200);
     const id = new URL(admin.url()).searchParams.get("id");
     const api = "/api/admin/chat?id=" + id;
@@ -151,7 +158,11 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     assert.equal(pending.source, "/arenda-yachty/meridian-381");
     assert.ok(pending.draft.sendAt - pending.now > 3500 && pending.draft.sendAt - pending.now <= 7000);
     assert.equal(pending.messages.filter(item => item.role === "ai").length, 0);
+    await expect(waiting).toBeVisible();
     await expect(dialog.getByText("Ответ по вопросу «" + latest + "».")).toBeVisible({ timeout: 12_000 });
+    await expect(waiting).toHaveCount(0);
+    await expect(dialog.locator('[data-author="ai"]')).toHaveText("Ответ по вопросу «" + latest + "».");
+    await expect(dialog.locator(".visitor-chat__head p")).toHaveCount(0);
     const posted = await details();
     const answer = posted.messages.find(item => item.role === "ai");
     assert.ok(answer.at >= pending.draft.sendAt);
@@ -160,12 +171,15 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     await message("Проверка сбоя GigaChat");
     await expect(admin.getByText("ИИ не ответил. Вы можете ответить вручную.")).toBeVisible();
     await expect(dialog.getByText("Ответит менеджер")).toBeVisible();
+    await expect(waiting).toHaveCount(0);
 
     const slow = "Медленный запрос о маршруте";
     await message(slow);
     await expect.poll(() => typeof provider.calls.find(call => call.last === slow)?.release).toBe("function");
+    await expect(waiting).toBeVisible();
     await admin.getByRole("button", { name: "Перехватить диалог" }).click();
     await expect(admin.getByText("Диалог ведёт менеджер")).toBeVisible();
+    await expect(waiting).toHaveCount(0);
     provider.calls.find(call => call.last === slow).release();
 
     const grant = await customer.request.post("/api/v1/chat?socket=1", { headers: { Origin: base } });
