@@ -1151,6 +1151,10 @@ body:has(.menu[open]) { overflow: hidden; }
   .logo {
     font-size: 24px;
   }
+  /* При повороте WebKit может сузить колонки раньше, чем пересчитает размер шрифта. */
+  .manifesto__title, .reason__title, .listing__title, .build__title {
+    overflow-wrap: anywhere;
+  }
   .menu__inner {
     grid-template-columns: 1fr;
   }

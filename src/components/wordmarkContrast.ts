@@ -68,7 +68,7 @@ export function trackWordmarkContrast(logo: HTMLElement) {
       canvas.width = buffer.width = w;
       canvas.height = buffer.height = h;
     }
-    const type = getComputedStyle(glyph);
+    const type = getComputedStyle(logo);
     const font = `${type.fontStyle} ${type.fontWeight} ${type.fontSize} ${type.fontFamily}`;
     const key = [w, h, plate.width, plate.height, font, type.letterSpacing, glyph.textContent].join("|");
     if (key !== maskKey) {
@@ -146,7 +146,15 @@ export function trackWordmarkContrast(logo: HTMLElement) {
   function schedule() {
     if (live && !frame) frame = requestAnimationFrame(paint);
   }
-  const sizes = new ResizeObserver(schedule);
+  const sizes = new ResizeObserver(entries => {
+    if (entries.some(entry => entry.target === logo)) {
+      // WebKit иногда оставляет у текста в SVG прежний шрифт после смены ширины.
+      const { fontSize, letterSpacing } = getComputedStyle(logo);
+      glyph.style.fontSize = fontSize;
+      glyph.style.letterSpacing = letterSpacing;
+    }
+    schedule();
+  });
   sizes.observe(logo);
   const changes = new MutationObserver(schedule);
   for (const root of roots) {
@@ -170,6 +178,8 @@ export function trackWordmarkContrast(logo: HTMLElement) {
       root.removeEventListener("load", schedule, true);
     }
     cancelAnimationFrame(frame);
+    glyph.style.removeProperty("font-size");
+    glyph.style.removeProperty("letter-spacing");
     logo.removeAttribute("data-cutout-ready");
   };
 }

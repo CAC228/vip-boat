@@ -96,9 +96,24 @@ for (const placement of placements) {
     await expectSameSize(frame, before);
     await expectPageFits(page);
     if (placement.name === "home page") {
-      await page.setViewportSize({ width: 551, height: 800 });
-      await expectPlayerFits(frame);
-      await expectPageFits(page);
+      const original = page.viewportSize();
+      for (const viewport of [{ width: 551, height: 800 }, original]) {
+        await page.setViewportSize(viewport);
+        // WebKit меняет innerWidth до применения медиазапросов и отрисовки маски.
+        await page.waitForFunction(width => matchMedia("(width: " + width + "px)").matches, viewport.width);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await expectPlayerFits(frame);
+        await expectPageFits(page);
+        const logo = await page.locator(".header-logo").evaluate(el => {
+          const glyph = el.querySelector("#vip-boat-glyphs");
+          return {
+            glyph: getComputedStyle(glyph).fontSize, label: getComputedStyle(el).fontSize,
+            textWidth: glyph.getComputedTextLength(), available: el.clientWidth,
+          };
+        });
+        expect(logo.glyph).toBe(logo.label);
+        expect(logo.textWidth).toBeLessThanOrEqual(logo.available);
+      }
     }
 
     if (placement.cover) {
