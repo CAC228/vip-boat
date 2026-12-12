@@ -8,29 +8,22 @@ function required(name: string) {
   if (!value) throw new Error("Missing delivery configuration");
   return value;
 }
+async function email(subject: string, text: string) {
+  const smtp = new URL(required("VIP_BOAT_SMTP_URL"));
+  smtp.searchParams.set("connectionTimeout", "15000");
+  smtp.searchParams.set("greetingTimeout", "15000");
+  smtp.searchParams.set("socketTimeout", "30000");
+  const transport = createTransport(smtp.href, { disableFileAccess: true, disableUrlAccess: true });
+  try {
+    await transport.sendMail({ from: required("VIP_BOAT_MAIL_FROM"), to: required("VIP_BOAT_MAIL_TO"), subject, text });
+  } finally { transport.close(); }
+}
 async function send(channel: Channel, lead: Lead) {
   const admin = new URL("/admin", required("VIP_BOAT_SITE_URL"));
   admin.search = new URLSearchParams({ section: "enquiries", id: lead.id }).toString();
   const subject = lead.boat ? "Vip Boat · Заявка судовладельца" : "Vip Boat · Заявка на аренду";
   const text = subject + "\n" + lead.name + "\n" + admin.href;
-  if (channel === "email") {
-    const smtp = new URL(required("VIP_BOAT_SMTP_URL"));
-    smtp.searchParams.set("connectionTimeout", "15000");
-    smtp.searchParams.set("greetingTimeout", "15000");
-    smtp.searchParams.set("socketTimeout", "30000");
-    const transport = createTransport(smtp.href, { disableFileAccess: true, disableUrlAccess: true });
-    try {
-      await transport.sendMail({
-        from: required("VIP_BOAT_MAIL_FROM"),
-        to: required("VIP_BOAT_MAIL_TO"),
-        subject,
-        text,
-      });
-    } finally {
-      transport.close();
-    }
-    return;
-  }
+  if (channel === "email") return email(subject, text);
   const telegram = channel === "telegram";
   const endpoint = telegram
     ? "https://api.telegram.org/bot" + required("VIP_BOAT_TELEGRAM_TOKEN") + "/sendMessage"
@@ -51,9 +44,16 @@ export async function processDelivery(deliver: typeof send = send) {
   const job = await claimDelivery(enabledChannels());
   if (!job) return;
   try {
-    const lead = (await record<Lead>("leads/" + job.lead))?.value;
-    if (!lead || !Object.hasOwn(channelLabels, job.channel)) throw new Error("Invalid notification");
-    await deliver(job.channel as Channel, lead);
+    if (job.channel === "email" && job.lead.startsWith("chat/")) {
+      const id = job.lead.split("/")[1];
+      const admin = new URL("/admin", required("VIP_BOAT_SITE_URL"));
+      admin.search = new URLSearchParams({ section: "chat", id }).toString();
+      await email("Vip Boat · Сообщение в чате", "Откройте диалог в админке\n" + admin.href);
+    } else {
+      const lead = (await record<Lead>("leads/" + job.lead))?.value;
+      if (!lead || !Object.hasOwn(channelLabels, job.channel)) throw new Error("Invalid notification");
+      await deliver(job.channel as Channel, lead);
+    }
     await finishDelivery(job.token, true, job.attempts);
   } catch {
     await finishDelivery(job.token, false, job.attempts);

@@ -6,6 +6,9 @@ import { verifyHeroMedia } from "./hero-media.mjs";
 import { verifyVesselRates } from "./vessel-rates.mjs";
 import { testDatabase } from "./postgres.mjs";
 import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
+import { verifyChat } from "./chat.mjs";
+import { mockGigaChat } from "./fixtures/mock-gigachat.mjs";
+import { verifyFleetAndPhotoControls } from "./fleet-admin.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -15,7 +18,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { chromium, webkit } from "@playwright/test";
+import { chromium, expect, webkit } from "@playwright/test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), "vip-boat-admin-test-"));
@@ -65,6 +68,7 @@ const base = "http://127.0.0.1:" + port;
 const log = join(dir, "messenger-test.jsonl");
 let child,
   errors = "";
+let chatProvider;
 async function start(channels = "email,telegram,max") {
   child = spawn(process.execPath, ["--require", join(root, "test/fixtures/mock-messengers.cjs"), "server.js"], {
     cwd: dir,
@@ -87,6 +91,9 @@ async function start(channels = "email,telegram,max") {
       VIP_BOAT_TELEGRAM_CHAT_ID: "-101",
       VIP_BOAT_MAX_TOKEN: "local-test",
       VIP_BOAT_MAX_CHAT_ID: "-201",
+      VIP_BOAT_CHAT_AI_ENABLED: "",
+      GIGACHAT_AUTH_KEY: "",
+      ...chatProvider?.env,
     },
   });
   child.stderr.on("data", (b) => (errors = (errors + b).slice(-6000)));
@@ -413,10 +420,13 @@ try {
       assert.deepEqual(saved.images, galleryBefore.images, "Editing a video must retain the full gallery order");
       assert.deepEqual(saved.interiorImages, galleryBefore.interiorImages);
       if (engine === chromium) {
+        await page.locator('[data-photo-order="exterior"] summary').click();
         const photos = page.locator('[name="photos"]');
         const [first, second, ...rest] = (await photos.inputValue()).split(/\r?\n/);
         assert.ok(first && second);
         await photos.fill([second, first, ...rest].join("\n"));
+        await expect(page.getByRole("list", { name: "Фотографии экстерьера" }).locator("li").first()).toHaveAttribute("data-photo", second);
+        await page.locator('[data-photo-order="interior"] summary').click();
         const interior = page.locator('[name="interiorPhotos"]');
         await interior.fill([await interior.inputValue(), cover].join("\n"));
         await page.getByRole("button", { name: "Сохранить", exact: true }).click();
@@ -563,6 +573,12 @@ try {
   await verifySeoCatalog({base,password,call,json,version});
   await verifyCalculatorProfiles({base,password,call,json,version,restart});
   await verifyVesselRates({base,password,call,json,version,restart});
+  await verifyFleetAndPhotoControls({base,password,json,call,version});
+  console.log("OK · category order, independent peer category, mobile photo sorting, deletion confirmation and active reference protection");
+  chatProvider = await mockGigaChat();
+  await restart();
+  await verifyChat({base,password,provider:chatProvider,smtpMessages,restart});
+  console.log("OK · editable chat prompt, private visitor sessions, delayed drafts, takeover, SMTP and restart");
   initialPassword = randomUUID();
   await verifyPasswordRotation({base,password,restart});
   console.log(
@@ -573,6 +589,7 @@ try {
   throw error;
 } finally {
   await stop();
+  await chatProvider?.close();
   await database.close();
   await new Promise((resolve) => smtp.close(resolve));
   await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
