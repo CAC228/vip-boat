@@ -17,7 +17,7 @@ export async function Reasons() {
               <br />
               {r.second}
             </h2>
-            <p className="text-muted max-w-[520px] text-[17px]">{r.text}</p>
+            <p className="reason__text max-w-[520px] text-[17px] text-muted">{r.text}</p>
           </div>
         </article>
   ));
