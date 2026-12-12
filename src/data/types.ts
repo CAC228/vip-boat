@@ -7,7 +7,7 @@ export type Boat = {
   priceOld: number | null; // цена без скидки, ₽/час
   price: number; // ₽/час (со скидкой, если она есть)
   amenities: string[];
-  images: string[]; // имена файлов из /public/vip-images
+  images: string[];
 };
 
 export type VesselDescriptionBlock = {

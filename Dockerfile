@@ -1,19 +1,14 @@
-
-FROM node:22-alpine AS deps
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:22-alpine AS builder
-
-WORKDIR /app
-
 ENV NEXT_TELEMETRY_DISABLED=1
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+COPY next.config.mjs tsconfig.json eslint.config.mjs ./
+COPY src ./src
 
 RUN npm run build
 
@@ -32,12 +27,11 @@ RUN addgroup --system --gid 1001 nodejs \
     && chown nextjs:nodejs /app/data \
     && chmod 700 /app/data
 
+# Изменения кода не должны сбрасывать кеш слоя с фотографиями каталога.
+COPY --chown=nextjs:nodejs public ./public
+COPY --chown=nextjs:nodejs scripts/check-postgres.cjs ./scripts/check-postgres.cjs
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/scripts/check-postgres.cjs ./scripts/check-postgres.cjs
-
-# Если используешь public:
-COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
 USER nextjs
 
