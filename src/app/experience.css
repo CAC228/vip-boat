@@ -335,7 +335,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .hero--carousel .media-carousel__feedback { right: var(--pad); bottom: 70px; }
 .manifesto { padding-block: clamp(36px, 7vw, 94px); }
 .manifesto .stats a b { text-shadow: 0 1px 5px #24737c30; }
-.manifesto .stats a:hover span { color: var(--accent-hover); text-decoration: underline; }
+.manifesto .stats a:hover span { color: var(--accent-hover); text-decoration-line: underline; }
 
 .vessels { padding-block: clamp(36px, 6vw, 76px); }
 .featured { padding-block: clamp(32px, 4.2vw, 64px); }
@@ -394,7 +394,7 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .featured__arrow:hover { background: #183944; }
   .featured__length:hover { fill: #136570; }
-  .featured__match:hover .featured__match-name { color: var(--accent-hover); text-decoration: underline; }
+  .featured__match:hover .featured__match-name { color: var(--accent-hover); text-decoration-line: underline; }
 }
 .vessel__category {
   display: inline-flex;
@@ -523,7 +523,7 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 
 .vessel-detail { padding-top: calc(var(--header-h) + 10px); }
 .vessel-detail__trail { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: var(--ink-soft); font-size: 13px; }
-.vessel-detail__trail a:hover { color: var(--accent-hover); text-decoration: underline; }
+.vessel-detail__trail a:hover { color: var(--accent-hover); text-decoration-line: underline; }
 .vessel-gallery { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: clamp(7px, 0.9vw, 13px); }
 .vessel-gallery__cover { position: relative; isolation: isolate; overflow: hidden; width: 100%; min-width: 0; min-height: clamp(304px, min(32vw, 58svh), 510px); background: #172e35; color: white; border-radius: 3px; }
 .vessel-gallery__cover > .photo, .vessel-gallery__tile > .photo, .vessel-preview, .vessel-preview video { position: absolute; inset: 0; width: 100%; height: 100%; }
