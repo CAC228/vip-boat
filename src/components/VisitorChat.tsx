@@ -155,9 +155,9 @@ export function VisitorChat({ language }: { language: Language }) {
   }
 
   return <>
-    <button className="visitor-chat-launcher" type="button" ref={launcher} aria-haspopup="dialog" aria-controls="visitor-chat" aria-expanded={open}
+    <button className="visitor-chat-launcher" type="button" ref={launcher} aria-label={copy.open} aria-haspopup="dialog" aria-controls="visitor-chat" aria-expanded={open}
       onClick={() => { setError(""); setOpen(true); panel.current?.show(); }}>
-      <span className="visitor-chat-icon" aria-hidden="true" />{copy.open}
+      <span className="visitor-chat-icon" aria-hidden="true" /><span className="visitor-chat-label">{copy.open}</span>
     </button>
     <dialog className="visitor-chat" id="visitor-chat" ref={panel} aria-labelledby="visitor-chat-title"
       onKeyDown={event => {

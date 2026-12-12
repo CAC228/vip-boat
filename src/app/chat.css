@@ -97,6 +97,16 @@
 .visitor-chat__privacy input { width: 17px; height: 17px; flex: 0 0 17px; margin: 2px 0 0; accent-color: #245861; }
 .visitor-chat__privacy a, .visitor-chat__error button { text-decoration: underline; }
 .visitor-chat__error { margin: 0; padding: 6px; color: #822c22; background: #fcf1ec; font-size: 13px; }
+@media (max-width: 860px), (hover: none) and (pointer: coarse) {
+  /* Ширина кнопки с самой длинной подписью и зазор до соседних кнопок. */
+  :root { --contact-space: calc(max(12px, env(safe-area-inset-right)) + 82px); }
+  .visitor-chat-launcher { gap: 6px; padding-inline: 9px; }
+}
+@media (width < 360px) {
+  :root { --contact-space: calc(max(12px, env(safe-area-inset-right)) + 54px); }
+  .visitor-chat-launcher { width: 46px; height: 46px; justify-content: center; padding: 0; }
+  .visitor-chat-label { display: none; }
+}
 @media (max-width: 560px) {
   .visitor-chat { right: 8px; width: calc(100vw - 16px); height: min(590px, max(410px, 74dvh)); }
   .visitor-chat-launcher { bottom: max(67px, calc(env(safe-area-inset-bottom) + 54px)); }
