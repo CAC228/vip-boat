@@ -80,7 +80,7 @@ export function EstimateDrawer({ vessel, config, language }: { vessel: RentalPri
         onCancel={event => { event.preventDefault(); dismiss(); }}>
         <div className="estimate-drawer__top">
           <span>{vessel.name}</span>
-          <button type="button" aria-label={interfaceText[language].close} onClick={dismiss}>×</button>
+          <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={dismiss} />
         </div>
         {mounted && <RentalEstimate vessel={vessel} config={config} language={language} onEnquire={quote => {
           dismiss();

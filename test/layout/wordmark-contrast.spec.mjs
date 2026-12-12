@@ -3,7 +3,7 @@ import sharp from "sharp";
 
 test.use({ deviceScaleFactor: 2 });
 
-test("the header stays white around the letters across the featured yachts boundary", async ({ page }) => {
+test("the home header keeps the page visible around the white logo plate", async ({ page }) => {
   await page.goto("/");
   const header = page.getByRole("banner");
   const logo = header.getByRole("link", { name: "Vip Boat", exact: true });
@@ -13,30 +13,74 @@ test("the header stays white around the letters across the featured yachts bound
   const bar = await header.boundingBox();
   const plate = await logo.boundingBox();
 
+  const sampleHeader = async (style) => {
+    // В WebKit атрибут шапки меняется раньше, чем отрисуется новый градиент.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const png = await page.screenshot({ style, scale: "css", clip: { x: 0, y: 0, width: Math.floor(bar.width), height: Math.floor(bar.height) } });
+    const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    return (x, y) => {
+      const offset = (Math.floor(y) * info.width + Math.floor(x)) * 3;
+      return [...data.subarray(offset, offset + 3)];
+    };
+  };
+  const heroPixel = await sampleHeader();
+  for (const x of [Math.round(plate.x) + 1, Math.round(plate.x + plate.width) - 2]) {
+    expect(Math.min(...heroPixel(x, plate.y + plate.height / 2)), "clean inner edge of the logo").toBeGreaterThan(247);
+  }
+
+  const intro = page.locator(".manifesto");
+  await intro.evaluate(section => section.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect(header).toHaveAttribute("data-past-hero", "");
+  // Край фото над плашкой должен выглядеть так же, как при скрытой шапке.
+  const checkBackground = async () => {
+    const pixel = await sampleHeader();
+    const pagePixel = await sampleHeader(".header { opacity: 0 !important }");
+    for (const fraction of [0.2, 0.5, 0.8]) {
+      const x = plate.x + plate.width * fraction;
+      for (const y of [plate.y / 2, plate.y + plate.height + plate.y / 2]) {
+        const expected = pagePixel(x, y);
+        const difference = pixel(x, y).map((value, i) => Math.abs(value - expected[i]));
+        expect(Math.max(...difference), `background at ${x}, ${y}`).toBeLessThan(5);
+      }
+      expect(pixel(x, plate.y + 3)).toEqual([255, 255, 255]);
+    }
+  };
+  // При переходе по якорю scroll-margin оставляет над секцией белую полосу категорий.
+  for (const position of ["anchor", "section top"]) {
+    if (position === "section top") {
+      await intro.evaluate(section => scrollBy({ top: section.getBoundingClientRect().top, behavior: "instant" }));
+      expect(Math.abs((await intro.boundingBox()).y)).toBeLessThan(1);
+    }
+    await checkBackground();
+  }
+  const gradient = await header.locator(".header__inner").evaluate(el => getComputedStyle(el, "::before").backgroundImage);
+  expect(gradient).toContain("linear-gradient");
+
   for (const top of [55, 22, 55]) {
     await featured.evaluate((section, y) => scrollBy({
       top: section.getBoundingClientRect().top - y, behavior: "instant",
     }), top);
     await expect(header).toHaveAttribute("data-past-hero", "");
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const png = await page.screenshot({ scale: "css" });
-    const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const x0 = Math.floor(plate.x - 22);
-    const x1 = Math.ceil(plate.x + plate.width + 22);
-    for (const y of [4, Math.floor(plate.y) - 2, Math.ceil(plate.y + plate.height) + 2, bar.height - 4]) {
-      let white = 0;
-      for (let x = x0; x < x1; x++) {
-        const offset = (y * info.width + x) * 3;
-        if (data[offset] > 247 && data[offset + 1] > 247 && data[offset + 2] > 247) white++;
-      }
-      expect(white / (x1 - x0), "backing across row " + y).toBeGreaterThan(.98);
-    }
+    await checkBackground();
   }
+});
 
-  await page.locator(".hero").evaluate((hero, bottom) => scrollBy({
-    top: hero.getBoundingClientRect().bottom - bottom + 6, behavior: "instant",
-  }), bar.height);
-  await expect(header).toHaveAttribute("data-past-hero", "");
+test("home navigation resets when scrolling back through the exact hero boundary", async ({ page }) => {
+  // При такой высоте край первого экрана попадает на целый пиксель.
+  await page.setViewportSize({ width: page.viewportSize().width, height: 920 });
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.locator(".header-logo")).toHaveAttribute("data-cutout-ready", "");
+  const hero = page.locator(".hero");
+  const barHeight = (await header.boundingBox()).height;
+  for (const bottom of [barHeight, 41, 40, 39, 40, 41, 39, barHeight, barHeight + 1]) {
+    const actual = await hero.evaluate((section, y) => {
+      scrollBy({ top: section.getBoundingClientRect().bottom - y, behavior: "instant" });
+      return section.getBoundingClientRect().bottom;
+    }, bottom);
+    expect(actual).toBeCloseTo(bottom);
+    await expect(header).toHaveCSS("color", bottom < 40 ? "rgb(31, 43, 46)" : "rgb(255, 255, 255)");
+  }
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await expect(header).toHaveCSS("color", "rgb(255, 255, 255)");
 });

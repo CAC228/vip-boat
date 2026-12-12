@@ -26,7 +26,7 @@ export function VirtualTour({ url, name, language, preview, showModel, caption }
         onClose={() => setOpen(false)}>
         <div className="estimate-drawer__top">
           <span>{text.open} · {name}</span>
-          <button type="button" aria-label={interfaceText[language].close} onClick={() => dialog.current?.close()}>×</button>
+          <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={() => dialog.current?.close()} />
         </div>
         {open && <iframe src={url} title={text.open + " · " + name} allowFullScreen referrerPolicy="no-referrer" />}
         <a href={url} className="plain-link" target="_blank" rel="noreferrer">{text.external} ↗</a>

@@ -30,44 +30,24 @@ export function Header({ language, site }: { language: Language; site: Pick<type
     if (!header || !main) return;
 
     let hero: Element | null = null;
-    let observer: IntersectionObserver | undefined;
-    function observeBoundary() {
-      observer?.disconnect();
-      if (!hero) {
-        header!.removeAttribute("data-past-hero");
-        return;
-      }
-
-      const edge = Math.ceil(header!.getBoundingClientRect().bottom);
-      header!.toggleAttribute("data-past-hero", hero.getBoundingClientRect().bottom <= edge);
-      const boundary = new IntersectionObserver(([entry]) => {
-        if (observer === boundary && entry.target === hero) {
-          header!.toggleAttribute("data-past-hero", entry.boundingClientRect.bottom <= edge);
-        }
-      }, { rootMargin: `-${edge}px 0px 0px` });
-      observer = boundary;
-      boundary.observe(hero);
-    }
-
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.target === hero) header.toggleAttribute("data-past-hero", !entry.isIntersecting);
+    }, { rootMargin: "-40px 0px 0px" });
     function observeHero() {
       const current = main!.querySelector(":scope > .hero");
-      if (current !== hero) {
-        hero = current;
-        observeBoundary();
-      }
+      if (current === hero) return;
+      if (hero) observer.unobserve(hero);
+      hero = current;
+      header!.toggleAttribute("data-past-hero", !!hero && hero.getBoundingClientRect().bottom <= 40);
+      if (hero) observer.observe(hero);
     }
-
     // A streamed route can mount its hero after the shared header.
     const changes = new MutationObserver(observeHero);
     changes.observe(main, { childList: true });
-    const sizes = new ResizeObserver(observeBoundary);
-    sizes.observe(header);
     observeHero();
     return () => {
       changes.disconnect();
-      sizes.disconnect();
-      observer?.disconnect();
-      observer = undefined;
+      observer.disconnect();
       header.removeAttribute("data-past-hero");
     };
   }, [pathname]);
@@ -146,7 +126,7 @@ export function Header({ language, site }: { language: Language; site: Pick<type
       </button>
 
       <dialog id="site-contact" className="contact-dialog" ref={contactDialog} aria-labelledby="site-contact-title">
-        <button className="modal__close" type="button" onClick={() => contactDialog.current?.close()} aria-label={copy.close}>×</button>
+        <button className="modal__close dialog-close" type="button" onClick={() => contactDialog.current?.close()} aria-label={copy.close} />
         <h2 className="modal__title" id="site-contact-title">{copy.contact}</h2>
         <a className="contact-dialog__phone" href={site.phoneHref}>{site.phone}</a>
         <div className="contact-dialog__messengers">

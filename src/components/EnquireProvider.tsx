@@ -35,7 +35,7 @@ export function EnquireProvider({ children, language }: { children: React.ReactN
       {children}
       {request && (
         <dialog className="enquire-dialog" ref={dialog} aria-labelledby="enquire-title" onClose={close}>
-          <button className="modal__close" type="button" onClick={() => dialog.current?.close()} aria-label={copy.close}>×</button>
+          <button className="modal__close dialog-close" type="button" onClick={() => dialog.current?.close()} aria-label={copy.close} />
           <h2 className="modal__title" id="enquire-title">{copy.enquiry}</h2>
           <EnquireForm language={language} note={request.note} quote={request.quote} />
         </dialog>

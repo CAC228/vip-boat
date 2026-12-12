@@ -60,9 +60,10 @@ body:has(.visitor-chat[open]) { overflow: hidden; }
   color: #fff;
   background: #153f48;
 }
-.visitor-chat__head h2 { font: 400 28px/1.12 var(--serif); margin: 0; }
-.visitor-chat__head p { margin: 4px 0 0; font-size: 13px; color: #e6f0ee; }
-.visitor-chat__head button { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #ffffff85; color: #fff; background: transparent; border-radius: 50%; font-size: 26px; }
+.visitor-chat__head h2 { font: 400 28px/32px var(--serif); margin: 0; }
+.visitor-chat__head p { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: #e6f0ee; }
+.visitor-chat__head .dialog-close { border: 1px solid #ffffff85; color: #fff; background: transparent; border-radius: 50%; }
+.visitor-chat__head .dialog-close:focus-visible { border-color: #a2d9d4; outline-color: #a2d9d4; outline-offset: -2px; }
 .visitor-chat__messages, .visitor-chat__intro { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .visitor-chat__intro p { margin: 0 0 10px; }
 .visitor-chat__intro p + p { color: var(--ink-soft); font-size: 13px; }

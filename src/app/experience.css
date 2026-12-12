@@ -65,27 +65,6 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .header-logo__label { visibility: hidden; }
 .header-logo__contrast, .header-logo__plate { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 @media screen and (forced-colors: none) {
-  /* Join the navigation backing to the plate while leaving the letter cutouts open. */
-  .header[data-past-hero] { overflow: clip; pointer-events: auto; }
-  .header[data-past-hero] .header__inner::before, .header[data-past-hero] .header__inner::after {
-    content: "";
-    margin-bottom: 0;
-    background: #fff;
-    mask-image: none;
-  }
-  .header[data-past-hero] .header__inner::before { margin-right: calc(0px - var(--nav-gap) - 2px); }
-  .header[data-past-hero] .header__inner::after { margin-left: calc(0px - var(--nav-gap) - 2px); }
-  .header[data-past-hero] .header-logo::before, .header[data-past-hero] .header-logo::after {
-    content: "";
-    position: absolute;
-    inset-inline: -1px;
-    height: var(--header-h);
-    background: #fff;
-    pointer-events: none;
-  }
-  .header[data-past-hero] .header-logo::before { bottom: 100%; }
-  .header[data-past-hero] .header-logo::after { top: 100%; }
-
   /* The first server-rendered frame already has open letters over the hero photo. */
   body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo__fallback,
   .header-logo[data-cutout-ready] .header-logo__fallback { display: none; }
@@ -711,9 +690,24 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .vessel-lightbox::backdrop { background: #11222ae3; }
 .vessel-lightbox__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px clamp(13px, 3vw, 27px); border-bottom: 1px solid var(--line); }
 .vessel-lightbox__header h2 { font: 400 clamp(23px, 3vw, 36px)/1.12 var(--serif); }
-.vessel-lightbox__close { position: relative; width: 44px; height: 44px; flex: none; border: 1px solid var(--line); background: transparent; }
-.vessel-lightbox__close::before, .vessel-lightbox__close::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 16px; height: 1.5px; translate: -50% -50%; rotate: 45deg; background: currentColor; }
-.vessel-lightbox__close::after { rotate: -45deg; }
+.dialog-close, .vessel-lightbox__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+}
+:is(.dialog-close, .vessel-lightbox__close)::before,
+:is(.dialog-close, .vessel-lightbox__close)::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 16px;
+  border-top: 2px solid currentColor;
+  rotate: 45deg;
+}
+:is(.dialog-close, .vessel-lightbox__close)::after { rotate: -45deg; }
+.vessel-lightbox__close, .estimate-drawer__top .dialog-close { border: 1px solid var(--line); background: transparent; }
 .vessel-lightbox__filters { padding: 0 clamp(10px, 2.5vw, 23px); }
 .vessel-lightbox__filters span { margin-inline-start: 2px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .vessel-lightbox__media { height: min(69svh, 650px); min-height: 0; background: #101f25; }
@@ -736,7 +730,6 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .estimate-drawer::backdrop, .vessel-tour::backdrop { background: #11222abb; }
 .estimate-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(560px, 100%); max-width: none; height: 100dvh; max-height: none; padding: 0; background: var(--bg); }
 .estimate-drawer__top { position: sticky; top: 0; z-index: 4; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 16px; border-bottom: 1px solid var(--line); background: var(--paper); color: var(--ink); }
-.estimate-drawer__top button { width: 44px; height: 44px; flex: 0 0 auto; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 26px; }
 .estimate-drawer .estimate { margin: 0; padding: clamp(10px, 3vw, 24px); }
 .estimate-drawer .estimate__header { padding: 0 0 14px; }
 .estimate-drawer .estimate__header h2 { font-size: clamp(27px, 4vw, 39px); }

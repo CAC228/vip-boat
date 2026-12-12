@@ -161,7 +161,7 @@ export function VisitorChat({ language }: { language: Language }) {
       <header className="visitor-chat__head">
         <div><h2 id="visitor-chat-title">{copy.title}</h2><p aria-live="polite">
           {conversation && connected ? copy.status[conversation.status] : copy.connecting}</p></div>
-        <button type="button" aria-label={interfaceText[language].close} onClick={() => panel.current?.close()}>×</button>
+        <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={() => panel.current?.close()} />
       </header>
       {conversation?.messages.length ? <ol className="visitor-chat__messages" ref={thread} aria-live="polite" aria-relevant="additions">
         {conversation.messages.map(message => <li key={message.id} data-author={message.role}><strong>{copy.role[message.role]}</strong>
