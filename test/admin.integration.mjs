@@ -165,6 +165,9 @@ try {
   await writeFile(leadFile, "{");
   await assert.rejects(start(""), /Local server failed to start/);
   assert.equal(child.exitCode, 1, "Failed migration must stop the production server");
+  assert.match(errors, /"stage":"import-legacy"/);
+  assert.match(errors, /"code":"DB_JSON"/);
+  assert.doesNotMatch(errors, /postgres(ql)?:\/\//i);
   await writeFile(leadFile, JSON.stringify(legacyLead));
   await start("");
   const imported = await database.pool.query("SELECT payload FROM vip_boat_records WHERE key=$1", ["leads/" + leadId]);

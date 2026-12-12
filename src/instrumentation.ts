@@ -6,8 +6,6 @@ export async function register() {
     } catch (error) {
       if (process.env.NODE_ENV !== "production") throw error;
       // Next.js может оставить процесс запущенным после ошибки в register().
-      const cause = error as NodeJS.ErrnoException;
-      console.error("VIP Boat storage initialization failed", cause instanceof SyntaxError ? "Invalid legacy JSON" : cause.code || cause.message);
       process.exit(1);
     }
     const { startNotifications } = await import("./lib/notification-worker");

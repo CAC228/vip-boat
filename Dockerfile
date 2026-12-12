@@ -1,18 +1,33 @@
-FROM node:22-alpine AS builder
+FROM node:22-alpine AS base
+
+RUN apk add --no-cache openssl
+
+FROM base AS migration-cli
+
+WORKDIR /cli
+COPY package.json package-lock.json ./
+# Только CLI Prisma и его зависимости из того же lock-файла.
+RUN node -e "const p=require('./package.json');require('fs').writeFileSync('package.json',JSON.stringify({private:true,dependencies:{prisma:p.devDependencies.prisma},overrides:p.overrides}))" \
+    && npm ci --no-fund --no-audit
+
+FROM base AS builder
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+COPY prisma.config.ts ./
+COPY prisma ./prisma
 RUN npm ci
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY next.config.mjs tsconfig.json eslint.config.mjs ./
 COPY src ./src
+COPY scripts/database.* ./scripts/
 
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM base AS runner
 
 WORKDIR /app
 
@@ -29,7 +44,10 @@ RUN addgroup --system --gid 1001 nodejs \
 
 # Изменения кода не должны сбрасывать кеш слоя с фотографиями каталога.
 COPY --chown=nextjs:nodejs public ./public
-COPY --chown=nextjs:nodejs scripts/check-postgres.cjs ./scripts/check-postgres.cjs
+COPY --from=migration-cli /cli/node_modules ./node_modules
+COPY prisma.config.ts ./
+COPY prisma ./prisma
+COPY scripts/check-postgres.cjs scripts/database.cjs scripts/deploy-database.cjs ./scripts/
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
@@ -39,4 +57,4 @@ EXPOSE 3000 3001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/api/v1/site').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
-CMD ["node", "server.js"]
+CMD ["sh", "-c", "node scripts/deploy-database.cjs && exec node server.js"]

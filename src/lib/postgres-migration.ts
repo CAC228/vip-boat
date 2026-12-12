@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import database, { type StorageInfo } from "../../scripts/database.cjs";
 import { constants } from "node:fs";
 import { access, mkdir, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -68,7 +69,7 @@ async function importLegacy(client: PoolClient, root: string) {
     try {
       db.exec("BEGIN");
       const version = Number(db.prepare("PRAGMA user_version").get()?.user_version);
-      if (version > 2) throw new Error("Unsupported Vip Boat SQLite version");
+      if (version > 2) throw database.problem("DB_LEGACY");
       const hasTable = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
       if (hasTable("records")) {
         for (const row of db.prepare("SELECT key,payload,revision FROM records").iterate())
@@ -95,26 +96,38 @@ async function importLegacy(client: PoolClient, root: string) {
   return 0;
 }
 
-export async function migrate(client: PoolClient, root: string) {
+async function baseline(client: PoolClient, name: string) {
+  const path = join(process.cwd(), "prisma", "migrations", name, "migration.sql");
+  await client.query(await readFile(path, "utf8"));
+}
+
+export async function migrate(client: PoolClient, root: string, info: StorageInfo) {
+  info.stage = "data-volume";
   await mkdir(root, { recursive: true, mode: 0o700 });
   await access(root, constants.R_OK | constants.W_OK | constants.X_OK);
+  info.stage = "migration-lock";
   await client.query("BEGIN");
   try {
+    await client.query("SET LOCAL lock_timeout = '30s'");
     await client.query("SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema() || '/vip-boat'))");
-    await client.query("CREATE TABLE IF NOT EXISTS vip_boat_migrations (version integer PRIMARY KEY)");
-    const versions = await client.query<{ version: number }>("SELECT version FROM vip_boat_migrations ORDER BY version DESC LIMIT 1");
-    const version = versions.rows[0]?.version ?? 0;
-    if (version > 6) throw new Error("Unsupported Vip Boat PostgreSQL version");
+    const { hasCore, applied } = await database.inspect(client, info);
+    const version = info.version!;
+    if (applied.size && (!applied.has("0001_core") || !applied.has("0002_catalog_chat"))) {
+      throw database.problem("DB_PENDING");
+    }
+    // Отдельный запуск Next без CLI использует те же два SQL-файла для старых томов.
+    if (!applied.size && version < database.supported) {
+      info.stage = "bootstrap";
+      if (!hasCore) {
+        info.migration = "0001_core";
+        await baseline(client, info.migration);
+      }
+      info.migration = "0002_catalog_chat";
+      await baseline(client, info.migration);
+      delete info.migration;
+    }
     if (version === 0) {
-      await client.query(`CREATE TABLE vip_boat_records (
-        key text COLLATE "C" PRIMARY KEY, payload jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0)
-      );
-      CREATE TABLE vip_boat_deliveries (
-        lead text NOT NULL, channel text NOT NULL, state text NOT NULL DEFAULT 'pending',
-        attempts integer NOT NULL DEFAULT 0, due bigint NOT NULL DEFAULT 0, token text,
-        PRIMARY KEY (lead, channel), CHECK (state IN ('pending','sending','sent','failed'))
-      );
-      CREATE INDEX vip_boat_delivery_due ON vip_boat_deliveries (due, lead, channel) WHERE state IN ('pending','sending')`);
+      info.stage = "import-legacy";
       const previous = await importLegacy(client, root);
       if (previous < 2) {
         await client.query(`UPDATE vip_boat_records SET payload=jsonb_set(payload,'{description}',to_jsonb($1::text)), revision=revision+1
@@ -126,10 +139,7 @@ export async function migrate(client: PoolClient, root: string) {
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (1)");
     }
     if (version < 2) {
-      await client.query(`CREATE TABLE vip_boat_catalog_media (
-        url text PRIMARY KEY, name text NOT NULL, type text NOT NULL, bytes integer NOT NULL,
-        hashes text[] NOT NULL, titles text NOT NULL);
-        CREATE INDEX vip_boat_catalog_media_hashes ON vip_boat_catalog_media USING gin(hashes)`);
+      info.stage = "import-cruise-media";
       // Fill missing demonstration media once. Subsequent edits and removals belong to the editor.
       await client.query(`WITH updated AS (
         SELECT key, (CASE WHEN payload->>'mediaMode' = 'own' THEN $1::jsonb
@@ -141,42 +151,18 @@ export async function migrate(client: PoolClient, root: string) {
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (2)");
     }
     if (version < 3) {
+      info.stage = "restore-vessel-media";
       await restoreVesselMedia(client);
       await client.query("INSERT INTO vip_boat_migrations (version) VALUES (3)");
     }
-    if (version < 4) {
-      await client.query(`CREATE TABLE IF NOT EXISTS vip_boat_chats (
-        id uuid PRIMARY KEY, visitor_hash text UNIQUE NOT NULL, source text NOT NULL,
-        mode text NOT NULL CHECK (mode IN ('ai','manager')), draft jsonb, due bigint NOT NULL DEFAULT 0,
-        updated bigint NOT NULL, revision integer NOT NULL DEFAULT 1
-      );
-      CREATE INDEX IF NOT EXISTS vip_boat_chat_updated ON vip_boat_chats (updated DESC, id);
-      CREATE INDEX IF NOT EXISTS vip_boat_chat_draft_due ON vip_boat_chats (due) WHERE draft IS NOT NULL;
-      CREATE TABLE IF NOT EXISTS vip_boat_chat_messages (
-        chat uuid NOT NULL REFERENCES vip_boat_chats(id) ON DELETE CASCADE,
-        id uuid NOT NULL, sequence integer GENERATED ALWAYS AS IDENTITY, at bigint NOT NULL,
-        role text NOT NULL CHECK (role IN ('visitor','manager','ai')), body text NOT NULL, PRIMARY KEY (chat,id)
-      );
-      CREATE INDEX IF NOT EXISTS vip_boat_chat_message_sequence ON vip_boat_chat_messages (chat, sequence DESC)`);
-      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (4)");
+    if (version < database.supported) {
+      info.stage = "record-legacy-version";
+      // Журнал остаётся на 6 для совместимости со сборками до Prisma.
+      await client.query("INSERT INTO vip_boat_migrations(version) SELECT generate_series($1::int, $2::int)",
+        [Math.max(4, version + 1), database.supported]);
+      await database.inspect(client, info);
     }
-    if (version < 5) {
-      await client.query(`CREATE OR REPLACE FUNCTION vip_boat_notify_chat() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN
-          PERFORM pg_notify('vip_boat_chat_changes',
-            json_build_object('schema',TG_TABLE_SCHEMA,'id',NEW.id,'visitor',NEW.visitor_hash)::text);
-          RETURN NEW;
-        END;
-      $$;
-      DROP TRIGGER IF EXISTS vip_boat_chat_changed ON vip_boat_chats;
-      CREATE TRIGGER vip_boat_chat_changed AFTER INSERT OR UPDATE OF revision ON vip_boat_chats
-        FOR EACH ROW EXECUTE FUNCTION vip_boat_notify_chat()`);
-      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (5)");
-    }
-    if (version < 6) {
-      await client.query("ALTER TABLE vip_boat_chats ADD COLUMN IF NOT EXISTS last_visitor_page text");
-      await client.query("INSERT INTO vip_boat_migrations (version) VALUES (6)");
-    }
+    info.stage = "catalog-index";
     const index = await client.query("SELECT payload FROM vip_boat_records WHERE key='index/catalog-media'");
     if (index.rows[0]?.payload !== catalogLibrary.digest) {
       await client.query("DELETE FROM vip_boat_catalog_media");
@@ -185,9 +171,11 @@ export async function migrate(client: PoolClient, root: string) {
       await client.query(`INSERT INTO vip_boat_records(key,payload,revision) VALUES ('index/catalog-media',to_jsonb($1::text),1)
         ON CONFLICT (key) DO UPDATE SET payload=EXCLUDED.payload, revision=vip_boat_records.revision+1`, [catalogLibrary.digest]);
     }
+    info.stage = "commit";
     await client.query("COMMIT");
+    info.stage = "ready";
   } catch (error) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   }
 }

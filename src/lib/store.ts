@@ -1,39 +1,70 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import pg, { type Pool, type PoolClient } from "pg";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg, { type Pool } from "pg";
+import database, { type StorageInfo } from "../../scripts/database.cjs";
 import { migrate } from "./postgres-migration.ts";
 
 export class Conflict extends Error {
   constructor(message = "Запись изменилась. Откройте свежую версию перед сохранением.") { super(message); }
 }
 
-const shared = globalThis as typeof globalThis & { vipBoatPostgres?: { pool: Pool; ready: Promise<Pool> } };
+type Store = { pool: Pool; db: PrismaClient };
+const shared = globalThis as typeof globalThis & { vipBoatPostgres?: Promise<Store> };
 
-export function openStore(): Promise<Pool> {
-  if (shared.vipBoatPostgres) return shared.vipBoatPostgres.ready;
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString && !process.env.PGHOST) throw new Error("Set DATABASE_URL or PGHOST for Vip Boat PostgreSQL");
-  const pool = new pg.Pool({ connectionString, max: 8, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
-  pool.on("error", (e: NodeJS.ErrnoException) => console.error("VIP Boat PostgreSQL connection error", e.code));
-  const ready = pool.connect().then(async client => {
-    try { await migrate(client, resolve(process.env.VIP_BOAT_DATA_DIR || "data")); }
+async function initialize(): Promise<Store> {
+  const info: StorageInfo = { stage: "configuration", started: Date.now() };
+  let pool: Pool | undefined;
+  let db: PrismaClient | undefined;
+  try {
+    pool = new pg.Pool({ ...database.connection(), max: 8, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
+    pool.on("error", error => console.error("VIP Boat PostgreSQL connection error",
+      JSON.stringify(database.diagnostic({ ...info, stage: "pool" }, error))));
+    info.stage = "connect";
+    const client = await pool.connect();
+    try { await migrate(client, resolve(process.env.VIP_BOAT_DATA_DIR || "data"), info); }
     finally { client.release(); }
-    return pool;
-  }).catch(async error => {
-    if (shared.vipBoatPostgres?.pool === pool) delete shared.vipBoatPostgres;
-    await pool.end();
+    info.stage = "prisma-client";
+    db = new PrismaClient({ adapter: new PrismaPg(pool, { schema: info.schema }) });
+    await db.legacyMigration.findUniqueOrThrow({ where: { version: database.supported } });
+    info.stage = "ready";
+    console.info("VIP Boat storage", JSON.stringify(database.diagnostic(info)));
+    return { db, pool };
+  } catch (error) {
+    console.error("VIP Boat storage initialization failed", JSON.stringify(database.diagnostic(info, error)));
+    await db?.$disconnect().catch(() => undefined);
+    await pool?.end().catch(() => undefined);
     throw error;
-  });
-  shared.vipBoatPostgres = { pool, ready };
-  return ready;
+  }
 }
 
+function store() {
+  if (!shared.vipBoatPostgres) {
+    const ready = initialize().catch(error => {
+      if (shared.vipBoatPostgres === ready) delete shared.vipBoatPostgres;
+      throw error;
+    });
+    shared.vipBoatPostgres = ready;
+  }
+  return shared.vipBoatPostgres;
+}
+
+export async function openStore() { return (await store()).db; }
+
+// LISTEN должен оставаться на одном соединении независимо от запросов Prisma.
+export async function notificationPool() { return (await store()).pool; }
+
 export async function closeStore() {
-  const store = shared.vipBoatPostgres;
-  if (!store) return;
+  const current = shared.vipBoatPostgres;
+  if (!current) return;
   delete shared.vipBoatPostgres;
-  const pool = await store.ready;
-  await pool.end();
+  const { db, pool } = await current;
+  try { await db.$disconnect(); } finally { await pool.end(); }
+}
+
+export async function transaction<T>(operation: (client: Prisma.TransactionClient) => Promise<T>) {
+  return (await openStore()).$transaction(operation, { maxWait: 10000, timeout: 15000 });
 }
 
 type Entry<T> = { value: T; revision: number };
@@ -41,28 +72,28 @@ type Entry<T> = { value: T; revision: number };
 export async function record<T>(key: string): Promise<Entry<T> | undefined> {
   if (process.env.NEXT_PHASE === "phase-production-build") return undefined;
   const db = await openStore();
-  const result = await db.query<Entry<T>>("SELECT payload AS value, revision FROM vip_boat_records WHERE key=$1", [key]);
-  return result.rows[0];
+  const row = await db.boatRecord.findUnique({ where: { key } });
+  if (row) return { value: row.payload as T, revision: row.revision };
 }
 
 export async function saveRecord(key: string, value: unknown, revision: number) {
-  const payload = JSON.stringify(value);
-  const media = key.startsWith("catalog-") || key.startsWith("settings/") ? photoReferences(payload) : [];
-  async function save(db: Pool | PoolClient) {
+  const json = JSON.stringify(value);
+  const payload = JSON.parse(json) ?? Prisma.JsonNull;
+  const media = key.startsWith("catalog-") || key.startsWith("settings/") ? photoReferences(json) : [];
+  async function save(db: Prisma.TransactionClient) {
     const result = revision === 0
-      ? await db.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1) ON CONFLICT (key) DO NOTHING", [key, payload])
-      : await db.query("UPDATE vip_boat_records SET payload=$2,revision=revision+1 WHERE key=$1 AND revision=$3", [key, payload, revision]);
-    if (!result.rowCount) throw new Conflict();
+      ? await db.boatRecord.createMany({ data: [{ key, payload, revision: 1 }], skipDuplicates: true })
+      : await db.boatRecord.updateMany({ where: { key, revision }, data: { payload, revision: { increment: 1 } } });
+    if (!result.count) throw new Conflict();
     return revision + 1;
   }
   if (!media.length) return save(await openStore());
   return transaction(async client => {
-    // Lock referenced photo records until this editor write is committed.
-    const found = await client.query<{ key: string }>(
-      "SELECT key FROM vip_boat_records WHERE key=ANY($1) ORDER BY key FOR KEY SHARE", [media]);
-    if (found.rows.length < media.length) {
-      const previous = await client.query<{ payload: string }>("SELECT payload::text FROM vip_boat_records WHERE key=$1", [key]);
-      const known = new Set([...found.rows.map(row => row.key), ...photoReferences(previous.rows[0]?.payload ?? "")]);
+    const found = await client.$queryRaw<{ key: string }[]>`
+      SELECT key FROM vip_boat_records WHERE key IN (${Prisma.join(media)}) ORDER BY key FOR KEY SHARE`;
+    if (found.length < media.length) {
+      const previous = await client.boatRecord.findUnique({ where: { key } });
+      const known = new Set([...found.map(row => row.key), ...photoReferences(JSON.stringify(previous?.payload ?? ""))]);
       if (media.some(asset => !known.has(asset))) throw new Conflict("Фотография удалена из медиатеки. Выберите другой файл.");
     }
     return save(client);
@@ -76,9 +107,11 @@ function photoReferences(payload: string) {
 export async function collection<T>(group: string, limit = 2147483647, offset = 0): Promise<Entry<T>[]> {
   if (process.env.NEXT_PHASE === "phase-production-build") return [];
   const db = await openStore();
-  const result = await db.query<Entry<T>>("SELECT payload AS value,revision FROM vip_boat_records WHERE key >= $1 AND key < $2 ORDER BY key DESC LIMIT $3 OFFSET $4",
-    [group + "/", group + "0", limit, offset]);
-  return result.rows;
+  const rows = await db.boatRecord.findMany({
+    where: { key: { gte: group + "/", lt: group + "0" } }, orderBy: { key: "desc" },
+    select: { payload: true, revision: true }, take: limit, skip: offset,
+  });
+  return rows.map(({ payload, revision }) => ({ value: payload as T, revision }));
 }
 
 export async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -91,16 +124,15 @@ export async function listJson<T>(group: string, limit?: number): Promise<T[]> {
 
 export async function leadPage<T>(query: string, status: string, page: number, limit: number) {
   const db = await openStore();
-  const result = await db.query<{ total: number; items: (T & { revision: number })[] }>(`
+  const search = query.toLowerCase();
+  const [{ total, items }] = await db.$queryRaw<{ total: number; items: (T & { revision: number })[] }[]>`
     WITH filtered AS (
       SELECT key,payload,revision FROM vip_boat_records WHERE key >= 'leads/' AND key < 'leads0'
-      AND ($1::text='' OR COALESCE(payload->>'status','new')=$1)
-      AND ($2::text='' OR strpos(lower(concat_ws(' ', payload->>'name',payload->>'contact',key) COLLATE "und-x-icu"),$2)>0)
-    ), paged AS (SELECT * FROM filtered ORDER BY key DESC LIMIT $3 OFFSET $4)
+      AND (${status}::text='' OR COALESCE(payload->>'status','new')=${status})
+      AND (${search}::text='' OR strpos(lower(concat_ws(' ', payload->>'name',payload->>'contact',key) COLLATE "und-x-icu"),${search})>0)
+    ), paged AS (SELECT * FROM filtered ORDER BY key DESC LIMIT ${limit} OFFSET ${(page - 1) * limit})
     SELECT (SELECT count(*)::int FROM filtered) AS total,
-      COALESCE((SELECT jsonb_agg(payload || jsonb_build_object('revision',revision) ORDER BY key DESC) FROM paged),'[]'::jsonb) AS items`,
-    [status, query.toLowerCase(), limit, (page - 1) * limit]);
-  const { total, items } = result.rows[0];
+      COALESCE((SELECT jsonb_agg(payload || jsonb_build_object('revision',revision) ORDER BY key DESC) FROM paged),'[]'::jsonb) AS items`;
   return { total, page, limit, items: items.map(value => ({ status: "new", note: "", ...value })) };
 }
 
@@ -113,32 +145,20 @@ export async function priorEnquiry(key: string | null, fingerprint: string) {
   if (key) return originalEnquiry((await record<Receipt>("receipts/" + key))?.value, fingerprint);
 }
 
-export async function transaction<T>(operation: (client: PoolClient) => Promise<T>) {
-  const client = await (await openStore()).connect();
-  try {
-    await client.query("BEGIN");
-    const result = await operation(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally { client.release(); }
-}
-
 export function saveEnquiry(value: { id: string }, key: string | null, fingerprint: string, channels: string[] = []) {
   return transaction(async client => {
     if (key) {
       const receiptKey = "receipts/" + key;
-      const inserted = await client.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1) ON CONFLICT (key) DO NOTHING",
-        [receiptKey, JSON.stringify({ id: value.id, fingerprint })]);
-      if (!inserted.rowCount) {
-        const original = await client.query<{ payload: Receipt }>("SELECT payload FROM vip_boat_records WHERE key=$1", [receiptKey]);
-        return originalEnquiry(original.rows[0].payload, fingerprint)!;
+      const inserted = await client.boatRecord.createMany({
+        data: [{ key: receiptKey, payload: { id: value.id, fingerprint }, revision: 1 }], skipDuplicates: true,
+      });
+      if (!inserted.count) {
+        const original = await client.boatRecord.findUniqueOrThrow({ where: { key: receiptKey } });
+        return originalEnquiry(original.payload as Receipt, fingerprint)!;
       }
     }
-    await client.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1)", ["leads/" + value.id, JSON.stringify(value)]);
-    if (channels.length) await client.query("INSERT INTO vip_boat_deliveries (lead,channel) SELECT $1,unnest($2::text[])", [value.id, channels]);
+    await client.boatRecord.create({ data: { key: "leads/" + value.id, payload: value, revision: 1 } });
+    if (channels.length) await client.delivery.createMany({ data: channels.map(channel => ({ lead: value.id, channel })) });
     return value.id;
   });
 }
@@ -146,25 +166,28 @@ export function saveEnquiry(value: { id: string }, key: string | null, fingerpri
 export type Delivery = { channel: string; state: "pending" | "sending" | "sent" | "failed"; attempts: number };
 export async function deliveries(id: string) {
   const db = await openStore();
-  return (await db.query<Delivery>("SELECT channel,state,attempts FROM vip_boat_deliveries WHERE lead=$1 ORDER BY channel", [id])).rows;
+  return await db.delivery.findMany({ where: { lead: id }, select: { channel: true, state: true, attempts: true },
+    orderBy: { channel: "asc" } }) as Delivery[];
 }
 export async function claimDelivery(channels: string[], now = Date.now()) {
   if (!channels.length) return undefined;
   const db = await openStore();
-  const result = await db.query<{ lead: string; channel: string; token: string; attempts: number }>(`
+  const result = await db.$queryRaw<{ lead: string; channel: string; token: string; attempts: number }[]>`
     WITH next AS (SELECT lead,channel FROM vip_boat_deliveries WHERE state IN ('pending','sending')
-      AND channel=ANY($1::text[]) AND due <= $2 ORDER BY due, lead, channel LIMIT 1 FOR UPDATE SKIP LOCKED)
-    UPDATE vip_boat_deliveries d SET state='sending',token=$3,due=$4,attempts=d.attempts+1
-    FROM next WHERE d.lead=next.lead AND d.channel=next.channel RETURNING d.lead,d.channel,d.token,d.attempts`,
-    [channels, now, randomUUID(), now + 120000]);
-  return result.rows[0];
+      AND channel IN (${Prisma.join(channels)}) AND due <= ${now} ORDER BY due,lead,channel LIMIT 1 FOR UPDATE SKIP LOCKED)
+    UPDATE vip_boat_deliveries d SET state='sending',token=${randomUUID()},due=${now + 120000},attempts=d.attempts+1
+    FROM next WHERE d.lead=next.lead AND d.channel=next.channel RETURNING d.lead,d.channel,d.token,d.attempts`;
+  return result[0];
 }
 export async function finishDelivery(token: string, success: boolean, attempts: number) {
   const db = await openStore();
-  await db.query("UPDATE vip_boat_deliveries SET state=$1,due=$2,token=NULL WHERE state='sending' AND token=$3",
-    [success ? "sent" : attempts >= 8 ? "failed" : "pending", Date.now() + Math.min(3600, 15 * 2 ** (attempts - 1)) * 1000, token]);
+  await db.delivery.updateMany({ where: { state: "sending", token }, data: {
+    state: success ? "sent" : attempts >= 8 ? "failed" : "pending", token: null,
+    due: Date.now() + Math.min(3600, 15 * 2 ** (attempts - 1)) * 1000,
+  } });
 }
 export async function retryDelivery(id: string) {
   const db = await openStore();
-  return (await db.query("UPDATE vip_boat_deliveries SET state='pending',attempts=0,due=0 WHERE lead=$1 AND state='failed'", [id])).rowCount;
+  return (await db.delivery.updateMany({ where: { lead: id, state: "failed" },
+    data: { state: "pending", attempts: 0, due: 0 } })).count;
 }

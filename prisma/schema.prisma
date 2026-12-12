@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Журнал старых импортов. Новые миграции ведёт Prisma Migrate.
+model LegacyMigration {
+  version Int @id
+  @@map("vip_boat_migrations")
+}
+
+model BoatRecord {
+  key      String @id
+  payload  Json
+  revision Int
+  @@map("vip_boat_records")
+}
+
+model Delivery {
+  lead     String
+  channel  String
+  state    String @default("pending")
+  attempts Int    @default(0)
+  due      BigInt @default(0)
+  token    String?
+  @@id([lead, channel])
+  @@map("vip_boat_deliveries")
+}
+
+model CatalogMedia {
+  url    String   @id
+  name   String
+  type   String
+  bytes  Int
+  hashes String[]
+  titles String
+  @@index([hashes], type: Gin, map: "vip_boat_catalog_media_hashes")
+  @@map("vip_boat_catalog_media")
+}
+
+model Chat {
+  id              String   @id @db.Uuid
+  visitorHash     String   @unique @map("visitor_hash")
+  source          String
+  mode            String
+  draft           Json?
+  due             BigInt   @default(0)
+  updated         BigInt
+  revision        Int      @default(1)
+  lastVisitorPage String?  @map("last_visitor_page")
+  messages        ChatMessage[]
+  @@index([updated(sort: Desc), id], map: "vip_boat_chat_updated")
+  @@map("vip_boat_chats")
+}
+
+model ChatMessage {
+  chat     String @db.Uuid
+  id       String @db.Uuid
+  sequence Int    @default(autoincrement())
+  at       BigInt
+  role     String
+  body     String
+  thread   Chat   @relation(fields: [chat], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@id([chat, id])
+  @@index([chat, sequence(sort: Desc)], map: "vip_boat_chat_message_sequence")
+  @@map("vip_boat_chat_messages")
+}

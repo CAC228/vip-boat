@@ -7,7 +7,7 @@ import { chatCommand, chatObject, chatSnapshot } from "./chat-commands";
 import { uuid } from "./chat-store";
 import { chatSocketPath, chatSocketProtocol, chatSocketRuntime, takeChatTicket } from "./chat-ticket";
 import { Problem, problem } from "./management";
-import { openStore } from "./store";
+import { notificationPool } from "./store";
 
 type Grant = NonNullable<Awaited<ReturnType<typeof takeChatTicket>>>;
 type ChatChange = { schema: string; id: string; visitor: string };
@@ -123,7 +123,7 @@ function addPeer(ws: WebSocket, grant: Grant, peers: Set<Peer>) {
 }
 
 async function start() {
-  const pool = await openStore();
+  const pool = await notificationPool();
   const host = process.env.VIP_BOAT_CHAT_WS_HOST || "127.0.0.1";
   const port = Number(process.env.VIP_BOAT_CHAT_WS_PORT || 0);
   const peers = new Set<Peer>();

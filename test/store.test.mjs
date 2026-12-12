@@ -4,10 +4,14 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import database from "../scripts/database.cjs";
 import { testDatabase } from "./postgres.mjs";
 import { moscowCruiseMedia } from "../src/data/showcase.ts";
 import repair from "../src/data/gallery-repair-v3.json" with { type: "json" };
-import { closeStore, record, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
+import { openStore, closeStore, record, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
 
 async function isolated(t) {
   const db = await testDatabase();
@@ -24,6 +28,115 @@ async function isolated(t) {
   });
   return { directory, db };
 }
+
+const deploy = () => promisify(execFile)(process.execPath, ["scripts/deploy-database.cjs"], { windowsHide: true });
+
+test("Prisma deploy upgrades a v3 installation, keeps its data and stays readable by v6", async t => {
+  const { db } = await isolated(t);
+  await saveEnquiry({ id: "original" }, "receipt", "saved", ["email"]);
+  await closeStore();
+  await db.pool.query(`DROP TABLE vip_boat_chat_messages, vip_boat_chats;
+    DROP FUNCTION vip_boat_notify_chat();
+    DELETE FROM vip_boat_migrations WHERE version > 3`);
+  const { stdout } = await deploy();
+  assert.match(stdout, /"vipBoatSchema":3/);
+  assert.equal(await priorEnquiry("receipt", "saved"), "original");
+  assert.equal((await deliveries("original"))[0].state, "pending");
+  const id = randomUUID();
+  await (await openStore()).chat.create({ data: {
+    id, visitorHash: "old", source: "/", mode: "manager", updated: 1,
+    messages: { create: { id, role: "visitor", body: "Текст переписки", at: 1 } },
+  } });
+  await closeStore();
+  await deploy();
+  const history = await db.pool.query("SELECT version FROM vip_boat_migrations ORDER BY version");
+  assert.deepEqual(history.rows.map(row => row.version), [1, 2, 3, 4, 5, 6]);
+  const messages = await db.pool.query("SELECT body FROM vip_boat_chat_messages WHERE chat=$1", [id]);
+  assert.deepEqual(messages.rows, [{ body: "Текст переписки" }]);
+  assert.equal((await record("leads/original")).revision, 1);
+});
+
+test("a fresh Prisma deploy imports legacy data once, including after concurrent startup", async t => {
+  const { directory, db } = await isolated(t);
+  await writeFile(join(directory, "media.json"), '{"title":"original"}');
+  await Promise.all([deploy(), deploy()]);
+  assert.equal((await record("media")).value.title, "original");
+  await closeStore();
+  await writeFile(join(directory, "media.json"), '{"title":"changed"}');
+  assert.equal((await record("media")).value.title, "original");
+  const migrations = await db.pool.query("SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL");
+  assert.deepEqual(migrations.rows.map(row => row.migration_name).sort(), ["0001_core", "0002_catalog_chat"]);
+});
+
+test("Prisma baselines v6 in place without rewriting the chat, pending notifications or trigger", async t => {
+  const { db } = await isolated(t);
+  const id = randomUUID();
+  const client = await openStore();
+  await client.chat.create({ data: {
+    id, visitorHash: "existing", source: "/", lastVisitorPage: "/contacts", updated: 1, mode: "manager",
+    messages: { create: { id, role: "visitor", body: "До обновления", at: 1 } },
+  } });
+  await client.delivery.create({ data: { lead: "chat/" + id, channel: "email" } });
+  await closeStore();
+  const snapshot = async () => (await db.pool.query(`
+    SELECT t.oid, c.last_visitor_page, c.revision, m.body, d.state, d.attempts
+    FROM vip_boat_chats c JOIN vip_boat_chat_messages m ON m.chat=c.id
+    JOIN vip_boat_deliveries d ON d.lead='chat/' || c.id
+    CROSS JOIN pg_trigger t WHERE t.tgrelid='vip_boat_chats'::regclass
+      AND t.tgname='vip_boat_chat_changed' AND c.id=$1`, [id])).rows;
+  const prior = await snapshot();
+  assert.equal(prior.length, 1);
+  const { stdout } = await deploy();
+  assert.match(stdout, /"migration":"0002_catalog_chat"/);
+  assert.deepEqual(await snapshot(), prior);
+  assert.equal((await (await openStore()).legacyMigration.aggregate({ _max: { version: true } }))._max.version, 6);
+});
+
+test("failed Prisma migrations are identified without printing the raw migration logs", async t => {
+  const { db } = await isolated(t);
+  await deploy();
+  await db.pool.query(`UPDATE _prisma_migrations SET finished_at=NULL,logs='private failure details'
+    WHERE migration_name='0002_catalog_chat'`);
+  await assert.rejects(deploy(), error => {
+    assert.match(error.stderr, /"migration":"0002_catalog_chat"/);
+    assert.match(error.stderr, /"code":"DB_PRISMA"/);
+    assert.doesNotMatch(error.stderr, /private failure details/);
+    return true;
+  });
+  await assert.rejects(record("media"), { code: "DB_PRISMA" });
+});
+
+test("unsupported app history is reported separately from the server version, without leaking data", async t => {
+  const { db } = await isolated(t);
+  await record("media");
+  await closeStore();
+  await db.pool.query("INSERT INTO vip_boat_migrations VALUES(7)");
+  await assert.rejects(deploy(), error => {
+    assert.match(error.stderr, /"code":"DB_NEWER"/);
+    assert.match(error.stderr, /"postgresServer":"\d+\./);
+    assert.match(error.stderr, /"vipBoatSchema":7,"supportedVipBoatSchema":6/);
+    assert.doesNotMatch(error.stderr, /postgres(ql)?:\/\//i);
+    return true;
+  });
+  await assert.rejects(record("media"), { code: "DB_NEWER" });
+  assert.equal((await db.pool.query("SELECT max(version) AS n FROM vip_boat_migrations")).rows[0].n, 7);
+  const info = database.diagnostic({ stage: "connect", started: Date.now() },
+    Object.assign(Error("postgres://login:password@host"), { code: "28P01", detail: "private message" }));
+  assert.equal(info.code, "28P01");
+  assert.doesNotMatch(JSON.stringify(info), /login|private message|postgres:\/\//);
+});
+
+test("a broken schema is refused even when the version marker is current", async t => {
+  const { db } = await isolated(t);
+  await record("media");
+  await closeStore();
+  await db.pool.query("ALTER TABLE vip_boat_chats DROP COLUMN last_visitor_page");
+  await assert.rejects(deploy(), error => {
+    assert.match(error.stderr, /vip_boat_chats.last_visitor_page/);
+    assert.match(error.stderr, /DB_INCOMPLETE/);
+    return true;
+  });
+});
 
 test("an invalid legacy volume cannot be marked as migrated", async t => {
   const { directory, db } = await isolated(t);

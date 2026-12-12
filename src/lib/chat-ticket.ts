@@ -50,21 +50,21 @@ async function issueTicket(origin: string, grant: Grant) {
   const now = Date.now();
   const stored: StoredGrant = { ...grant, origin, expires: now + 30_000 };
   const db = await openStore();
-  await db.query(`
+  await db.$executeRaw`
     WITH expired AS (
-      DELETE FROM vip_boat_records WHERE key >= $4 AND key < $5 AND (payload->>'expires')::bigint <= $1
+      DELETE FROM vip_boat_records WHERE key >= ${prefix} AND key < ${prefix.slice(0, -1) + "0"}
+      AND (payload->>'expires')::bigint <= ${now}
     )
-    INSERT INTO vip_boat_records (key, payload, revision) VALUES ($2,$3,1)`,
-    [now, ticketKey(ticket), JSON.stringify(stored), prefix, prefix.slice(0, -1) + "0"]);
+    INSERT INTO vip_boat_records (key, payload, revision) VALUES (${ticketKey(ticket)},${JSON.stringify(stored)}::jsonb,1)`;
   return ticket;
 }
 
 async function takeTicket(ticket: string, origin: string, kind: Grant["kind"]) {
   if (!ticketId.test(ticket)) return;
   const db = await openStore();
-  const { rows } = await db.query<{ payload: StoredGrant }>(`
-    DELETE FROM vip_boat_records WHERE key=$1 AND payload->>'origin'=$2 AND payload->>'kind'=$3
-      AND (payload->>'expires')::bigint > $4 RETURNING payload`, [ticketKey(ticket), origin, kind, Date.now()]);
+  const rows = await db.$queryRaw<{ payload: StoredGrant }[]>`
+    DELETE FROM vip_boat_records WHERE key=${ticketKey(ticket)} AND payload->>'origin'=${origin} AND payload->>'kind'=${kind}
+      AND (payload->>'expires')::bigint > ${Date.now()} RETURNING payload`;
   return rows[0]?.payload;
 }
 
