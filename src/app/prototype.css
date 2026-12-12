@@ -227,7 +227,6 @@ body:has(.enquire-dialog[open], .contact-dialog[open]) { overflow: hidden; }
   .hero__sub { font-size: 15px; margin-bottom: 20px; }
   .hero__cta { gap: 8px; }
   .hero__cta .btn { padding: 10px 14px; letter-spacing: .08em; }
-  .listing__head { grid-template-columns: minmax(0, 1fr); }
   .listing__title { font-size: clamp(32px, 10vw, 52px); }
   .logo { font-size: 21px; letter-spacing: .17em; }
   .interior-heading--compact .interior-heading__subtitle { font-size: 14px; line-height: 1.5; }

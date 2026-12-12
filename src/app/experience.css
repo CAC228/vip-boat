@@ -485,7 +485,8 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .fleet-grid { --card-gap: 1vw; grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); gap: 1.5vw var(--card-gap); }
 .fleet-grid[data-columns="2"] { --catalog-columns: 2; }
 .fleet-grid[data-columns="4"] { --catalog-columns: 4; }
-.fleet-card .card__media { padding-top: 0; aspect-ratio: 334.2 / 180; }
+/* Явная ширина нужна WebKit для пересчёта высоты фото в subgrid при смене числа колонок. */
+.fleet-card .card__media { width: 100%; padding-top: 0; aspect-ratio: 334.2 / 180; }
 .fleet-card .card__carousel { position: absolute; inset: 0; }
 .card__image-link { display: block; height: 100%; }
 .card-photo-track { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -517,6 +518,17 @@ button.featured__feedback { min-height: 44px; cursor: pointer; }
 .fleet-card .card__body :is(h2,h3) { font-size: clamp(19px, 1.65vw, 26px); }
 .fleet-card .card__body > p:first-of-type { margin: 3px 0 4px; padding-block: 2px 3px; border-block: 1px solid var(--line); }
 .fleet-card .card__body .card__price { margin-top: 5px; }
+.card__carousel .media-carousel__feedback {
+  inset: 0 0 auto auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 6px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.card__carousel .media-carousel__feedback button { flex: none; }
 .card__carousel .media-carousel__controls { bottom: 7px; right: 7px; gap: 4px; }
 .card__carousel .carousel-arrow { width: 38px; height: 38px; flex-basis: 38px; }
 .card__carousel .carousel-position { min-width: auto; padding: 2px 5px; }
@@ -747,7 +759,10 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   /* Share caption tracks so long names do not push only one price down. */
   .fleet-grid { row-gap: 0; }
   .fleet-grid:not(.related-rail) > li { margin-block-end: 1.5vw; }
-  .fleet-grid > li, .fleet-grid .fleet-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
+  .fleet-grid > li, .localized-home > div, .fleet-grid .fleet-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
+  /* На страницах EN и ZH над каждой карточкой есть ссылка на категорию. */
+  .localized-home > div { grid-row: span 6; }
+  .localized-home > div > .link-arrow { justify-self: start; }
   .fleet-grid .card__body { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
   .fleet-grid .card__body :is(h2,h3) { min-block-size: 2lh; }
   .cards.related-rail { display: grid; grid-auto-flow: column; grid-template: repeat(5, auto) / none; grid-auto-columns: calc((100% + var(--card-gap)) / var(--slots) - var(--card-gap)); }

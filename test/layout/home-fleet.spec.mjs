@@ -28,6 +28,92 @@ async function cardLayout(page, path) {
   });
 }
 
+// Включаем границы сеток описания и карточек, затем сужаем то же окно.
+const listingWidths = [
+  320, 360, 375, 390, 430, 560, 561, 699, 700, 767, 768, 860, 861,
+  960, 1024, 1100, 1199, 1200, 1280, 1366, 1440, 1536, 1600, 1760, 1920, 2560,
+  1440, 1200, 1199, 768, 320,
+];
+
+function measureListing(el) {
+  const title = el.querySelector("h2");
+  const description = el.querySelector(".listing__text");
+  const count = el.querySelector(".listing__count");
+  const button = el.querySelector("a");
+  const text = description.firstChild;
+  const number = count.querySelector("b").firstChild;
+  const original = text.data;
+  const total = number.data;
+  const sideBySide = innerWidth >= 1200;
+  const third = document.querySelector("#yachts .cards > li:nth-child(3)");
+
+  function gap(a, b) {
+    return Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+  }
+
+  function measure() {
+    const area = el.getBoundingClientRect();
+    const heading = title.getBoundingClientRect();
+    const copy = description.getBoundingClientRect();
+    const counter = count.getBoundingClientRect();
+    const action = button.getBoundingClientRect();
+    return {
+      x: heading.left - area.left, y: heading.top - area.top,
+      copyWidth: copy.width, copyHeight: copy.height,
+      gap: sideBySide ? copy.left - heading.right : copy.top - heading.bottom,
+      columnOffset: sideBySide ? copy.left - third.getBoundingClientRect().left : 0,
+      controlGap: Math.min(gap(counter, action), gap(copy, counter), gap(copy, action)),
+      controlSize: Math.min(counter.width, counter.height, action.width, action.height),
+      overflow: Math.max(...[el, title, description, count, button].map(node => node.scrollWidth - node.clientWidth),
+        description.scrollHeight - description.clientHeight, action.bottom - area.bottom),
+    };
+  }
+
+  try {
+    const normal = measure();
+    text.data = original.trim().split(/\s+/)[0];
+    const short = measure();
+    text.data = [original, original, original].join(" ");
+    number.data = "128";
+    return { normal, short, long: measure() };
+  } finally {
+    text.data = original;
+    number.data = total;
+  }
+}
+
+test("the yacht listing title stays in place when the description grows", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await expect(page.locator(".header-logo")).toHaveAttribute("data-cutout-ready", "");
+  await page.evaluate(() => document.fonts.ready);
+  const head = page.locator("#yachts .listing__head");
+  const start = page.viewportSize();
+  const sizes = isMobile ? [start, { width: start.height, height: start.width }, start]
+    : listingWidths.map(width => ({ width, height: start.height }));
+
+  for (const size of sizes) {
+    await test.step(`Yacht heading at ${size.width}×${size.height}`, async () => {
+      await page.setViewportSize(size);
+      await head.scrollIntoViewIfNeeded();
+      await expect(async () => {
+        const samples = await head.evaluate(measureListing);
+        for (const [name, box] of Object.entries(samples)) {
+          const label = `${size.width}px, ${name} description`;
+          expect(Math.abs(box.y - samples.normal.y), label + " shifts title vertically").toBeLessThan(1);
+          expect(Math.abs(box.x - samples.normal.x), label + " shifts title horizontally").toBeLessThan(1);
+          expect(box.copyWidth, label + " is too narrow").toBeGreaterThan(270);
+          expect(Math.abs(box.columnOffset), label + " misses the third card").toBeLessThan(1);
+          expect(box.gap, label + " intersects the title").toBeGreaterThan(0);
+          expect(box.controlSize, label + " hides the count or link").toBeGreaterThan(0);
+          expect(box.controlGap, label + " crowds the count and link").toBeGreaterThan(0);
+          expect(box.overflow, label + " overflows").toBeLessThanOrEqual(1);
+        }
+        expect(samples.long.copyHeight).toBeGreaterThan(samples.normal.copyHeight);
+      }).toPass({ timeout: 3000 });
+    });
+  }
+});
+
 test("the same yacht has the catalog dimensions and cover on the home and related lists", async ({ page }) => {
   const catalog = await cardLayout(page, "/arenda-yachty");
   expect(catalog.crop).toBe("cover");
@@ -61,6 +147,67 @@ test("the rental grid keeps the reference margins and switches from one to three
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }).toPass({ timeout: 3000 });
   }
+});
+
+async function checkCardSpacing(page, path, widths) {
+  await page.goto(path);
+  const cards = page.locator(".fleet-card");
+  await expect(cards.first()).toBeVisible();
+  if (path.includes("size=all")) {
+    await expect(cards).toHaveCount(Number(await page.locator(".fleet-summary strong").innerText()));
+  }
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: page.viewportSize().height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const gaps = await cards.evaluateAll(nodes => nodes.map(card => {
+      const cover = card.querySelector(".card__media").getBoundingClientRect();
+      const title = card.querySelector(".card__body > :is(h2,h3)").getBoundingClientRect();
+      return { vessel: card.dataset.vessel, gap: title.top - cover.bottom, height: cover.height };
+    }));
+    expect(gaps.filter(({ gap, height }) => height <= 0 || Math.round(gap) < 8),
+      `${path} at ${width}px: expected at least 8px between photo and title`).toEqual([]);
+    await expect(cards.locator(".media-carousel__feedback button")).toHaveCount(0);
+  }
+}
+
+test("vessel names stay below the photos across the rental catalogs", async ({ page, isMobile }) => {
+  // При смене числа колонок WebKit может оставить прежнюю высоту строки с фото.
+  const widths = isMobile ? [page.viewportSize().width] : [390, 1440, 767, 768, 1280];
+  for (const path of [
+    "/arenda-catera?size=all",
+    "/arenda-yachty?size=all&columns=4",
+    "/arenda-teplohoda?size=all&columns=2",
+    "/arenda-parusnyh-yacht?size=all",
+  ]) {
+    await checkCardSpacing(page, path, widths);
+  }
+});
+
+test("vessel names stay below the photos on every home page and the related rail", async ({ page, isMobile }) => {
+  const widths = isMobile ? [page.viewportSize().width] : [390, 1440, 768];
+  for (const path of ["/", "/en", "/zh", "/arenda-yachty/meridian-381"]) {
+    await checkCardSpacing(page, path, widths);
+  }
+});
+
+test("a failed card photo can be retried without covering the controls", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Touch cards use the swipe gallery.");
+  await page.setViewportSize({ width: 768, height: 900 });
+  const photo = /\/media\/nord-\d+\.(?:webp|avif)$/;
+  await page.route(photo, route => route.abort());
+  await page.goto("/arenda-catera");
+  const media = page.locator('[data-vessel="nord"] .card__media');
+  const feedback = media.locator(".media-carousel__feedback");
+  const retry = feedback.getByRole("button", { name: "Повторить" });
+  await expect(retry).toBeVisible();
+  const box = await feedback.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual((await media.boundingBox()).y);
+  expect(box.y + box.height).toBeLessThanOrEqual((await media.locator(".media-carousel__controls").boundingBox()).y);
+  await page.unroute(photo);
+  await retry.click();
+  await expect(feedback).toHaveCount(0);
+  await expect.poll(() => media.locator("img").first().evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
 });
 
 test("the first six rental photographs fit in two rows on a laptop at normal zoom", async ({ page, isMobile }) => {

@@ -7,7 +7,7 @@ export function BoatsCatalog({ yachts }: { yachts: RentalVessel[] }) {
   return (
     <section className="listing listing--dark" id="yachts">
       <div className="listing__head fleet-preview">
-        <Reveal>
+        <Reveal className="listing__heading">
           <p className="kicker">Яхты в аренду</p>
           <h2 className="listing__title">
             арендовать
@@ -15,7 +15,7 @@ export function BoatsCatalog({ yachts }: { yachts: RentalVessel[] }) {
             яхту
           </h2>
         </Reveal>
-        <Reveal delay={120}>
+        <Reveal className="listing__details" delay={120}>
           <p className="listing__text">
             В стоимость аренды входит топливо. На яхтах с вами работают капитан и команда. Остаётся собраться с
             гостями, подняться на борт и провести время так, как вы запланировали.

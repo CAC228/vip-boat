@@ -653,10 +653,10 @@ body:has(.menu[open]) { overflow: hidden; }
 }
 .listing__head {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(30px, 6vw, 100px);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 30px;
   margin-bottom: clamp(36px, 5vw, 70px);
-  align-items: end;
 }
 .listing__title {
   font-family: var(--serif);
@@ -665,21 +665,28 @@ body:has(.menu[open]) { overflow: hidden; }
   line-height: 0.95;
   text-transform: uppercase;
 }
-.listing__text {
-  color: var(--ink-soft);
-  margin-bottom: 26px;
+.listing__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(18px, 1.6vw, 26px) 14px;
   max-width: 560px;
+}
+.listing__text {
+  width: 100%;
+  color: var(--ink-soft);
+  text-wrap: pretty;
 }
 .listing__count {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 26px;
+  flex: 1 1 min-content;
+  align-items: center;
+  gap: 10px;
 }
 .listing__count b {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 64px;
+  font-size: clamp(44px, 3.8vw, 64px);
   line-height: 1;
   color: var(--accent);
 }
@@ -687,6 +694,34 @@ body:has(.menu[open]) { overflow: hidden; }
   font-size: 12px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+.listing__details .btn {
+  padding-inline: clamp(18px, 1.65vw, 34px);
+}
+@media (min-width: 1200px) {
+  /* Описание начинается над третьей карточкой, заголовок занимает первые две. */
+  .listing__head {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 1vw;
+  }
+  .listing__heading {
+    grid-column: span 2;
+    container-type: inline-size;
+  }
+  .listing__title { font-size: min(13.5cqw, 150px); }
+}
+@media (700px <= width < 1200px) {
+  .listing__details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 5vw;
+    max-width: none;
+    justify-items: start;
+  }
+  .listing__text {
+    grid-row: span 2;
+    align-self: start;
+  }
 }
 .cards {
   display: grid;
@@ -1092,7 +1127,6 @@ body:has(.menu[open]) { overflow: hidden; }
     grid-template-columns: 1fr;
   }
   .manifesto__row,
-  .listing__head,
   .build,
   .footer__top,
   .sale__grid,

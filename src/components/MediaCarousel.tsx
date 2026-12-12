@@ -86,8 +86,10 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       setFailure(key);
       if (clip) setReady({ index: target, key });
     };
-    const check = () => {
+    const check = (event?: Event) => {
       if (decoding || !current() || images.some(img => !img.complete)) return;
+      // В WebKit у отложенного фото complete бывает true ещё до выбора источника из srcset.
+      if (event?.type !== "error" && images.some(img => img.loading === "lazy" && !img.currentSrc)) return;
       if (images.some(img => !img.naturalWidth)) { rejected(); return; }
       decoding = true;
       const sources = images.map(img => img.currentSrc);
