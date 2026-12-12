@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -11,7 +11,10 @@ import database from "../scripts/database.cjs";
 import { testDatabase } from "./postgres.mjs";
 import { moscowCruiseMedia } from "../src/data/showcase.ts";
 import repair from "../src/data/gallery-repair-v3.json" with { type: "json" };
-import { openStore, closeStore, record, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
+import { openStore, closeStore, record, saveRecord, saveEnquiry, claimDelivery, finishDelivery, deliveries, retryDelivery, priorEnquiry, leadPage } from "../src/lib/store.ts";
+import { adminChange, chatList, claimDraft, resolveDraft, sendReviewedDrafts, visitorSend } from "../src/lib/chat-store.ts";
+import { issuePromptTicket, takePromptTicket } from "../src/lib/chat-ticket.ts";
+import { upload, deleteUploadedPhoto, uploadPage, listUploads } from "../src/lib/uploads.ts";
 
 async function isolated(t) {
   const db = await testDatabase();
@@ -30,6 +33,147 @@ async function isolated(t) {
 }
 
 const deploy = () => promisify(execFile)(process.execPath, ["scripts/deploy-database.cjs"], { windowsHide: true });
+
+test("the admin views upgrade a Prisma installation without changing existing leads", async t => {
+  const { db } = await isolated(t);
+  await deploy();
+  await saveEnquiry({ id: "original", name: "Алёна", contact: "100%_A" });
+  await closeStore();
+  await db.pool.query(`DROP VIEW vip_boat_media_library, vip_boat_media_sources, vip_boat_lead_search;
+    DROP TABLE vip_boat_upload_guards;
+    DELETE FROM _prisma_migrations WHERE migration_name='0003_admin_queries'`);
+  await assert.rejects(openStore(), { code: "DB_PENDING" });
+  await deploy();
+  await saveEnquiry({ id: "second", name: "Алёна", contact: "100X_A", status: "done" });
+  assert.equal((await leadPage("АлЁНа 100%_", "new", 1, 10)).total, 1);
+  assert.equal((await leadPage("%_", "", 1, 10)).total, 1);
+  assert.equal((await leadPage("100", "", 2, 1)).items[0].id, "original");
+  assert.equal((await leadPage("100", "", 3, 1)).total, 2);
+  assert.equal((await leadPage("100", "", 3, 1)).items.length, 0);
+  assert.equal((await record("leads/original")).revision, 1);
+});
+
+test("parallel notification workers claim distinct jobs and cannot reuse a lease", async t => {
+  await isolated(t);
+  for (let i = 0; i < 8; i++) await saveEnquiry({ id: "job" + i }, null, "", ["email"]);
+  const jobs = await Promise.all(Array.from({ length: 10 }, () => claimDelivery(["email"], 1000)));
+  const claimed = jobs.filter(Boolean);
+  assert.equal(claimed.length, 8);
+  assert.equal(new Set(claimed.map(job => job.lead)).size, 8);
+  assert.equal(new Set(claimed.map(job => job.token)).size, 8);
+  assert.ok(claimed.every(job => job.attempts === 1));
+});
+
+test("a prompt ticket belongs to its origin, expires and can only be consumed once", async t => {
+  await isolated(t);
+  const request = new Request("https://vip.example/admin");
+  const { ticket } = await issuePromptTicket(request, 5);
+  assert.equal(await takePromptTicket(new Request("https://other.example/admin"), ticket), undefined);
+  const used = await Promise.all(Array.from({ length: 6 }, () => takePromptTicket(request, ticket)));
+  assert.deepEqual(used.filter(Boolean), [5]);
+  const expired = await issuePromptTicket(request, 7);
+  const db = await openStore();
+  const row = await db.boatRecord.findFirstOrThrow({ where: { key: { startsWith: "private/chat-grant/" } } });
+  await db.boatRecord.update({ where: { key: row.key }, data: { payload: { ...row.payload, expires: 1 } } });
+  assert.equal(await takePromptTicket(request, expired.ticket), undefined);
+  await issuePromptTicket(request, 8);
+  assert.equal(await db.boatRecord.findUnique({ where: { key: row.key } }), null);
+});
+
+test("concurrent visitor sends keep the quota, message order, inbox and idempotency", async t => {
+  await isolated(t);
+  const db = await openStore();
+  const hash = randomUUID();
+  const send = (id, body) => visitorSend(hash, "/boats", id, body, true);
+  const id = randomUUID();
+  await Promise.all(Array.from({ length: 4 }, () => send(id, "Один вопрос")));
+  await Promise.all(Array.from({ length: 6 }, (_, index) => send(randomUUID(), String(index))));
+  const last = "🛥".repeat(165);
+  await send(randomUUID(), last);
+  await assert.rejects(send(randomUUID(), "Лишнее сообщение"), { status: 429 });
+  const chat = await db.chat.findUniqueOrThrow({ where: { visitorHash: hash } });
+  assert.equal(await db.chatMessage.count({ where: { chat: chat.id } }), 8);
+  assert.equal(chat.revision, 9);
+  assert.equal((await chatList(0)).chats[0].summary, "🛥".repeat(160));
+});
+
+test("only one worker posts a reviewed draft and manager takeover invalidates late replies", async t => {
+  await isolated(t);
+  const db = await openStore();
+  const id = randomUUID();
+  const where = { id };
+  await db.chat.create({ data: {
+    id, visitorHash: randomUUID(), mode: "ai", updated: 1, source: "/", lastVisitorPage: "/boats",
+    draft: { id: randomUUID(), stage: "queued" },
+  } });
+  const jobs = (await Promise.all([claimDraft(), claimDraft(), claimDraft()])).filter(Boolean);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].page, "/boats");
+  await resolveDraft(id, jobs[0].draft, "Только один ответ");
+  await sendReviewedDrafts();
+  assert.equal(await db.chatMessage.count(), 0);
+  await db.chat.update({ where, data: { due: 0 } });
+  await Promise.all([sendReviewedDrafts(), sendReviewedDrafts(), sendReviewedDrafts()]);
+  assert.equal(await db.chatMessage.count(), 1);
+  await db.chat.update({ where, data: { draft: { id: randomUUID(), stage: "queued" } } });
+  const next = await claimDraft();
+  await Promise.all([adminChange(id, { mode: "manager" }), resolveDraft(id, next.draft, "Поздний ответ")]);
+  const after = await db.chat.findUniqueOrThrow({ where });
+  assert.equal(after.mode, "manager");
+  assert.equal(after.draft, null);
+  assert.equal(await db.chatMessage.count(), 1);
+});
+
+test("the library paginates across name and title matches and hides imported duplicates", async t => {
+  await isolated(t);
+  const db = await openStore();
+  const needle = "КАТЕР%_31";
+  const filename = i => "0".repeat(60) + String(i).padStart(4, "0") + ".png";
+  for (let i = 0; i < 12; i++) {
+    await saveRecord("assets/" + filename(i), {
+      name: needle + i, url: "/uploads/" + filename(i), createdAt: new Date(i * 1000).toISOString(), type: "image/png", bytes: 42,
+    }, 0);
+  }
+  await db.catalogMedia.createMany({ data: [0, 1, 2].map(i => ({
+    url: "/library-" + i, name: "photo" + i, titles: needle, type: "image/png", bytes: 42,
+    hashes: i ? [] : [filename(0).slice(0, 64)],
+  })) });
+  const first = await uploadPage("1", needle.toLowerCase());
+  const last = await uploadPage("99999", needle);
+  assert.equal(first.total, 14);
+  assert.equal(first.pages, 2);
+  assert.equal(first.items[0].url, "/uploads/" + filename(11));
+  assert.equal(first.items[11].url, "/library-0");
+  assert.equal(last.page, 2);
+  assert.deepEqual(last.items.map(item => item.url), ["/library-1", "/library-2"]);
+  assert.deepEqual([...first.items, ...last.items], await listUploads(needle));
+  assert.deepEqual(await uploadPage("3", "no%_match"), { total: 0, page: 1, pages: 1, limit: 12, items: [] });
+});
+
+test("a photo cannot disappear while being saved, deleted or uploaded again", async t => {
+  const { directory } = await isolated(t);
+  const db = await openStore();
+  const bytes = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from(randomUUID())]);
+  const send = () => upload(new Request("http://localhost", { method: "POST", body: bytes }));
+  const copies = await Promise.all([send(), send(), send()]);
+  assert.equal(copies.filter(file => file.duplicate).length, 2);
+  const { url } = copies[0];
+  const path = join(directory, url);
+  const key = "catalog-vessels/test";
+  const outcomes = await Promise.allSettled([saveRecord(key, { images: [url] }, 0), deleteUploadedPhoto(url)]);
+  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
+  if (await record(key)) {
+    assert.deepEqual(await readFile(path), bytes);
+    await assert.rejects(deleteUploadedPhoto(url), { status: 409 });
+    await saveRecord(key, { images: [] }, 1);
+  } else {
+    await assert.rejects(saveRecord(key, { images: [url] }, 0), /Фотография удалена/);
+  }
+  await Promise.all([deleteUploadedPhoto(url), send()]);
+  await send();
+  assert.deepEqual(await readFile(path), bytes);
+  assert.equal(await db.uploadGuard.count(), 0);
+});
 
 test("Prisma deploy upgrades a v3 installation, keeps its data and stays readable by v6", async t => {
   const { db } = await isolated(t);
@@ -65,7 +209,7 @@ test("a fresh Prisma deploy imports legacy data once, including after concurrent
   await writeFile(join(directory, "media.json"), '{"title":"changed"}');
   assert.equal((await record("media")).value.title, "original");
   const migrations = await db.pool.query("SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL");
-  assert.deepEqual(migrations.rows.map(row => row.migration_name).sort(), ["0001_core", "0002_catalog_chat"]);
+  assert.deepEqual(migrations.rows.map(row => row.migration_name).sort(), ["0001_core", "0002_catalog_chat", "0003_admin_queries"]);
 });
 
 test("Prisma baselines v6 in place without rewriting the chat, pending notifications or trigger", async t => {
@@ -86,9 +230,13 @@ test("Prisma baselines v6 in place without rewriting the chat, pending notificat
       AND t.tgname='vip_boat_chat_changed' AND c.id=$1`, [id])).rows;
   const prior = await snapshot();
   assert.equal(prior.length, 1);
+  // В сборке до Prisma эти представления и таблица блокировок ещё отсутствуют.
+  await db.pool.query(`DROP VIEW vip_boat_media_library, vip_boat_media_sources, vip_boat_lead_search;
+    DROP TABLE vip_boat_upload_guards`);
   const { stdout } = await deploy();
   assert.match(stdout, /"migration":"0002_catalog_chat"/);
   assert.deepEqual(await snapshot(), prior);
+  assert.equal((await uploadPage("1")).page, 1);
   assert.equal((await (await openStore()).legacyMigration.aggregate({ _max: { version: true } }))._max.version, 6);
 });
 
@@ -154,7 +302,7 @@ test("the upgrade supplies missing cruise materials once and preserves the edito
   await record(key);
   await closeStore();
   // Restore the preceding schema with a real editorial record already present.
-  await db.pool.query("DROP TABLE vip_boat_catalog_media");
+  await db.pool.query("DROP VIEW vip_boat_media_library; DROP TABLE vip_boat_catalog_media");
   await db.pool.query("DELETE FROM vip_boat_migrations WHERE version>=2");
   await db.pool.query("DELETE FROM vip_boat_records WHERE key='index/catalog-media'");
   const saved = { slug: "sankt-peterburg-moskva", mediaMode: "shared", cabinPhoto: "/uploads/manager.webp", pier: { name: "Причал заказчика" } };

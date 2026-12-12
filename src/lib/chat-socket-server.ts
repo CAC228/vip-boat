@@ -19,7 +19,7 @@ type Peer = {
 };
 const channel = "vip_boat_chat_changes";
 
-async function listenForChanges(pool: Pool, update: (change?: ChatChange) => void) {
+async function listenForChanges(pool: Pool, schema: string, update: (change?: ChatChange) => void) {
   let client: PoolClient | undefined;
   let disconnected = false;
   function retry() {
@@ -31,9 +31,8 @@ async function listenForChanges(pool: Pool, update: (change?: ChatChange) => voi
       client.off("end", retry);
       client.release(true);
     }
-    setTimeout(() => void listenForChanges(pool, update), 1000).unref();
+    setTimeout(() => void listenForChanges(pool, schema, update), 1000).unref();
   }
-  let schema: string | undefined;
   function notify(event: Notification) {
     if (event.channel !== channel || !event.payload) return;
     try {
@@ -45,7 +44,6 @@ async function listenForChanges(pool: Pool, update: (change?: ChatChange) => voi
     client = await pool.connect();
     client.once("error", retry);
     client.once("end", retry);
-    schema = (await client.query<{ name: string }>("SELECT current_schema() AS name")).rows[0].name;
     client.on("notification", notify);
     await client.query("LISTEN " + channel);
     if (!disconnected) update();
@@ -123,7 +121,7 @@ function addPeer(ws: WebSocket, grant: Grant, peers: Set<Peer>) {
 }
 
 async function start() {
-  const pool = await notificationPool();
+  const { pool, schema } = await notificationPool();
   const host = process.env.VIP_BOAT_CHAT_WS_HOST || "127.0.0.1";
   const port = Number(process.env.VIP_BOAT_CHAT_WS_PORT || 0);
   const peers = new Set<Peer>();
@@ -162,7 +160,7 @@ async function start() {
       }
     }
   }, 25_000).unref();
-  await listenForChanges(pool, change => {
+  await listenForChanges(pool, schema, change => {
     for (const peer of peers) {
       const { subscription } = peer.grant;
       if (!change || subscription.kind === "inbox" ||

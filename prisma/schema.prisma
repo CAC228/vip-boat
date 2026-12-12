@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["views"]
 }
 
 datasource db {
@@ -39,6 +40,38 @@ model CatalogMedia {
   titles String
   @@index([hashes], type: Gin, map: "vip_boat_catalog_media_hashes")
   @@map("vip_boat_catalog_media")
+}
+
+// Строки существуют только внутри транзакции, которая меняет файл или ссылку на него.
+model UploadGuard {
+  key String @id
+  @@map("vip_boat_upload_guards")
+}
+
+view LeadSearch {
+  key      String @unique
+  payload  Json
+  revision Int
+  status   String
+  search   String
+  @@map("vip_boat_lead_search")
+}
+
+view MediaLibrary {
+  url        String @unique
+  name       String
+  type       String
+  bytes      Int
+  createdAt  String? @map("created_at")
+  searchName String @map("search_name")
+  searchText String @map("search_text")
+  @@map("vip_boat_media_library")
+}
+
+view MediaSource {
+  key     String @unique
+  content String
+  @@map("vip_boat_media_sources")
 }
 
 model Chat {

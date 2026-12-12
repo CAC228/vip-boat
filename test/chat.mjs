@@ -174,7 +174,11 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     const protocols = ["vipboat-chat", ticket];
     await assert.rejects(openSocket(url, ["vipboat-chat"], base), /403/);
     await assert.rejects(openSocket(url, protocols, "https://example.invalid"), /403/);
-    const socket = await openSocket(url, protocols, base);
+    const connections = await Promise.allSettled([openSocket(url, protocols, base), openSocket(url, protocols, base)]);
+    const opened = connections.filter(result => result.status === "fulfilled");
+    assert.equal(opened.length, 1);
+    assert.match(connections.find(result => result.status === "rejected").reason.message, /403/);
+    const socket = opened[0].value;
     const resend = { id: randomUUID(), body: "Когда вы ответите?", accepted: true, source: "/" };
     try {
       assert.equal((await command(socket, resend)).type, "ack");

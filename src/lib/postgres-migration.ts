@@ -110,12 +110,14 @@ export async function migrate(client: PoolClient, root: string, info: StorageInf
   try {
     await client.query("SET LOCAL lock_timeout = '30s'");
     await client.query("SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema() || '/vip-boat'))");
-    const { hasCore, applied } = await database.inspect(client, info);
+    const { hasCore, hasAdminQueries, applied } = await database.inspect(client, info);
     const version = info.version!;
-    if (applied.size && (!applied.has("0001_core") || !applied.has("0002_catalog_chat"))) {
+    const pending = ["0001_core", "0002_catalog_chat", "0003_admin_queries"].find(name => !applied.has(name));
+    if (applied.size && pending) {
+      info.migration = pending;
       throw database.problem("DB_PENDING");
     }
-    // Отдельный запуск Next без CLI использует те же два SQL-файла для старых томов.
+    // Отдельный запуск Next без CLI использует те же миграции для старых томов.
     if (!applied.size && version < database.supported) {
       info.stage = "bootstrap";
       if (!hasCore) {
@@ -123,6 +125,12 @@ export async function migrate(client: PoolClient, root: string, info: StorageInf
         await baseline(client, info.migration);
       }
       info.migration = "0002_catalog_chat";
+      await baseline(client, info.migration);
+      delete info.migration;
+    }
+    if (!applied.size && !hasAdminQueries) {
+      info.stage = "bootstrap";
+      info.migration = "0003_admin_queries";
       await baseline(client, info.migration);
       delete info.migration;
     }

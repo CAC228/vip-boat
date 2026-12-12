@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import type { ChatSubscription } from "./chat-commands";
-import { Problem } from "./management";
-import { openStore } from "./store";
+import { Problem } from "./problem.ts";
+import { openStore } from "./store.ts";
 
 export const chatSocketPath = "/ws/chat";
 export const chatSocketProtocol = "vipboat-chat";
@@ -50,22 +51,33 @@ async function issueTicket(origin: string, grant: Grant) {
   const now = Date.now();
   const stored: StoredGrant = { ...grant, origin, expires: now + 30_000 };
   const db = await openStore();
-  await db.$executeRaw`
-    WITH expired AS (
-      DELETE FROM vip_boat_records WHERE key >= ${prefix} AND key < ${prefix.slice(0, -1) + "0"}
-      AND (payload->>'expires')::bigint <= ${now}
-    )
-    INSERT INTO vip_boat_records (key, payload, revision) VALUES (${ticketKey(ticket)},${JSON.stringify(stored)}::jsonb,1)`;
+  await db.$transaction([
+    db.boatRecord.deleteMany({ where: {
+      key: { startsWith: prefix }, payload: { path: ["expires"], lte: now },
+    } }),
+    db.boatRecord.create({ data: { key: ticketKey(ticket), payload: stored, revision: 1 } }),
+  ]);
   return ticket;
 }
 
 async function takeTicket(ticket: string, origin: string, kind: Grant["kind"]) {
   if (!ticketId.test(ticket)) return;
   const db = await openStore();
-  const rows = await db.$queryRaw<{ payload: StoredGrant }[]>`
-    DELETE FROM vip_boat_records WHERE key=${ticketKey(ticket)} AND payload->>'origin'=${origin} AND payload->>'kind'=${kind}
-      AND (payload->>'expires')::bigint > ${Date.now()} RETURNING payload`;
-  return rows[0]?.payload;
+  try {
+    // Условия проверяются при удалении. Один билет нельзя использовать дважды.
+    const row = await db.boatRecord.delete({
+      where: { key: ticketKey(ticket), AND: [
+        { payload: { path: ["origin"], equals: origin } },
+        { payload: { path: ["kind"], equals: kind } },
+        { payload: { path: ["expires"], gt: Date.now() } },
+      ] },
+      select: { payload: true },
+    });
+    return row.payload as StoredGrant;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return;
+    throw error;
+  }
 }
 
 export async function issueChatTicket(request: Request, subscription: ChatSubscription, adminRevision?: number) {

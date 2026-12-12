@@ -11,5 +11,5 @@ export type StorageInfo = {
 export const supported: number;
 export function problem(code: string): Error;
 export function connection(): PoolConfig;
-export function inspect(client: PoolClient, info: StorageInfo): Promise<{ hasCore: boolean; applied: Set<string> }>;
+export function inspect(client: PoolClient, info: StorageInfo): Promise<{ hasCore: boolean; hasAdminQueries: boolean; applied: Set<string> }>;
 export function diagnostic(info: StorageInfo, error?: unknown): Record<string, unknown>;

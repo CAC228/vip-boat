@@ -10,7 +10,7 @@ export class Conflict extends Error {
   constructor(message = "Запись изменилась. Откройте свежую версию перед сохранением.") { super(message); }
 }
 
-type Store = { pool: Pool; db: PrismaClient };
+type Store = { pool: Pool; db: PrismaClient; schema: string };
 const shared = globalThis as typeof globalThis & { vipBoatPostgres?: Promise<Store> };
 
 async function initialize(): Promise<Store> {
@@ -30,7 +30,7 @@ async function initialize(): Promise<Store> {
     await db.legacyMigration.findUniqueOrThrow({ where: { version: database.supported } });
     info.stage = "ready";
     console.info("VIP Boat storage", JSON.stringify(database.diagnostic(info)));
-    return { db, pool };
+    return { db, pool, schema: info.schema! };
   } catch (error) {
     console.error("VIP Boat storage initialization failed", JSON.stringify(database.diagnostic(info, error)));
     await db?.$disconnect().catch(() => undefined);
@@ -53,7 +53,10 @@ function store() {
 export async function openStore() { return (await store()).db; }
 
 // LISTEN должен оставаться на одном соединении независимо от запросов Prisma.
-export async function notificationPool() { return (await store()).pool; }
+export async function notificationPool() {
+  const { pool, schema } = await store();
+  return { pool, schema };
+}
 
 export async function closeStore() {
   const current = shared.vipBoatPostgres;
@@ -65,6 +68,17 @@ export async function closeStore() {
 
 export async function transaction<T>(operation: (client: Prisma.TransactionClient) => Promise<T>) {
   return (await openStore()).$transaction(operation, { maxWait: 10000, timeout: 15000 });
+}
+
+export async function withUploadGuards<T>(keys: string[], operation: (client: Prisma.TransactionClient) => Promise<T>) {
+  // Конкурирующие вставки одного ключа ждут завершения транзакции. При откате ключи исчезнут сами.
+  const ordered = [...new Set(keys)].sort();
+  return transaction(async client => {
+    await client.uploadGuard.createMany({ data: ordered.map(key => ({ key })) });
+    const result = await operation(client);
+    await client.uploadGuard.deleteMany({ where: { key: { in: ordered } } });
+    return result;
+  });
 }
 
 type Entry<T> = { value: T; revision: number };
@@ -79,7 +93,7 @@ export async function record<T>(key: string): Promise<Entry<T> | undefined> {
 export async function saveRecord(key: string, value: unknown, revision: number) {
   const json = JSON.stringify(value);
   const payload = JSON.parse(json) ?? Prisma.JsonNull;
-  const media = key.startsWith("catalog-") || key.startsWith("settings/") ? photoReferences(json) : [];
+  const media = /^(?:catalog-|settings\/|vessels\/|sailing\/|partners\/|media$)/.test(key) ? photoReferences(json) : [];
   async function save(db: Prisma.TransactionClient) {
     const result = revision === 0
       ? await db.boatRecord.createMany({ data: [{ key, payload, revision: 1 }], skipDuplicates: true })
@@ -88,9 +102,8 @@ export async function saveRecord(key: string, value: unknown, revision: number) 
     return revision + 1;
   }
   if (!media.length) return save(await openStore());
-  return transaction(async client => {
-    const found = await client.$queryRaw<{ key: string }[]>`
-      SELECT key FROM vip_boat_records WHERE key IN (${Prisma.join(media)}) ORDER BY key FOR KEY SHARE`;
+  return withUploadGuards(media, async client => {
+    const found = await client.boatRecord.findMany({ where: { key: { in: media } }, select: { key: true } });
     if (found.length < media.length) {
       const previous = await client.boatRecord.findUnique({ where: { key } });
       const known = new Set([...found.map(row => row.key), ...photoReferences(JSON.stringify(previous?.payload ?? ""))]);
@@ -122,18 +135,26 @@ export async function listJson<T>(group: string, limit?: number): Promise<T[]> {
   return (await collection<T>(group, limit)).map(entry => entry.value);
 }
 
+// contains в PostgreSQL использует LIKE. Для поиска подстроки нужны буквальные %, _ и \.
+export function literalSearch(query: string) {
+  return query.toLowerCase().replace(/[\\%_]/g, "\\$&");
+}
+
 export async function leadPage<T>(query: string, status: string, page: number, limit: number) {
   const db = await openStore();
-  const search = query.toLowerCase();
-  const [{ total, items }] = await db.$queryRaw<{ total: number; items: (T & { revision: number })[] }[]>`
-    WITH filtered AS (
-      SELECT key,payload,revision FROM vip_boat_records WHERE key >= 'leads/' AND key < 'leads0'
-      AND (${status}::text='' OR COALESCE(payload->>'status','new')=${status})
-      AND (${search}::text='' OR strpos(lower(concat_ws(' ', payload->>'name',payload->>'contact',key) COLLATE "und-x-icu"),${search})>0)
-    ), paged AS (SELECT * FROM filtered ORDER BY key DESC LIMIT ${limit} OFFSET ${(page - 1) * limit})
-    SELECT (SELECT count(*)::int FROM filtered) AS total,
-      COALESCE((SELECT jsonb_agg(payload || jsonb_build_object('revision',revision) ORDER BY key DESC) FROM paged),'[]'::jsonb) AS items`;
-  return { total, page, limit, items: items.map(value => ({ status: "new", note: "", ...value })) };
+  const where: Prisma.LeadSearchWhereInput = {
+    ...(status && { status }),
+    ...(query && { search: { contains: literalSearch(query) } }),
+  };
+  const [total, rows] = await db.$transaction([
+    db.leadSearch.count({ where }),
+    db.leadSearch.findMany({
+      where, orderBy: { key: "desc" }, take: limit, skip: (page - 1) * limit,
+      select: { payload: true, revision: true },
+    }),
+  ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const items = rows.map(row => ({ status: "new", note: "", ...(row.payload as T), revision: row.revision }));
+  return { total, page, limit, items };
 }
 
 type Receipt = { id: string; fingerprint: string };
@@ -172,12 +193,19 @@ export async function deliveries(id: string) {
 export async function claimDelivery(channels: string[], now = Date.now()) {
   if (!channels.length) return undefined;
   const db = await openStore();
-  const result = await db.$queryRaw<{ lead: string; channel: string; token: string; attempts: number }[]>`
-    WITH next AS (SELECT lead,channel FROM vip_boat_deliveries WHERE state IN ('pending','sending')
-      AND channel IN (${Prisma.join(channels)}) AND due <= ${now} ORDER BY due,lead,channel LIMIT 1 FOR UPDATE SKIP LOCKED)
-    UPDATE vip_boat_deliveries d SET state='sending',token=${randomUUID()},due=${now + 120000},attempts=d.attempts+1
-    FROM next WHERE d.lead=next.lead AND d.channel=next.channel RETURNING d.lead,d.channel,d.token,d.attempts`;
-  return result[0];
+  const candidates = await db.delivery.findMany({
+    where: { channel: { in: channels }, state: { in: ["pending", "sending"] }, due: { lte: now } },
+    orderBy: [{ due: "asc" }, { lead: "asc" }, { channel: "asc" }], take: 8,
+  });
+  const token = randomUUID();
+  for (const job of candidates) {
+    // Только один обработчик может заменить ранее прочитанный статус и токен.
+    const claimed = await db.delivery.updateMany({
+      where: job,
+      data: { state: "sending", token, due: now + 120_000, attempts: { increment: 1 } },
+    });
+    if (claimed.count) return { lead: job.lead, channel: job.channel, token, attempts: job.attempts + 1 };
+  }
 }
 export async function finishDelivery(token: string, success: boolean, attempts: number) {
   const db = await openStore();

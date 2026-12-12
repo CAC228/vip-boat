@@ -2,9 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Prisma } from "@prisma/client";
-import { openStore, record, transaction } from "./store";
-import { Problem } from "./management";
-import { hasMp4Video } from "./mp4";
+import { literalSearch, openStore, record, withUploadGuards } from "./store.ts";
+import { Problem } from "./problem.ts";
+import { hasMp4Video } from "./mp4.ts";
 
 const types: Record<string, string> = {
   jpg: "image/jpeg",
@@ -17,66 +17,67 @@ const types: Record<string, string> = {
 const limit = 128 * 1024 * 1024;
 export type Asset = { name: string; url: string; type: string; bytes: number; createdAt: string | null };
 export const uploadDir = () => join(resolve(process.env.VIP_BOAT_DATA_DIR || "data"), "uploads");
-const catalogPayload = Prisma.sql`jsonb_build_object('name', name, 'url', url, 'type', type, 'bytes', bytes, 'createdAt', NULL)`;
-// Old upload URLs remain valid when the same bytes also appear in the imported catalog.
-const library = (query: string) => Prisma.sql`SELECT payload, payload->>'createdAt' AS uploaded, payload->>'name' AS name, payload->>'url' AS url
-  FROM vip_boat_records r WHERE key >= 'assets/' AND key < 'assets0'
-  AND position(lower(${query}) in lower(payload->>'name')) > 0
-  AND NOT EXISTS (SELECT FROM vip_boat_catalog_media c
-    WHERE c.hashes && ARRAY[substring(r.key FROM 8 FOR 64), substring(r.key FROM 8 FOR 24)])
-  UNION ALL SELECT ${catalogPayload}, NULL, name, url FROM vip_boat_catalog_media
-    WHERE position(lower(${query}) in lower(name || ' ' || titles)) > 0`;
-const assetOrder = (query: string) => Prisma.sql`(position(lower(${query}) in lower(name)) > 0) DESC, uploaded DESC NULLS LAST, name, url`;
-export async function listUploads(query = "") {
+const fields = { name: true, url: true, type: true, bytes: true, createdAt: true } as const;
+const orderBy: Prisma.MediaLibraryOrderByWithRelationInput[] = [
+  { createdAt: { sort: "desc", nulls: "last" } }, { name: "asc" }, { url: "asc" },
+];
+
+async function library(query: string, requested?: number) {
   const db = await openStore();
-  const rows = await db.$queryRaw<{ payload: Asset }[]>`WITH assets AS (${library(query.trim())})
-    SELECT payload FROM assets ORDER BY ${assetOrder(query.trim())}`;
-  return rows.map(row => row.payload);
+  const search = literalSearch(query.trim());
+  const limit = 12;
+  const byName: Prisma.MediaLibraryWhereInput = search ? { searchName: { contains: search } } : {};
+  const byTitle: Prisma.MediaLibraryWhereInput = { searchText: { contains: search }, NOT: byName };
+  return db.$transaction(async client => {
+    const media = client.mediaLibrary;
+    const named = await media.count({ where: byName });
+    const total = named + (search ? await media.count({ where: byTitle }) : 0);
+    const pages = Math.max(1, Math.ceil(total / limit));
+    const page = Math.min(requested ?? 1, pages);
+    const offset = (page - 1) * limit;
+    const size = requested === undefined ? total : limit;
+    // Сначала совпадения имени файла, потом названия судна. Страница может пересекать границу.
+    const items = offset < named ? await media.findMany({
+      where: byName, select: fields, orderBy, skip: offset, take: size,
+    }) : [];
+    if (total > named && items.length < size) {
+      items.push(...await media.findMany({
+        where: byTitle, select: fields, orderBy, skip: Math.max(0, offset - named), take: size - items.length,
+      }));
+    }
+    return { total, page, pages, items, limit };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }
+
+export async function listUploads(query = "") {
+  return (await library(query)).items;
+}
+
 export async function uploadPage(value: string | null, query = "") {
   const requested = Number(value);
-  const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 2147483647) : 1;
-  const limit = 12;
-  const db = await openStore();
-  const order = assetOrder(query.trim());
-  const [result] = await db.$queryRaw<{ total: number; page: number; pages: number; items: Asset[] }[]>`
-    WITH assets AS (${library(query.trim())}),
-    totals AS (SELECT count(*)::int AS total, greatest(1, ceil(count(*)::numeric / ${limit}::int)::int) AS pages FROM assets),
-    bounds AS (SELECT total, pages, least(${page}::int, pages) AS page FROM totals),
-    batch AS (SELECT * FROM assets ORDER BY ${order}
-      LIMIT ${limit}::int OFFSET (SELECT (page - 1)::bigint * ${limit}::int FROM bounds))
-    SELECT total, page, pages, COALESCE((SELECT jsonb_agg(payload ORDER BY ${order}) FROM batch), '[]'::jsonb) AS items
-    FROM bounds`;
-  return { ...result, limit };
+  return library(query, Number.isSafeInteger(requested) && requested > 0 ? requested : 1);
 }
+
 export async function assetInfo(name: string) {
   return /^[a-f0-9]{64}\.(jpg|png|webp|mp4|webm|pdf)$/.test(name)
     ? (await record<Asset>("assets/" + name))?.value
     : undefined;
 }
 const photoId = /^[a-f0-9]{64}\.(jpg|png|webp)$/;
-function lockAsset(client: Prisma.TransactionClient, id: string) {
-  return client.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"vip-boat-upload/" + id}, 0))`;
-}
 
 export async function deleteUploadedPhoto(url: string) {
   const id = url.slice("/uploads/".length);
   if (!url.startsWith("/uploads/") || !photoId.test(id)) throw new Problem(422, "Можно удалять только загруженные фотографии.");
   const key = "assets/" + id;
-  await transaction(async client => {
-    await lockAsset(client, id);
-    const asset = await client.$queryRaw<{ key: string }[]>`SELECT key FROM vip_boat_records WHERE key=${key} FOR UPDATE`;
-    if (!asset.length) return;
-    const reference = await client.$queryRaw<{ key: string }[]>`SELECT key FROM vip_boat_records
-      WHERE key <> ${key} AND (key LIKE 'catalog-%' OR key LIKE 'settings/%' OR key LIKE 'vessels/%'
-        OR key LIKE 'sailing/%' OR key LIKE 'partners/%' OR key = 'media')
-      AND strpos(payload::text, ${url}) > 0 LIMIT 1`;
-    if (reference.length) throw new Problem(409, "Фотография используется на сайте. Сначала уберите её из карточки или настроек.");
-    await client.boatRecord.delete({ where: { key } });
+  await withUploadGuards([key], async client => {
+    const reference = await client.mediaSource.findFirst({
+      where: { content: { contains: url } }, select: { key: true },
+    });
+    if (reference) throw new Problem(409, "Фотография используется на сайте. Сначала уберите её из карточки или настроек.");
+    await client.boatRecord.deleteMany({ where: { key } });
   });
-  // Metadata is authoritative. A new upload of the same bytes can win before cleanup starts.
-  await transaction(async client => {
-    await lockAsset(client, id);
+  // За время между транзакциями тот же файл могли снова загрузить.
+  await withUploadGuards([key], async client => {
     const current = await client.boatRecord.findUnique({ where: { key }, select: { key: true } });
     if (current) return;
     try { await unlink(join(uploadDir(), id)); }
@@ -143,9 +144,8 @@ export async function upload(request: Request) {
       throw new Problem(415, "Не удалось прочитать видеодорожку MP4. Проверьте исходный ролик или экспортируйте его в MP4 (H.264).");
     if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");
     const id = hash + "." + ext;
-    return await transaction(async client => {
-      await lockAsset(client, id);
-      const key = "assets/" + id;
+    const key = "assets/" + id;
+    return await withUploadGuards([key], async client => {
       const saved = await client.boatRecord.findUnique({ where: { key } });
       if (saved) return { ...saved.payload as Asset, duplicate: true };
       try { await link(tmp, join(dir, id)); }

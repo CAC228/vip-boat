@@ -14,6 +14,7 @@ import {
   readLanding,
 } from "./content";
 import { Conflict, record, saveRecord, deliveries } from "./store";
+import { Problem } from "./problem";
 import {
   editorialSchema,
   cruiseSchema,
@@ -49,14 +50,7 @@ export function isResource(s: string): s is Resource {
 export function isSetting(s: Resource) {
   return s === "pricing" || s === "media" || s === "landing" || s === "site";
 }
-export class Problem extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { Problem };
 export function problem(error: unknown): Problem {
   if (error instanceof Problem) return error;
   if (error instanceof Conflict) return new Problem(409, error.message);

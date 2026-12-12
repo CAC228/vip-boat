@@ -56,6 +56,12 @@ const core = {
   vip_boat_records: "key payload revision",
   vip_boat_deliveries: "lead channel state attempts due token",
 };
+const adminQueries = {
+  vip_boat_upload_guards: "key",
+  vip_boat_lead_search: "key payload revision status search",
+  vip_boat_media_sources: "key content",
+  vip_boat_media_library: "url name type bytes created_at search_name search_text",
+};
 async function inspect(client, info) {
   info.stage = "inspect-postgres";
   const { rows: [server] } = await client.query(`SELECT current_setting('server_version') AS postgres,
@@ -68,7 +74,7 @@ async function inspect(client, info) {
   const { rows } = await client.query(`SELECT c.relname AS name, array_agg(a.attname::text) AS columns
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     JOIN pg_attribute a ON c.oid=a.attrelid AND a.attnum>0 AND NOT a.attisdropped
-    WHERE n.nspname=current_schema() AND c.relkind IN ('r','p')
+    WHERE n.nspname=current_schema() AND c.relkind IN ('r','p','v')
       AND (c.relname LIKE 'vip_boat_%' OR c.relname='_prisma_migrations') GROUP BY c.relname`);
   const tables = new Map(rows.map(row => [row.name, row.columns]));
   if (tables.has('vip_boat_migrations')) {
@@ -89,6 +95,8 @@ async function inspect(client, info) {
     }
   }
   const required = { ...core };
+  const hasAdminQueries = Object.keys(adminQueries).every(name => tables.has(name));
+  if (applied.has("0003_admin_queries") || hasAdminQueries) Object.assign(required, adminQueries);
   const level = applied.has("0002_catalog_chat") ? supported : info.version;
   if (level >= 2) required.vip_boat_catalog_media = "url name type bytes hashes titles";
   if (level >= 4) {
@@ -111,7 +119,7 @@ async function inspect(client, info) {
       throw problem("DB_INCOMPLETE");
     }
   }
-  return { hasCore: tables.has("vip_boat_migrations"), applied };
+  return { hasCore: tables.has("vip_boat_migrations"), hasAdminQueries, applied };
 }
 
 function diagnostic(info, error) {
