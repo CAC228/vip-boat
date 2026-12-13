@@ -35,6 +35,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check GigaChat certificates in the runtime image
+        run: |
+          docker build --target runtime -t vip-boat-runtime .
+          docker run --rm --network none --user nextjs -i -e NODE_EXTRA_CA_CERTS= \
+            vip-boat-runtime node --input-type=module < test/docker-gigachat-ca.mjs
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:

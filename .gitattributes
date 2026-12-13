@@ -1,4 +1,6 @@
 docker/init-app-role.sh text eol=lf
+docker/app-entrypoint.sh text eol=lf
+certs/*.pem text eol=lf
 prisma/migrations/** text eol=lf
 public/media/catalog-documents/*.pdf binary
 public/media/showcase/*.svg text eol=lf
