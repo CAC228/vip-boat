@@ -38,13 +38,15 @@ ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 ENV NODE_EXTRA_CA_CERTS=/app/certs/gigachat-ca.pem
 
+COPY certs/gigachat-ca.pem ./certs/
 RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs \
+    && chmod 755 /app/certs \
+    && chmod 444 "$NODE_EXTRA_CA_CERTS" \
     && mkdir -p /app/data \
     && chown nextjs:nodejs /app/data \
     && chmod 700 /app/data
 
-COPY --chmod=0444 certs/gigachat-ca.pem ./certs/gigachat-ca.pem
 COPY --chmod=0555 docker/app-entrypoint.sh /usr/local/bin/vip-boat-entrypoint
 ENTRYPOINT ["vip-boat-entrypoint"]
 
