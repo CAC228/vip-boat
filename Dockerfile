@@ -28,7 +28,7 @@ COPY scripts/database.* ./scripts/
 
 RUN npm run build
 
-FROM base AS runner
+FROM base AS runtime
 
 WORKDIR /app
 
@@ -36,12 +36,21 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+ENV NODE_EXTRA_CA_CERTS=/app/certs/gigachat-ca.pem
 
+COPY certs/gigachat-ca.pem ./certs/
 RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs \
+    && chmod 755 /app/certs \
+    && chmod 444 "$NODE_EXTRA_CA_CERTS" \
     && mkdir -p /app/data \
     && chown nextjs:nodejs /app/data \
     && chmod 700 /app/data
+
+COPY --chmod=0555 docker/app-entrypoint.sh /usr/local/bin/vip-boat-entrypoint
+ENTRYPOINT ["vip-boat-entrypoint"]
+
+FROM runtime AS runner
 
 # Изменения кода не должны сбрасывать кеш слоя с фотографиями каталога.
 COPY --chown=nextjs:nodejs public ./public
