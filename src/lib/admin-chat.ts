@@ -291,15 +291,15 @@ export async function chatPanel(params: URLSearchParams, issue = "") {
     return {
       title: "Диалог с посетителем",
       body: tools + '<div class="sheet admin-chat" data-admin-chat data-dialog="' + id + '" data-revision="' + chat.revision +
-        '"><p data-chat-connection role="status">Подключаем чат…</p><div class="chat-controls"><div><p data-chat-mode>' +
+        '"><p data-chat-connection role="status">Подключаем чат…</p><div class="chat-controls flex items-center flex-wrap justify-between gap-2.5 pb-3"><div><p data-chat-mode>' +
         mode + '</p><a href="' + escape(chat.source) + '" target="_blank" rel="noopener">Страница начала диалога ↗</a></div>' +
         '<button type="button" class="secondary" data-chat-action="takeover" disabled' + (chat.mode !== "ai" ? " hidden" : "") + '>Перехватить диалог</button>' +
         '<button type="button" class="secondary" data-chat-action="resume" disabled' + (!chat.configured || chat.mode !== "manager" ? " hidden" : "") + '>Вернуть ИИ</button></div>' +
-        '<ol class="chat-messages" data-chat-messages aria-label="Переписка" aria-live="polite">' + chat.messages.map(message).join("") + '</ol>' +
-        '<section class="chat-draft" data-chat-draft data-id="' + (reviewing ? draft.id : "") + '"' + (reviewing ? "" : " hidden") +
+        '<ol class="chat-messages min-h-[75px] overflow-auto overscroll-contain p-2.5 bg-paper" data-chat-messages aria-label="Переписка" aria-live="polite">' + chat.messages.map(message).join("") + '</ol>' +
+        '<section class="chat-draft mt-3 mb-0 mx-0 p-3 bg-[#f2efe1] border border-[#ddd6b8]" data-chat-draft data-id="' + (reviewing ? draft.id : "") + '"' + (reviewing ? "" : " hidden") +
         '><div><h2>Черновик ИИ</h2><time aria-label="До отправки">' + (reviewing ? Math.max(0, Math.ceil(((draft.sendAt ?? 0) - chat.now) / 1000)) + " с" : "") +
         '</time></div><p data-chat-draft-body>' + escape(draft?.body ?? "") + '</p><button class="secondary" type="button" data-chat-action="cancel" disabled>Отменить ответ</button></section>' +
-        '<p class="error" data-chat-error role="alert"></p><form class="chat-reply" data-chat-reply><label>Ответ менеджера<textarea rows="3" maxlength="2000" required></textarea></label>' +
+        '<p class="error" data-chat-error role="alert"></p><form class="chat-reply grid gap-2 mt-3" data-chat-reply><label>Ответ менеджера<textarea rows="3" maxlength="2000" required></textarea></label>' +
         '<button type="submit" disabled>Отправить</button></form></div>',
     };
   }

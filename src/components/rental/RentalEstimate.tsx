@@ -80,11 +80,11 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
   }
   return (
     <section className="estimate" id="estimate" aria-labelledby="estimate-title">
-      <header className="estimate__header">
+      <header className="estimate__header pt-1.5 pb-6 px-0">
         <h2 id="estimate-title" className="h2">{copy.title}</h2>
         <p>{copy.notice}</p>
       </header>
-      <div className="estimate__mobile-total">
+      <div className="estimate__mobile-total hidden">
         <div><span>{copy.total}</span><strong>{money}</strong></div>
         <a className="link-arrow" href="#estimate-summary" onClick={event => {
           event.preventDefault();
@@ -92,11 +92,11 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
           summary.current?.focus({ preventScroll: true });
         }}>{copy.breakdown} ↓</a>
       </div>
-      <div className="estimate__grid">
+      <div className="estimate__grid grid items-start">
         <div className="estimate__controls">
           <fieldset>
             <legend>{copy.trip}</legend>
-            <div className="estimate__fields">
+            <div className="estimate__fields grid gap-2.5">
               <label className="estimate__date">{copy.date}<input name="date" type="date" min={today} value={selection.date}
                 aria-invalid={pastDate || undefined} aria-describedby={pastDate ? dateErrorId : undefined}
                 onFocus={() => setToday(moscowRentalTime(new Date()).date)} onChange={e => update("date", e.target.value)} /></label>
@@ -111,10 +111,10 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
               </select></label>
             </div>
           </fieldset>
-          {pastDate && <p className="estimate__validation" id={dateErrorId} role="status">{pastRentalDateText[language]}</p>}
+          {pastDate && <p className="estimate__validation mt-2.5 text-[#8e3027] text-sm" id={dateErrorId} role="status">{pastRentalDateText[language]}</p>}
           {meals.length > 1 && <fieldset>
             <legend>{copy.food}</legend>
-            <div className="estimate__choices">
+            <div className="estimate__choices grid grid-cols-3 gap-2">
               {meals.map(item => {
                 const seats = cateringCapacity(vessel, item.id);
                 return (
@@ -133,7 +133,7 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
               })}
             </div>
             {validation && (
-              <div className="estimate__validation">
+              <div className="estimate__validation mt-2.5 text-[#8e3027] text-sm">
                 <p role="status">{validation}</p>
                 <button className="plain-link" type="button" onClick={editGuests}>{copy.editGuests}</button>
               </div>
@@ -142,7 +142,7 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
           {services.length > 0 && <fieldset>
             <legend>{copy.extras}</legend>
             {services.map(item => (
-              <label className="estimate__extra" key={item.id}>
+              <label className="estimate__extra grid gap-2.5 min-h-11 border-b border-b-rule text-sm cursor-pointer" key={item.id}>
                 <input type="checkbox" value={item.id} checked={selection.extras.includes(item.id)} onChange={e =>
                   update("extras", e.target.checked ? [...selection.extras, item.id] : selection.extras.filter(id => id !== item.id))
                 } />
@@ -151,11 +151,11 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
             ))}
           </fieldset>}
         </div>
-        <aside ref={summary} className="estimate__summary" id="estimate-summary" tabIndex={-1} aria-label={copy.result}>
+        <aside ref={summary} className="estimate__summary sticky" id="estimate-summary" tabIndex={-1} aria-label={copy.result}>
           <h3>{copy.result}</h3>
-          <p className="estimate__summary-boat">{vessel.name}</p>
+          <p className="mt-2 text-muted">{vessel.name}</p>
           {estimate ? (
-            <dl className="estimate__lines">
+            <dl className="estimate__lines text-sm mt-3.5 mb-4.5 mx-0">
               <div><dt>{copy.hire} · {selection.hours} {copy.hour}</dt><dd>{rub(estimate.hire)}</dd></div>
               {!!estimate.food && <div><dt>{copy.food} · {selection.guests}</dt><dd>{rub(estimate.food)}</dd></div>}
               {estimate.extras.map(item => (
@@ -163,7 +163,7 @@ export function RentalEstimate({ vessel, config, language, onEnquire }: {
               ))}
             </dl>
           ) : <p>{validation ?? copy.chooseDate}</p>}
-          <div className="estimate__total" aria-live="polite">
+          <div className="estimate__total grid gap-1 my-4 mx-0" aria-live="polite">
             <span>{copy.price}</span>
             <strong>{money}</strong>
           </div>

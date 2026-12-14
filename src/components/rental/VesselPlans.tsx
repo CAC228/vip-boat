@@ -22,16 +22,16 @@ export function VesselPlans({ plans, language, title }: {
   return (
     <section className="vessel-plans">
       <h2 className="vessel-section-title">{title ?? labels.title}</h2>
-      {(!title || plans.length > 1) && <div className="vessel-plans__choices" role="group" aria-label={title ?? labels.title}>
+      {(!title || plans.length > 1) && <div className="vessel-plans__choices justify-center border-b border-b-rule mt-[11px] mb-3.5 mx-0" role="group" aria-label={title ?? labels.title}>
         {plans.map((plan, index) => (
           <button type="button" key={plan.title + index} aria-pressed={index === active}
             onClick={() => setActive(index)}>{plan.title}</button>
         ))}
       </div>}
-      <a className="vessel-plans__image" aria-label={labels.open + " · " + selected.title}
+      <a className="vessel-plans__image relative block border border-rule" aria-label={labels.open + " · " + selected.title}
         href={selected.href} target="_blank" rel="noreferrer">
         {selected.photo}
-        <i className="gallery-expand" aria-hidden="true" />
+        <i className="gallery-expand relative grid place-items-center size-8 text-inherit" aria-hidden="true" />
       </a>
       {charismaPlans.some(plan => plan.photo === selected.href) &&
         <p className="media-credit">{labels.credit} · <a href={charismaSource} target="_blank" rel="noreferrer">NAU Yachts ↗</a></p>}

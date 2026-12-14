@@ -21,6 +21,12 @@ npm start
 
 Адрес по умолчанию — http://localhost:3000. Для оценки скорости используйте production-сборку. Фото в WebP входят в репозиторий, отдельная загрузка при старте не требуется.
 
+## Стили
+
+Витрина собирается через Tailwind CSS 4 и PostCSS из `src/app/site.css`. HTML админки формируется отдельно в `src/app/admin/route.ts` и `src/lib/admin*.ts`. Команды `npm run dev` и `npm run build` перед запуском собирают для него `src/app/admin/workspace.css` в `public/admin-workspace.css`. Этот файл генерируется локально и в Docker. Если меняете классы админки при работающем dev-сервере, выполните `npm run css:admin` и обновите страницу.
+
+Шкала текста и отступов общая в `src/app/tokens.css`. У витрины и админки свои цвета и границы адаптивных макетов. Базовые стили форм и диалогов заданы явно, поэтому Preflight отключён. В шаблонах указывайте классы целиком, чтобы Tailwind мог обнаружить их при сборке.
+
 ## Аудит вёрстки
 
 После `npm ci` установите браузеры командой `npx playwright install chromium webkit`. В Linux команда `npx playwright install --with-deps chromium webkit` также установит системные зависимости.

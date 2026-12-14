@@ -166,24 +166,24 @@ export function VisitorChat({ language }: { language: Language }) {
         event.currentTarget.close();
       }}
       onClose={() => { setOpen(false); launcher.current?.focus({ preventScroll: true }); }}>
-      <header className="visitor-chat__head">
+      <header className="visitor-chat__head flex items-center justify-between gap-3 bg-[#153f48] px-[17px] py-[15px] text-white">
         <div><h2 id="visitor-chat-title">{copy.title}</h2>
           {status && <p aria-live="polite">{status}</p>}</div>
         <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={() => panel.current?.close()} />
       </header>
-      {conversation?.messages.length ? <ol className="visitor-chat__messages" ref={thread} aria-live="polite" aria-relevant="additions">
+      {conversation?.messages.length ? <ol className="visitor-chat__messages grid content-start gap-2.5" ref={thread} aria-live="polite" aria-relevant="additions">
         {conversation.messages.map(message => <li key={message.id} data-author={message.role}>
           {message.role !== "ai" && <strong>{copy.role[message.role]}</strong>}
           <p>{message.body}</p></li>)}
-        {waiting && <li className="visitor-chat__waiting" aria-label={copy.waiting}><span /><span /><span /></li>}
+        {waiting && <li className="visitor-chat__waiting flex min-h-9 items-center gap-1" aria-label={copy.waiting}><span /><span /><span /></li>}
       </ol> : <p className="visitor-chat__intro">{copy.intro}</p>}
-      <form className="visitor-chat__form" onSubmit={send}>
+      <form className="visitor-chat__form grid gap-2 border-t border-t-[#d5dfd9] bg-white p-3" onSubmit={send}>
         {conversation?.status === "new" && <div className="visitor-chat__privacy">
           <label><input type="checkbox" checked={accepted} required onChange={event => setAccepted(event.target.checked)} />{copy.consent}</label>
           <a href={localized(language, "/privacy-policy")} target="_blank" rel="noopener">{copy.privacy}</a>
           <a href={localized(language, "/data-consent")} target="_blank" rel="noopener">{copy.data}</a>
         </div>}
-        {error && <p className="visitor-chat__error" role="alert">{error} {!connected && <button type="button"
+        {error && <p className="visitor-chat__error bg-[#fcf1ec] p-1.5 text-[13px] text-[#822c22]" role="alert">{error} {!connected && <button type="button"
           onClick={() => { setError(""); setAttempt(value => value + 1); }}>{copy.retry}</button>}</p>}
         <label className="visually-hidden" htmlFor="visitor-chat-message">{copy.text}</label>
         <textarea id="visitor-chat-message" rows={2} placeholder={copy.placeholder} value={body} onChange={event => setBody(event.target.value)}

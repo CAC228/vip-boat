@@ -12,7 +12,7 @@ export async function Vessels() {
         <p className="kicker">Три типа судов</p>
         <h2 className="h2">Любой повод на воде</h2>
       </Reveal>
-      <ul className="vessels__grid">
+      <ul className="vessels__grid grid grid-cols-3 gap-6 compact:grid-cols-2 phone:grid-cols-1">
         {vessels.map((v, i) => (
           <li key={v.title}>
             <Reveal delay={i * 100} className="vessel">

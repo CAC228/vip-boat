@@ -47,14 +47,14 @@ export async function fleetOrderPanel(params: URLSearchParams) {
       label + ' · ' + escape(vessel.name) + '">' + icon + '</button>',
     ).join("") + '</div></li>').join("");
   const copy = section === salesCatalog ? "← Продажа яхт" : "← Флот";
-  return '<a class="back" href="/admin?section=' + resource + '">' + copy + '</a><nav class="calc-scopes" aria-label="Категории флота">' +
+  return '<a class="back" href="/admin?section=' + resource + '">' + copy + '</a><nav class="calc-scopes flex flex-wrap gap-1.5 mt-0 mb-3 mx-0" aria-label="Категории флота">' +
     tabs + (section === salesCatalog ? '</nav><p>В этом порядке карточки видны в каталоге продажи яхт.</p>'
       : '</nav><p>Этот порядок видят клиенты при сортировке «Рекомендуемые».</p>') +
     (params.has("saved") ? '<p class="saved" role="status">Порядок сохранён.</p>' : '') +
     (rows ? '<form class="sheet" method="post" action="' + href(section) + '" data-fleet-order>' +
       '<input type="hidden" name="revision" value="' + (stored?.revision ?? 0) +
-      '"><div class="fleet-order-save"><button type="submit">Сохранить порядок</button><span data-order-status role="status"></span></div>' +
-      '<ol class="fleet-order-list">' + rows + '</ol></form>' : '<p>В этом каталоге пока нет опубликованных судов.</p>');
+      '"><div class="fleet-order-save flex flex-wrap items-center py-2 border-b border-b-rule"><button type="submit">Сохранить порядок</button><span data-order-status role="status"></span></div>' +
+      '<ol class="fleet-order-list ps-7 m-0">' + rows + '</ol></form>' : '<p>В этом каталоге пока нет опубликованных судов.</p>');
 }
 
 export async function submitFleetOrder(request: Request, params: URLSearchParams) {

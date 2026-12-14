@@ -186,17 +186,17 @@ document.addEventListener("submit", async event => {
 });`;
 function fileLink(name: string, value: string, fresh = false) {
   const label = escape(name).replaceAll("_", "_<wbr>");
-  return `<div class="file-link"${fresh ? " data-address hidden" : ""}><label><span>${label}</span><input readonly value="${escape(value)}"></label><button type="button" class="secondary" data-copy-link hidden>Копировать ссылку</button><span role="status"></span></div>`;
+  return `<div class="file-link grid"${fresh ? " data-address hidden" : ""}><label><span>${label}</span><input readonly value="${escape(value)}"></label><button type="button" class="secondary" data-copy-link hidden>Копировать ссылку</button><span role="status"></span></div>`;
 }
 function assetRow(asset: Asset) {
   const url = escape(asset.url);
   const thumbnail = asset.type.startsWith("image/") && getImageProps({ src: asset.url, width: 88, height: 66, alt: "" }).props;
   const preview = thumbnail
-    ? `<a class="asset-thumb" href="${url}" data-preview="${escape(asset.name)}" aria-label="Увеличить изображение · ${escape(asset.name)}"><img src="${escape(thumbnail.src)}" srcset="${escape(thumbnail.srcSet ?? thumbnail.src)}" alt="" loading="lazy" width="88" height="66"></a>`
-    : `<a class="asset-thumb" href="${url}" target="_blank" rel="noopener">${asset.type.startsWith("video/") ? "Видео" : "PDF"} ↗</a>`;
+    ? `<a class="asset-thumb grid place-items-center w-full min-h-12 text-brand" href="${url}" data-preview="${escape(asset.name)}" aria-label="Увеличить изображение · ${escape(asset.name)}"><img src="${escape(thumbnail.src)}" srcset="${escape(thumbnail.srcSet ?? thumbnail.src)}" alt="" loading="lazy" width="88" height="66"></a>`
+    : `<a class="asset-thumb grid place-items-center w-full min-h-12 text-brand" href="${url}" target="_blank" rel="noopener">${asset.type.startsWith("video/") ? "Видео" : "PDF"} ↗</a>`;
   const remove = thumbnail && asset.url.startsWith("/uploads/")
     ? `<button type="button" class="secondary asset-remove" hidden data-delete-photo="${url}" data-photo-name="${escape(asset.name)}" aria-label="Удалить фото · ${escape(asset.name)}">Удалить фото</button>` : "";
-  return `<li>${preview}<div class="asset-details">${fileLink(asset.name, asset.url)}${remove}</div></li>`;
+  return `<li>${preview}<div class="asset-details min-w-0">${fileLink(asset.name, asset.url)}${remove}</div></li>`;
 }
 
 export async function assetLibrary(params: URLSearchParams) {

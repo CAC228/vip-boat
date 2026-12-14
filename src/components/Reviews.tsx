@@ -11,11 +11,11 @@ export async function Reviews({ onVessel = false }: { onVessel?: boolean }) {
         <p className="kicker">Отзывы о нас</p>
         <h2 className="h2">Говорят гости</h2>
       </Reveal>}
-      <ul className="reviews__grid">
+      <ul className="reviews__grid grid grid-cols-2 gap-6 tablet:grid-cols-1">
         {reviews.map((r, i) => (
           <li key={r.name}>
             <Reveal delay={i * 120} className="review">
-              <div className="review__stars" aria-label="5 из 5">
+              <div className="text-brand tracking-[0.2em]" aria-label="5 из 5">
                 ★★★★★
               </div>
               <p>{r.text}</p>
@@ -24,7 +24,7 @@ export async function Reviews({ onVessel = false }: { onVessel?: boolean }) {
           </li>
         ))}
       </ul>
-      <a className="btn btn--ghost reviews__link" href={reviewsUrl} target="_blank" rel="noreferrer">Отзывы на Яндекс Картах ↗</a>
+      <a className="btn btn--ghost mt-5.5" href={reviewsUrl} target="_blank" rel="noreferrer">Отзывы на Яндекс Картах ↗</a>
     </section>
   );
 }

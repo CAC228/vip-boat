@@ -24,7 +24,7 @@ export function VirtualTour({ url, name, language, preview, showModel, caption }
       </button>
       <dialog ref={dialog} className="vessel-tour" id="vessel-tour" aria-label={text.open + " · " + name}
         onClose={() => setOpen(false)}>
-        <div className="estimate-drawer__top">
+        <div className="estimate-drawer__top sticky top-0 z-4 flex justify-between items-center gap-2 py-[9px] px-4 border-b border-b-rule bg-paper text-ink">
           <span>{text.open} · {name}</span>
           <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={() => dialog.current?.close()} />
         </div>

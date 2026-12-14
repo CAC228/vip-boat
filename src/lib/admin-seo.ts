@@ -55,7 +55,7 @@ export async function seoPanel(params: URLSearchParams, draft?: URLSearchParams,
       <label>Канонический адрес<input name="canonical" value="${field("canonical")}" placeholder="${escape(address)}" maxlength="2000"></label></fieldset>
       <fieldset><legend>Разметка Schema.org</legend><label for="seo-schema">JSON-LD</label><textarea id="seo-schema" name="schema" rows="9" maxlength="60000" spellcheck="false">${escape(raw)}</textarea>
       <p>Вставьте объект или массив JSON. Пустое поле включает автоматическую разметку страницы.</p>
-      <details><summary>Посмотреть действующую разметку</summary><pre class="seo-json">${escape(JSON.stringify(schema,null,2))}</pre></details></fieldset>
+      <details><summary>Посмотреть действующую разметку</summary><pre class="whitespace-pre-wrap wrap-anywhere">${escape(JSON.stringify(schema,null,2))}</pre></details></fieldset>
       <div class="actions"><button>Сохранить</button></div></form>` };
   }
   const { page, last, total, items } = await listSeoPages(params);
@@ -63,7 +63,7 @@ export async function seoPanel(params: URLSearchParams, draft?: URLSearchParams,
   return { title: "SEO страниц", html: `<p><a href="${root}&amp;robots=1">Правила robots.txt</a> · <a href="/sitemap.xml">Карта сайта</a></p>
     <form class="filters" method="get"><input type="hidden" name="section" value="seo"><label>Название или адрес<input type="search" name="q" value="${escape(params.get("q") || "")}"></label>
     <label>Язык<select name="lang">${options([["","Все языки"],["ru","Русский"],["en","English"],["zh","中文"]], params.get("lang") || "")}</select></label><button>Найти</button></form>
-    <p>Найдено страниц: ${total}</p><ul class="seo-list">${items.map(item => `<li><a href="${escape(seoLink(item.address))}">${escape(item.name)}<small>${item.draft ? "Черновик · " : ""}${escape(item.address)}</small></a></li>`).join("")}</ul>
+    <p>Найдено страниц: ${total}</p><ul class="seo-list list-none p-0">${items.map(item => `<li><a href="${escape(seoLink(item.address))}">${escape(item.name)}<small>${item.draft ? "Черновик · " : ""}${escape(item.address)}</small></a></li>`).join("")}</ul>
     ${last > 1 ? `<nav class="pager" aria-label="Страницы списка">${page > 1 ? `<a href="${pager(page-1)}">← Назад</a>` : ""}<span>${page} из ${last}</span>${page < last ? `<a href="${pager(page+1)}">Дальше →</a>` : ""}</nav>` : ""}` };
 }
 

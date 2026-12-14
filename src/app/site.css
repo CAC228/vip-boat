@@ -1,0 +1,31 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+@import "./tokens.css";
+@import "./globals.css";
+@import "./prototype.css";
+@import "./experience.css";
+@import "./chat.css";
+
+@source "../components/**/*.tsx";
+@source "../views/**/*.tsx";
+@source "./**/*.tsx";
+
+/* Сохраняем включительные границы мобильных макетов. */
+@custom-variant compact (@media (max-width: 1100px));
+@custom-variant tablet (@media (max-width: 860px));
+@custom-variant phone (@media (max-width: 560px));
+
+@theme inline {
+  --color-sand: var(--bg);
+  --color-sand-deep: var(--bg-2);
+  --color-muted: var(--ink-soft);
+  --color-brand: var(--accent);
+  --color-brand-hover: var(--accent-hover);
+  --color-rule: var(--line);
+  --font-display: var(--serif);
+  --font-body: var(--sans);
+  --spacing-page: var(--pad);
+  --spacing-section: clamp(70px, 10vw, 140px);
+  --spacing-heading: clamp(36px, 5vw, 70px);
+  --spacing-columns: clamp(30px, 6vw, 100px);
+}

@@ -128,7 +128,7 @@ export const FeaturedLengthRibbon = forwardRef<LengthRibbonHandle, Props>(functi
                   onClick={behind ? undefined : () => onSelect(step)}>
                   {lengths[index]}<tspan className="featured__unit"> м</tspan>
                 </text>
-                <path className="featured__ribbon-tick" d="M 0 5 v 5" />
+                <path className="featured__ribbon-tick stroke-[#52716c] opacity-45" d="M 0 5 v 5" />
               </g>
             );
           })}

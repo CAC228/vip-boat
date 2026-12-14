@@ -53,7 +53,7 @@ export function FavoritesList({ vessels, language }: { vessels: { href: string; 
   const saved = useFavorites();
   const visible = vessels.filter(vessel => saved.includes(vessel.href));
   return visible.length ? (
-    <ul className="saved-vessels">
+    <ul className="saved-vessels max-w-[750px] grid gap-2">
       {visible.map(vessel => <li key={vessel.href}>
         <Link href={localized(language, vessel.href)}>{vessel.name} →</Link>
         <FavoriteButton href={vessel.href} language={language} />

@@ -47,7 +47,7 @@ export function vesselRatesEditor(saved: VesselRates | null | undefined, inherit
     const from = value(prefix + "from", displayDay(range?.from)), to = value(prefix + "to", displayDay(range?.to));
     const factor = value(prefix + "factor", range?.factor ?? 1);
     const summary = from || to ? `${from} – ${to} · ×${String(factor).replace(".", ",")}` : "Даты не заданы";
-    return `<details class="rate-season"${form && (from || to) ? " open" : ""}><summary>${seasonNames[key]} <small>${escape(summary)}</small></summary><div class="fields">
+    return `<details class="rate-season border-b border-b-rule"${form && (from || to) ? " open" : ""}><summary>${seasonNames[key]} <small>${escape(summary)}</small></summary><div class="fields">
       ${input(prefix + "from", "С какого дня", from, dates)}
       ${input(prefix + "to", "По какой день включительно", to, dates)}
       ${input(prefix + "factor", "Коэффициент", factor, amount)}

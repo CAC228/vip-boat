@@ -73,7 +73,7 @@ export function RelatedVessels({ title, language, count, children }: {
   return <section className="related-vessels fleet-preview" aria-label={title}>
     <h2 className="vessel-section-title">{title}</h2>
     <ul className="cards fleet-grid related-rail" ref={rail} aria-label={title} tabIndex={0}>{children}</ul>
-    {count > 1 && (!range || range.size < count) && <div className="related-pager" data-initial-count={range ? undefined : count}>
+    {count > 1 && (!range || range.size < count) && <div className="related-pager flex justify-end items-center gap-3 mt-3 text-[13px]" data-initial-count={range ? undefined : count}>
       <button type="button" aria-label={labels[language][0]} disabled={!range || range.start === 0} onClick={() => move(-1)}>‹</button>
       <span aria-live="polite">{range ? rangeLabel(range.start, range.size, count) : [1, 3].map(size =>
         <b key={size} data-slots={size}>{rangeLabel(0, Math.min(count, size), count)}</b>)}</span>

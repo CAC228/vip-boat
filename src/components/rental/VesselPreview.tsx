@@ -106,7 +106,7 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
   if (failed) return null;
   return (
     <>
-      <div ref={element} className="vessel-preview" data-ready={hasFrame && (automatic || mode !== "auto")}>
+      <div ref={element} className="vessel-preview z-1 pointer-events-none" data-ready={hasFrame && (automatic || mode !== "auto")}>
         {started && <video ref={player} src={url} muted loop playsInline preload="none" aria-hidden="true"
           onPlaying={event => {
             pauseIfMotionReduced(event.currentTarget);
@@ -116,7 +116,7 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
           onTimeUpdate={event => pauseIfMotionReduced(event.currentTarget)}
           onPause={() => setPlaying(false)} onError={() => setFailed(true)} />}
       </div>
-      <button type="button" className="vessel-preview__toggle" data-playing={playing} onClick={toggle}
+      <button type="button" className="vessel-preview__toggle pointer-events-auto absolute z-4 size-11 top-[11px] left-[11px] grid place-items-center p-0 border border-[#ffffff85] text-white bg-[#10232bdb]" data-playing={playing} onClick={toggle}
         aria-label={playing ? copy.pause : copy.play}><span aria-hidden="true" /></button>
     </>
   );

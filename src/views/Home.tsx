@@ -43,17 +43,17 @@ async function HomeContent({ language }: { language: Language }) {
     return (
       <>
         <section className="hero">
-          <div className="hero__media"><Photo src="hero" sizes="100vw" priority /><div className="hero__shade" /></div>
+          <div className="hero__media absolute inset-0"><Photo src="hero" sizes="100vw" priority /><div className="hero__shade absolute inset-0" /></div>
           <div className="hero__content">
             <p className="kicker">{language === "en" ? "St Petersburg" : "圣彼得堡"}</p>
             <h1 className="hero__title">{internationalHome[language].title}</h1>
-            <p className="hero__sub">{internationalHome[language].description}</p>
+            <p className="hero__sub max-w-[540px] opacity-92 mb-9">{internationalHome[language].description}</p>
             <a href="#fleet" className="btn btn--solid">{copy.fleet} ↓</a>
           </div>
         </section>
         <section className="interior-content" id="fleet">
           <h2 className="h2 fleet-preview">{copy.fleet}</h2>
-          <div className="cards fleet-grid fleet-preview localized-home">
+          <div className="cards fleet-grid fleet-preview localized-home mt-5.5">
             {fleets.filter(item => item.vessel).map(({ section, vessel, title }) => (
               <div key={section}><Link className="link-arrow" href={localized(language, section)}>{title} →</Link><BoatCard vessel={vessel} language={language} /></div>
             ))}

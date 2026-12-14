@@ -6,18 +6,18 @@ export async function Reasons() {
   const { reasons } = await readLanding();
   if (!reasons.length) return null;
   const frames = reasons.map(r => (
-        <article key={r.first + r.second} className="reason">
-          <div className="reason__media">
+        <article key={r.first + r.second} className="reason grid min-h-[80vh] border-t border-t-rule">
+          <div className="reason__media min-h-[50vh]">
             <Photo src={r.image} sizes="(max-width: 860px) 100vw, 50vw" />
           </div>
-          <div className="reason__body">
+          <div className="reason__body flex flex-col justify-center">
             <p className="kicker">{r.kicker}</p>
-            <h2 className="reason__title">
+            <h2 className="reason__title font-display font-normal leading-[1.02] uppercase mb-6.5">
               {r.first}
               <br />
               {r.second}
             </h2>
-            <p className="reason__text">{r.text}</p>
+            <p className="reason__text max-w-[520px] text-[17px] text-muted">{r.text}</p>
           </div>
         </article>
   ));

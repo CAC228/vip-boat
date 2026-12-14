@@ -76,8 +76,8 @@ export function Header({ language, site }: { language: Language; site: Pick<type
   return (
     <>
       <header className="header" ref={bar}>
-        <div className="header__inner">
-          <div className="header__left">
+        <div className="header__inner py-0 px-page grid items-center isolate">
+          <div className="header__left flex items-center">
             <button
               className={`burger ${menu ? "burger--open" : ""}`}
               type="button"
@@ -95,7 +95,7 @@ export function Header({ language, site }: { language: Language; site: Pick<type
             </nav>
           </div>
 
-          <Link href={localized(language)} ref={logo} className="logo header-logo" aria-label={site.name} prefetch={false}>
+          <Link href={localized(language)} ref={logo} className="logo header-logo relative grid place-items-center min-h-12 border border-white text-ink leading-none whitespace-nowrap" aria-label={site.name} prefetch={false}>
             <span className="header-logo__label" aria-hidden="true">{site.name}</span>
             <canvas className="header-logo__contrast" aria-hidden="true" />
             <svg className="header-logo__plate" aria-hidden="true" focusable="false">
@@ -127,9 +127,9 @@ export function Header({ language, site }: { language: Language; site: Pick<type
 
       <dialog id="site-contact" className="contact-dialog" ref={contactDialog} aria-labelledby="site-contact-title">
         <button className="modal__close dialog-close" type="button" onClick={() => contactDialog.current?.close()} aria-label={copy.close} />
-        <h2 className="modal__title" id="site-contact-title">{copy.contact}</h2>
-        <a className="contact-dialog__phone" href={site.phoneHref}>{site.phone}</a>
-        <div className="contact-dialog__messengers">
+        <h2 className="modal__title font-display font-normal text-[34px] uppercase mb-6" id="site-contact-title">{copy.contact}</h2>
+        <a className="contact-dialog__phone inline-flex min-h-12 pb-1 items-center text-brand-hover" href={site.phoneHref}>{site.phone}</a>
+        <div className="contact-dialog__messengers flex gap-2.5 mt-2 mb-1 mx-0">
           {site.socials.filter(({ label }) => label === "Telegram" || label === "Max").map(({ label, href }) => (
             <a className="btn btn--ghost" data-channel={label} key={href} href={href} target="_blank" rel="noopener noreferrer">{label}</a>
           ))}
@@ -143,13 +143,13 @@ export function Header({ language, site }: { language: Language; site: Pick<type
       <dialog id="site-menu" className="menu" ref={menuDialog} aria-labelledby="site-menu-title" onClose={() => setMenu(false)}>
         <h2 className="visually-hidden" id="site-menu-title">{copy.menu}</h2>
         <button className="menu__close btn btn--ghost" type="button" onClick={closeMenu}>{copy.close}</button>
-        <nav className="menu__services" aria-label={copy.services}>
+        <nav className="menu__services flex flex-wrap max-w-[1200px] pb-3 border-b border-b-rule" aria-label={copy.services}>
           {services.map(({ href, label }) => <Link key={href} href={href} onClick={closeMenu} prefetch={false}>{label}</Link>)}
         </nav>
-        <div className="menu__inner">
+        <div className="menu__inner mx-auto grid max-w-[1200px] grid-cols-3 gap-10 tablet:grid-cols-1">
           <div className="menu__col">
             <h3>{copy.fleet}</h3>
-            {mainThree.map((c) => <Link key={c.href} href={c.href} className="menu__big" onClick={closeMenu} prefetch={false}>{c.label}</Link>)}
+            {mainThree.map((c) => <Link key={c.href} href={c.href} className="font-display text-[34px] leading-[1.15]" onClick={closeMenu} prefetch={false}>{c.label}</Link>)}
             <Link href={localized(language, "/arenda-parusnyh-yacht")} onClick={closeMenu} prefetch={false}>{copy.sailing}</Link>
             <Link href={localized(language, "/izbrannoe")} onClick={closeMenu} prefetch={false}>{copy.favorites}</Link>
           </div>

@@ -73,7 +73,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
 
   return (
     <div className="interior-content vessel-detail">
-      <nav className="vessel-detail__trail" aria-label={interfaceText[language].fleet}>
+      <nav className="vessel-detail__trail flex flex-wrap gap-2 mb-3 text-muted text-[13px]" aria-label={interfaceText[language].fleet}>
         <Link href={localized(language)}>{interfaceText[language].home}</Link>
         <span aria-hidden="true">/</span>
         <Link href={localized(language, "/" + section)}>{fleetSectionCopy(section, language).name}</Link>
@@ -84,15 +84,15 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         previewVideo={previewVideo && previewVideo.direct ? <VesselPreview key={previewVideo.src} url={previewVideo.src} language={language} /> : undefined}
         tour={vessel.tourUrl && <VirtualTour url={vessel.tourUrl} name={showTourModel ? "AZIMUT 62" : name} showModel={showTourModel} language={language}
           preview={tourPreview && <Photo src={showTourModel ? "azimut-62-salon" : tourPreview} sizes={tileSizes} />} />}>
-        <div className="vessel-panorama__info">
+        <div className="vessel-panorama__info absolute z-2 pointer-events-none">
           <h1>{name}</h1>
-          <div className="vessel-panorama__facts">
+          <div className="vessel-panorama__facts flex flex-wrap mt-2.5">
             <p>{length && <>{length} {labels.metre} · </>}{capacity} {labels.guests}<CatalogRating value={vessel.catalogRating} language={language} /></p>
             <p>{priceOld && <s>{rub(priceOld)}</s>} {labels.rate} <strong>{rub(price)}</strong> / {labels.hour}</p>
           </div>
         </div>
       </VesselGallery>
-      <div className="vessel-actions">
+      <div className="vessel-actions flex items-center flex-wrap gap-2 pt-3.5 pb-4 px-0 border-b border-b-rule">
         <EstimateDrawer key={vessel.slug} config={await calculatorForVessel(vessel)} vessel={{ name, slug: vessel.slug, price, capacity, configuration }} language={language} />
         <FavoriteButton href={vessel.href} language={language} />
         <a className="btn btn--ghost btn--sm" href={`/api/vessels/${section}/${vessel.slug}/pdf`}>{labels.pdf} ↓</a>
@@ -101,7 +101,7 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
         <section>
           <h2 className="vessel-section-title">{labels.about}</h2>
           <p>{description}</p>
-          {specs.some(Boolean) && <dl className="fleet-card__specs">
+          {specs.some(Boolean) && <dl className="fleet-card__specs grid grid-cols-2 gap-x-3 mt-2.5 mb-0 mx-0 text-[13px]">
             {specs.map((value, index) => value ? <div key={labels.specs[index]}><dt>{labels.specs[index]}</dt><dd>{value}</dd></div> : null)}
           </dl>}
           {language === "ru" && <VesselFacts specifications={vessel.specifications} amenities={amenities} />}

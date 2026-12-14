@@ -8,9 +8,9 @@ import { EnquireButton } from "./EnquireButton";
 export async function Occasions() {
   const { occasions } = await readLanding();
   return (
-    <section id="events" className="build">
+    <section id="events" className="build grid gap-columns bg-paper px-page">
       <Reveal>
-        <h2 className="build__title">
+        <h2 className="build__title font-display font-normal leading-[0.9] uppercase">
           для любого
           <br />
           повода
@@ -21,14 +21,14 @@ export async function Occasions() {
           Прогулка по рекам и каналам, романтический вечер вдвоём, день рождения на воде, корпоратив, свадьба,
           рыбалка в заливе или выход на закате — под каждый случай найдётся подходящее судно.
         </p>
-        <ul className="chips">
+        <ul className="chips flex flex-wrap gap-2.5 mb-5">
           {occasions.map((o) => (
             <li key={o}>
               <a href="#catalog">{o}</a>
             </li>
           ))}
         </ul>
-        <ul className="chips chips--links">
+        <ul className="chips chips--links flex flex-wrap gap-2.5 mb-5">
           <li>
             <Link href="/events">Мероприятия</Link>
           </li>

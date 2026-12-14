@@ -28,17 +28,17 @@ export function BoatCard({ vessel, language = "ru", heading: Heading = "h3", pri
   const preview = cardPreview(vessel.slug, photos, vessel.interiorImages);
   return (
     <article className="card fleet-card" data-vessel={vessel.slug}>
-      <div className="card__media">
+      <div className="card__media relative block overflow-hidden bg-sand pt-[75%]">
         <BoatCardMedia name={name} href={path} label={copy.media + " · " + name} language={language} video={video?.src}
           preview={preview}
           assets={photos} priority={priority} />
       </div>
-      <Link href={path} className="card__body" prefetch={false}>
+      <Link href={path} className="card__body pt-4 pb-0 px-0 wrap-anywhere" prefetch={false}>
         <Heading>{name}</Heading>
         <p>{length && <>{length} {copy.metre} · </>}{capacity} {copy.guests}<CatalogRating value={vessel.catalogRating} language={language} /></p>
         <p className="card__price">{priceOld ? <s>{rub(priceOld)}</s> : null}{copy.from} {rub(price)} / {copy.hour}</p>
         {configuration && (configuration.buffet || configuration.banquet) ? (
-          <dl className="fleet-card__specs">
+          <dl className="fleet-card__specs grid grid-cols-2 gap-x-3 mt-2.5 mb-0 mx-0 text-[13px]">
             {configuration.buffet && <div><dt>{copy.buffet}</dt><dd>{configuration.buffet}</dd></div>}
             {configuration.banquet && <div><dt>{copy.banquet}</dt><dd>{configuration.banquet}</dd></div>}
             {configuration.tables && <div><dt>{copy.tables}</dt><dd>{configuration.tables}</dd></div>}

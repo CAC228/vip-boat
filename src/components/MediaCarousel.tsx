@@ -227,7 +227,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
         const hidden = incoming && Boolean(previous);
         // Keep a video's poster while loading a photo, but release the player immediately.
         const poster = !incoming && previous?.external === true;
-        return <div key={poster ? "poster-" + slide.key : slide.key} ref={incoming ? candidate : undefined} className="media-carousel__frame"
+        return <div key={poster ? "poster-" + slide.key : slide.key} ref={incoming ? candidate : undefined} className="media-carousel__frame h-full"
           data-pending={hidden || undefined} inert={hidden || poster} aria-hidden={hidden || poster || undefined}>
           {frames[slide.index]}
           {incoming && failed && !previous && fallback && <div className="media-carousel__fallback">{fallback}</div>}
@@ -249,11 +249,11 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
         </div>
       )}
       {(count > 1 || clip) && (
-        <div className="media-carousel__controls">
+        <div className="media-carousel__controls absolute right-3 bottom-3 z-4 flex items-center gap-1.5 w-max text-white">
           {count > 1 && <><button type="button" className="carousel-arrow" aria-label={copy.previous} onClick={() => step(-1)}>‹</button>
-          <div className="carousel-position">
+          <div className="carousel-position grid gap-[3px] min-w-[45px] py-1 px-2 bg-[#172e35e8] text-xs text-center">
             <span aria-live={playing ? "off" : "polite"}>{displayed + 1} / {count}</span>
-            {autoplay && !clip && <span className="carousel-timer" aria-hidden="true"><i key={key} data-playing={playing} /></span>}
+            {autoplay && !clip && <span className="carousel-timer h-0.5 bg-[#ffffff55]" aria-hidden="true"><i key={key} data-playing={playing} /></span>}
           </div>
           <button type="button" className="carousel-arrow" aria-label={copy.next} onClick={() => step(1)}>›</button></>}
           {autoplay && (
