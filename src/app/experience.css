@@ -799,10 +799,8 @@ body:has(.menu[open], .enquire-dialog[open], .contact-dialog[open], .estimate-dr
   .editorial-carousel .media-carousel__controls { right: auto; left: 12px; }
   .vessel-plans__image .gallery-expand { right: auto; left: 8px; }
   .related-pager { @apply justify-center; }
-  .external-media:not(dialog *) :is(.video-controls, .video-settings) {
-    --player-inset: clamp(8px, var(--contact-space) - var(--pad), 100% - 222px);
-    right: var(--player-inset);
-    max-width: calc(100% - var(--player-inset) - 8px);
+  body:has(.external-media:is([data-over-chat], [data-over-phone])) :is(.visitor-chat-launcher, .header__contact) {
+    visibility: hidden;
   }
 }
 .plan-label--short { display: none; }

@@ -132,7 +132,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
   useLayoutEffect(() => {
     const bar = controls.current;
     if (!bar) return;
-    // Оставляем место под время и перемотку, учитывая отступ от плавающих кнопок.
+    // В узких вставках оставляем место под время и перемотку.
     const arrange = () => setSoundInSettings(canExpand && bar.clientWidth < 264);
     arrange();
     const observer = new ResizeObserver(arrange);

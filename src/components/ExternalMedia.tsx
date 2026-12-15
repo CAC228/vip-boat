@@ -14,6 +14,46 @@ const labels = {
 
 export type ExternalMediaHandle = { play: () => void };
 
+function watchFloatingButton(player: HTMLElement, selector: string, attribute: string) {
+  const button = document.querySelector(selector);
+  if (!button) return;
+  let observer: IntersectionObserver | undefined;
+  const reset = () => {
+    observer?.disconnect();
+    observer = undefined;
+    player.removeAttribute(attribute);
+  };
+  const measure = () => {
+    const { top, right, bottom, left, width, height } = button.getBoundingClientRect();
+    if (!width || !height) return reset();
+    // Сужаем область наблюдения до кнопки, чтобы не измерять плеер при каждой прокрутке.
+    const { clientWidth, clientHeight } = document.documentElement;
+    const rootMargin = [-top, right - clientWidth, bottom - clientHeight, -left].map(n => Math.ceil(n) + "px").join(" ");
+    if (observer?.rootMargin === rootMargin) return;
+    observer?.disconnect();
+    observer = new IntersectionObserver(([entry], current) => {
+      if (current === observer) player.toggleAttribute(attribute, entry.isIntersecting);
+    }, { rootMargin });
+    observer.observe(player);
+  };
+  // При повороте размер окна может обновиться раньше, чем отступы кнопок.
+  let frame = 0;
+  const onResize = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(measure);
+  };
+  const resize = new ResizeObserver(measure);
+  resize.observe(button);
+  resize.observe(player);
+  window.addEventListener("resize", onResize);
+  return () => {
+    window.removeEventListener("resize", onResize);
+    cancelAnimationFrame(frame);
+    resize.disconnect();
+    reset();
+  };
+}
+
 export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
   src: string; title: string; language?: Language; poster?: ReactNode; ref?: Ref<ExternalMediaHandle>;
 }) {
@@ -23,6 +63,14 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
   const source = videoSource(src);
   const copy = labels[language];
   const active = status === "loading" || status === "ready";
+  useLayoutEffect(() => {
+    const container = host.current;
+    if (!active || !container || container.closest("dialog")) return;
+    const chat = watchFloatingButton(container, ".visitor-chat-launcher", "data-over-chat");
+    const phone = watchFloatingButton(container, ".header__contact", "data-over-phone");
+    return () => { chat?.(); phone?.(); };
+  }, [active]);
+
   useLayoutEffect(() => {
     const container = host.current;
     const reset = () => setStatus("idle");

@@ -141,14 +141,17 @@ test("compact review controls leave room for touch, seek and survive rotation", 
   await expect(video).toHaveJSProperty("paused", true);
   const expand = await video.evaluate(el => document.fullscreenEnabled || Boolean(el.webkitSupportsFullscreen && el.webkitEnterFullscreen));
   const gear = bar.getByRole("button", { name: "Настройки видео" });
-  for (const width of [320, 360, 390, 430]) {
+  for (const width of [300, 320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(video).toHaveJSProperty("controls", false);
-    const compactSound = expand && width < 390;
+    const compactSound = expand && width < 320;
     const mute = bar.getByRole("button", { name: "Выключить звук" });
+    const box = await video.boundingBox();
+    const controls = await bar.boundingBox();
+    expect(controls.x - box.x).toBeCloseTo(8, 0);
+    expect(box.x + box.width - controls.x - controls.width).toBeCloseTo(8, 0);
     await expect(mute).toHaveCount(compactSound ? 0 : 1);
     await expect(bar.getByRole("button", { name: "На весь экран" })).toHaveCount(expand ? 1 : 0);
-    const box = await video.boundingBox();
     const targets = await bar.locator("button, input, a").evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()));
     expect(targets).toHaveLength(3 + Number(expand) + Number(!compactSound));
     expect(await bar.locator(".video-controls__seek span").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -161,21 +164,17 @@ test("compact review controls leave room for touch, seek and survive rotation", 
       right = target.right;
     }
     expect(box.x + box.width - right).toBeGreaterThanOrEqual(8);
+    if (compactSound) await activate(gear);
+    const soundControls = compactSound ? frame.getByRole("group", { name: "Настройки видео" }) : bar;
+    await activate(soundControls.getByRole("button", { name: "Выключить звук" }));
+    await expect(video).toHaveJSProperty("muted", true);
+    await activate(soundControls.getByRole("button", { name: "Включить звук" }));
+    await expect(video).toHaveJSProperty("muted", false);
     if (compactSound) {
       await activate(gear);
-      const panel = frame.getByRole("group", { name: "Настройки видео" });
-      await activate(panel.getByRole("button", { name: "Выключить звук" }));
-      await expect(video).toHaveJSProperty("muted", true);
-      await activate(panel.getByRole("button", { name: "Включить звук" }));
-      await expect(video).toHaveJSProperty("muted", false);
-      await activate(gear);
-      await expect(panel).toBeHidden();
+      await expect(soundControls).toBeHidden();
     }
   }
-  await activate(bar.getByRole("button", { name: "Выключить звук" }));
-  await expect(video).toHaveJSProperty("muted", true);
-  await activate(bar.getByRole("button", { name: "Включить звук" }));
-  await expect(video).toHaveJSProperty("muted", false);
   const track = await seek.boundingBox();
   await activate(seek, { position: { x: track.width * .6, y: track.height * .65 } });
   const duration = await video.evaluate(el => el.duration);
@@ -376,7 +375,7 @@ for (const { name, url, selector, embed, carousel } of [
   });
 }
 
-test("loading, failure and retry preserve the review frame", async ({ page }) => {
+test("loading, failure and retry preserve the review frame and restore contact buttons", async ({ page, isMobile }) => {
   await open(page, meridian);
   const frame = page.locator(overview);
   const before = await frame.boundingBox();
@@ -393,8 +392,14 @@ test("loading, failure and retry preserve the review frame", async ({ page }) =>
   await frame.getByRole("button", { name: "Смотреть видео" }).click();
   await expect(frame.getByRole("status")).toBeVisible();
   await expectSameSize(frame, before);
+  if (isMobile) {
+    await frame.evaluate(el => el.scrollIntoView({ block: "end", behavior: "instant" }));
+    await expect(page.locator(".visitor-chat-launcher")).toBeHidden();
+  }
   await frame.locator("video").dispatchEvent("audit-decoder-error");
   await expect(frame.getByRole("alert")).toBeVisible();
+  await expect(page.locator(".visitor-chat-launcher")).toBeVisible();
+  await expect(page.locator(".header__contact")).toBeVisible();
   await expectSameSize(frame, before);
   await frame.getByRole("button", { name: "Повторить" }).click();
   await expectPlaying(frame.locator("video"));
