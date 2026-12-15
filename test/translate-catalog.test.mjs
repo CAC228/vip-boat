@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -55,6 +55,7 @@ test("catalog translation script writes en and zh copies for every requested car
     });
     assert.equal(requests.length, calls);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
     server.closeAllConnections();
     server.close();
   }
@@ -82,7 +83,43 @@ test("catalog translation stops at once with a clear reason when GigaChat refuse
     assert.match(broken.stderr, /GIGACHAT_AUTH_KEY повреждён/);
     assert.equal(tokenCalls, 1);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
     server.closeAllConnections();
     server.close();
   }
+});
+
+test("a failed card in a parallel batch never leaves a partial migration", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "vip-translate-"));
+  const out = join(dir, "migration.sql");
+  const server = createServer(async (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/oauth") return res.end(JSON.stringify({ access_token: "mock", expires_at: Date.now() + 600000 }));
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const { messages } = JSON.parse(Buffer.concat(chunks).toString());
+    const [system, input] = messages.map(m => m.content);
+    const content = /Валаам/i.test(input) ? "Я не могу перевести" :
+      input.split("\n").map(line => line && (system.includes("китайский") ? "中文" : "Test")).join("\n");
+    res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = "http://127.0.0.1:" + server.address().port;
+  const args = ["scripts/translate-catalog.mjs", "--only", "yalta,valaam,fitzgerald", "--concurrency", "2",
+    "--upsert", "--out", out, "--cache", join(dir, "cache.json")];
+  const failure = await run(process.execPath, args, {
+    env: { ...process.env, GIGACHAT_AUTH_KEY: key, GIGACHAT_SCOPE: "GIGACHAT_API_PERS",
+      GIGACHAT_OAUTH_URL: base + "/oauth", GIGACHAT_COMPLETIONS_URL: base + "/completion" },
+  }).catch(error => error);
+  assert.equal(failure.code, 1, failure.stderr);
+  assert.match(failure.stderr, /cruises\/valaam/);
+  assert.match(failure.stderr, /миграция не записана/);
+  assert.match(failure.stdout, /fitzgerald/);
+  assert.equal(existsSync(out), false);
 });

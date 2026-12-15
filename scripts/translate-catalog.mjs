@@ -1,16 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { translationRefusal as refusal } from "../src/lib/translation-check.ts";
+import { trustExtraCertificates } from "../src/lib/trusted-ca.ts";
 
-const root = resolve(dirname(new URL(import.meta.url).pathname), "..");
+const root = resolve(import.meta.dirname, "..");
 const { values: options } = parseArgs({
   options: {
     only: { type: "string" },
     limit: { type: "string" },
     concurrency: { type: "string", default: "1" },
     model: { type: "string" },
-    out: { type: "string", default: resolve(root, "prisma/migrations/0006_catalog_translations/migration.sql") },
+    out: { type: "string" },
     cache: { type: "string", default: resolve(root, ".cache/catalog-translations.json") },
     "dry-run": { type: "boolean", default: false },
     upsert: { type: "boolean", default: false },
@@ -19,8 +21,11 @@ const { values: options } = parseArgs({
 
 if (existsSync(resolve(root, ".env"))) process.loadEnvFile(resolve(root, ".env"));
 
+trustExtraCertificates();
+const concurrency = Number(options.concurrency);
+if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new Error("--concurrency должен быть целым числом от 1");
+
 const cyrillic = text => text.match(/[а-яё]/gi)?.length ?? 0;
-const refusal = /языков\S* модел|не облада\S* собственн\S* мнени|не транслиру\S* мнени|ответ сгенерирован|не могу (?:помочь|ответить|перевести)|давайте поговорим|as an ai|i cannot (?:help|translate)/i;
 const languages = {
   en: { label: "английский", strict: "В ответе не должно быть ни одной буквы кириллицы: русские названия улиц, набережных и судов транслитерируй латиницей." },
   zh: { label: "упрощённый китайский", strict: "В ответе не должно быть ни одной буквы кириллицы: русские имена, названия улиц, набережных и судов передай иероглифами по принятой транскрипции или латиницей." },
@@ -185,7 +190,7 @@ async function translateText(text, language, kind = "text") {
     if (result >= 0 && (score < 0 || result < score)) { best = value; score = result; }
   }
   if (score < 0) throw new Error(`GigaChat не перевёл фрагмент на ${language} (отказ или пустой ответ): «${text.slice(0, 60)}…». Добавьте перевод карточки в src/data/catalog-translations-manual.json`);
-  if (score > 0) problems.push(`${language}: осталась кириллица (${score} букв): «${best.slice(0, 80)}»`);
+  if (score > 0) throw new Error(`${language}: осталась кириллица (${score} букв): «${best.slice(0, 80)}»`);
   remember(key, best);
   return best;
 }
@@ -254,62 +259,92 @@ async function translateCard(card) {
   return result;
 }
 
-let cards = readCards();
-if (options.only) cards = cards.filter(card => options.only.split(",").includes(card.slug));
-if (options.limit) cards = cards.slice(0, Number(options.limit));
-if (!cards.length) throw new Error("No catalog cards found");
+async function translateCatalog() {
+  let cards = readCards();
+  if (options.only) cards = cards.filter(card => options.only.split(",").includes(card.slug));
+  if (options.limit) cards = cards.slice(0, Number(options.limit));
+  if (!cards.length) throw new Error("No catalog cards found");
 
-if (options["dry-run"]) {
-  const size = cards.reduce((sum, card) => sum + [card.name, card.description, card.body, card.faqRu, ...(card.attributes ?? []), ...(card.amenities ?? []), card.pier?.name]
-    .filter(Boolean).join("\n").length, 0);
-  console.log(`${cards.length} карточек, ${size} символов русского текста, перевод на ${Object.keys(languages).join(" и ")}.`);
-  process.exit(0);
-}
+  if (options["dry-run"]) {
+    const size = cards.reduce((sum, card) => sum + [card.name, card.description, card.body, card.faqRu, ...(card.attributes ?? []), ...(card.amenities ?? []), card.pier?.name]
+      .filter(Boolean).join("\n").length, 0);
+    console.log(`${cards.length} карточек, ${size} символов русского текста, перевод на ${Object.keys(languages).join(" и ")}.`);
+    return;
+  }
 
-const results = new Array(cards.length);
-let next = 0, done = 0, fatal;
-try {
-  authorizationKey();
-  scope();
-  await accessToken();
-} catch (error) {
-  console.error(error.message);
-  process.exit(1);
-}
-await Promise.all(Array.from({ length: Math.max(1, Number(options.concurrency)) }, async () => {
-  while (next < cards.length && !fatal) {
-    const index = next++;
-    try {
-      results[index] = await translateCard(cards[index]);
-      console.log(`[${++done}/${cards.length}] ${cards[index].section}/${cards[index].slug}`);
-    } catch (error) {
-      done++;
-      if (error instanceof FatalError) { fatal = error; next = cards.length; }
-      problems.push(`${cards[index].section}/${cards[index].slug}: ${error.message}`);
-      console.error(`[${done}/${cards.length}] ошибка ${cards[index].section}/${cards[index].slug}: ${error.message}`);
+  const results = Array(cards.length).fill(null);
+  let next = 0, done = 0, fatal;
+  try {
+    authorizationKey();
+    scope();
+    await accessToken();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+    return;
+  }
+  await Promise.all(Array.from({ length: Math.min(cards.length, concurrency) }, async () => {
+    while (next < cards.length && !fatal) {
+      const index = next++;
+      try {
+        results[index] = await translateCard(cards[index]);
+        console.log(`[${++done}/${cards.length}] ${cards[index].section}/${cards[index].slug}`);
+      } catch (error) {
+        done++;
+        if (error instanceof FatalError) { fatal = error; next = cards.length; }
+        problems.push(`${cards[index].section}/${cards[index].slug}: ${error.message}`);
+        console.error(`[${done}/${cards.length}] ошибка ${cards[index].section}/${cards[index].slug}: ${error.message}`);
+      }
+    }
+  }));
+
+  if (fatal) {
+    console.error("Остановлено: " + fatal.message + `\nГотовые переводы сохранены в ${options.cache}, повторный запуск продолжит с того же места.`);
+    process.exitCode = 1;
+    return;
+  }
+  for (const item of results) {
+    if (!item) continue;
+    for (const language of Object.keys(languages)) {
+      const copy = item[language];
+      if (!copy?.name?.trim() || !copy.description?.trim()) problems.push(item.path + " " + language + ": нет названия или описания");
+      for (const [field, value] of Object.entries(copy ?? {})) {
+        const text = [value].flat().join("\n");
+        if (refusal.test(text) || cyrillic(text)) problems.push(item.path + " " + language + "." + field + ": проверьте перевод");
+      }
     }
   }
-}));
-
-if (fatal) {
-  console.error("Остановлено: " + fatal.message + `\nГотовые переводы сохранены в ${options.cache}, повторный запуск продолжит с того же места.`);
-  process.exit(1);
-}
-const incomplete = results.filter(item => !item?.en?.description || !item?.zh?.description).length;
-for (const problem of problems) console.warn("! " + problem);
-if (incomplete) {
-  console.error(`Не переведено карточек: ${incomplete}. Запустите скрипт ещё раз: готовые части берутся из кэша ${options.cache}.`);
-  process.exit(1);
+  for (const problem of problems) console.warn("! " + problem);
+  if (problems.length || results.includes(null)) {
+    console.error(`Перевод неполный, миграция не записана. Запустите скрипт ещё раз: готовые части берутся из кэша ${options.cache}.`);
+    process.exitCode = 1;
+    return;
+  }
+  return results;
 }
 
-const rows = results.map(item => {
-  const json = JSON.stringify(item);
-  if (json.includes("$vipboat$")) throw new Error("Unexpected delimiter in translation");
-  return `  ('source-translation${item.path}', $vipboat$${json}$vipboat$::jsonb, 1)`;
-});
-mkdirSync(dirname(options.out), { recursive: true });
-const conflict = options.upsert
-  ? "ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, revision = vip_boat_records.revision + 1;"
-  : "ON CONFLICT (key) DO NOTHING;";
-writeFileSync(options.out, "INSERT INTO vip_boat_records (key, payload, revision) VALUES\n" + rows.join(",\n") + "\n" + conflict + "\n");
-console.log(`Готово: ${rows.length} карточек, миграция ${options.out}`);
+const migrations = resolve(root, "prisma/migrations");
+function outputPath() {
+  if (options.out) return resolve(options.out);
+  if (!options.upsert) return resolve(root, ".cache/catalog-translations.sql");
+  const next = Math.max(...readdirSync(migrations).map(name => Number(name.match(/^\d+/)?.[0] ?? 0))) + 1;
+  return resolve(migrations, String(next).padStart(4, "0") + "_catalog_translations_fix/migration.sql");
+}
+
+function writeTranslations(results) {
+  const rows = results.map(item => {
+    const json = JSON.stringify(item);
+    if (json.includes("$vipboat$")) throw new Error("Unexpected delimiter in translation");
+    return `  ('source-translation${item.path}', $vipboat$${json}$vipboat$::jsonb, 1)`;
+  });
+  const out = outputPath();
+  mkdirSync(dirname(out), { recursive: true });
+  const conflict = options.upsert
+    ? "ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, revision = vip_boat_records.revision + 1;"
+    : "ON CONFLICT (key) DO NOTHING;";
+  writeFileSync(out, "INSERT INTO vip_boat_records (key, payload, revision) VALUES\n" + rows.join(",\n") + "\n" + conflict + "\n", { flag: out.startsWith(migrations + sep) ? "wx" : "w" });
+  console.log(`Готово: ${rows.length} карточек, файл ${out}`);
+}
+
+const results = await translateCatalog();
+if (results) writeTranslations(results);
