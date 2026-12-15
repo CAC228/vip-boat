@@ -215,22 +215,61 @@ test("a loaded cover can report zero width for one frame when the catalog switch
 });
 
 test("a failed card photo can be retried without covering the controls", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Touch cards use the swipe gallery.");
-  await page.setViewportSize({ width: 768, height: 900 });
+  if (!isMobile) await page.setViewportSize({ width: 768, height: 900 });
   const photo = /\/media\/nord-\d+\.(?:webp|avif)$/;
   await page.route(photo, route => route.abort());
   await page.goto("/arenda-catera");
   const media = page.locator('[data-vessel="nord"] .card__media');
-  const feedback = media.locator(".media-carousel__feedback");
-  const retry = feedback.getByRole("button", { name: "Повторить" });
+  await expect(page.locator(".header-logo")).toHaveAttribute("data-cutout-ready", "");
+  await media.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const retry = media.getByRole("button", { name: "Повторить" });
   await expect(retry).toBeVisible();
-  const box = await feedback.boundingBox();
+  const box = await (isMobile ? retry : media.locator(".media-carousel__feedback")).boundingBox();
   expect(box.y).toBeGreaterThanOrEqual((await media.boundingBox()).y);
-  expect(box.y + box.height).toBeLessThanOrEqual((await media.locator(".media-carousel__controls").boundingBox()).y);
+  if (isMobile) {
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    for (const action of await media.locator(".card-media-action").all()) {
+      const rect = await action.boundingBox();
+      expect(box.x >= rect.x + rect.width || box.y >= rect.y + rect.height || box.y + box.height <= rect.y).toBe(true);
+    }
+    await retry.tap();
+    await expect(retry).toBeVisible();
+  } else {
+    expect(box.y + box.height).toBeLessThanOrEqual((await media.locator(".media-carousel__controls").boundingBox()).y);
+  }
   await page.unroute(photo);
-  await retry.click();
-  await expect(feedback).toHaveCount(0);
+  if (isMobile) await retry.tap();
+  else await retry.click();
+  await expect(retry).toHaveCount(0);
   await expect.poll(() => media.locator("img").first().evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page).toHaveURL(/\/arenda-catera$/);
+});
+
+test("reconnecting restores the broken cover without reloading the catalog or healthy photos", async ({ page, context }) => {
+  const photo = /\/media\/nord-\d+\.(?:webp|avif)$/;
+  await page.route(photo, route => route.abort("internetdisconnected"));
+  await page.goto("/arenda-catera");
+  await expect(page.locator(".header-logo")).toHaveAttribute("data-cutout-ready", "");
+  const card = page.locator('[data-vessel="nord"]');
+  await card.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const image = card.locator("img").first();
+  const retry = card.getByRole("button", { name: "Повторить" });
+  await expect(retry).toBeVisible();
+  const healthy = await page.locator('.fleet-card:not([data-vessel="nord"]) img').first().elementHandle();
+  await healthy.evaluate(img => img.decode());
+  const src = await healthy.evaluate(img => img.currentSrc);
+  const requests = [];
+  page.on("request", request => { if (request.url() === src) requests.push(request.url()); });
+  const top = await page.evaluate(() => scrollY);
+  await context.setOffline(true);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await page.unroute(photo);
+  await context.setOffline(false);
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(retry).toHaveCount(0);
+  expect(await healthy.evaluate(img => img.isConnected && img.naturalWidth > 0)).toBe(true);
+  expect(requests).toEqual([]);
+  expect(Math.abs(await page.evaluate(() => scrollY) - top)).toBeLessThanOrEqual(1);
 });
 
 test("the first six rental photographs fit in two rows on a laptop at normal zoom", async ({ page, isMobile }) => {

@@ -4,6 +4,7 @@ import { DialogClose } from "@/components/DialogControls";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "@/data/locale";
 import { MediaCarousel } from "../MediaCarousel";
+import { RetryablePhoto } from "../PhotoRecovery";
 
 type PhotoArea = "exterior" | "interior";
 type Group = "all" | PhotoArea;
@@ -71,7 +72,7 @@ function GalleryPhotos({ photos, initialIndex, label, language }: {
         initialIndex={slide} onSlideChange={index => { current.current = index; }}
         label={label} language={language} />}
       <ul className="vessel-lightbox__stack hidden" ref={stack} aria-label={label} tabIndex={0}>
-        {photos.map(photo => <li key={photo.asset}>{photo.frame}</li>)}
+        {photos.map(photo => <li key={photo.asset}><RetryablePhoto language={language}>{photo.frame}</RetryablePhoto></li>)}
       </ul>
     </>
   );

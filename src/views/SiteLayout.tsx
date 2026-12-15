@@ -6,6 +6,7 @@ import "@/app/site.css";
 import { EnquireProvider } from "@/components/EnquireProvider";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { StaticPhotoRecovery } from "@/components/PhotoRecovery";
 import { VisitorChat } from "@/components/VisitorChat";
 import { interfaceText, type Language } from "@/data/locale";
 import { origin } from "@/lib/metadata";
@@ -61,6 +62,7 @@ export default async function SiteLayout({ children, language }: { children: Rea
     <html lang={language === "zh" ? "zh-Hans" : language}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: earlyMedia }} />
+        <StaticPhotoRecovery />
         <a className="skip-link" href="#main-content">{interfaceText[language].skip}</a>
         <EnquireProvider language={language}>
           <Header language={language} site={{ name, phone, phoneHref, socials }} />

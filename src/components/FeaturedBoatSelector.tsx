@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { FeaturedLengthRibbon, type LengthRibbonHandle } from "./FeaturedLengthRibbon";
+import { useRetryOnReconnect } from "./PhotoRecovery";
 import type { Language } from "@/data/locale";
 import { t } from "@/i18n/messages";
 
@@ -149,6 +150,10 @@ export function FeaturedBoatSelector({ sizes, language = "ru" }: { sizes: Featur
       cover?.style.removeProperty("opacity");
     };
   }, [active, pending, rollTo]);
+
+  useRetryOnReconnect(Boolean(failed), () => {
+    if (failed && !gesture.current) select(failed.position, failed.motion);
+  });
 
   if (!size) return null;
 

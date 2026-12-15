@@ -112,7 +112,7 @@ test("a native swipe on the length band selects the next size on touch screens",
   await expect(page).toHaveURL("/");
 });
 
-test("the length band keeps the photo and results until the next size is ready", async ({ page, request }) => {
+test("the length band keeps the photo and results until the next size is ready", async ({ page, request, context, isMobile }) => {
   const vessel = await (await request.get("/api/v1/vessels/jocore-a")).json();
   expect(vessel.length).toBe("13");
   const prefix = vessel.images[0].match(/^\/media\/catalog\/[a-f0-9]+-/)[0];
@@ -143,7 +143,10 @@ test("the length band keeps the photo and results until the next size is ready",
     await expect(cover.locator("img")).toHaveAttribute("alt", "Яхта Meridian 381");
     await expect(matches.getByRole("link")).toHaveCount(twelveMetres.length);
     fail = false;
-    await retry.click();
+    if (isMobile) {
+      await context.setOffline(true);
+      await context.setOffline(false);
+    } else await retry.click();
     await expect(slider).toHaveAttribute("aria-valuetext", "13 м");
     await expect(matches.getByRole("link")).toHaveAttribute("href", thirteenMetres);
     await expect.poll(() => cover.locator("img").evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(nextPhoto);

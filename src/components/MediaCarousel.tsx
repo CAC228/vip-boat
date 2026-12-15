@@ -2,6 +2,7 @@
 
 import { isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "@/data/locale";
+import { useRetryOnReconnect } from "./PhotoRecovery";
 
 const labels = {
   ru: { previous: "Предыдущий кадр", next: "Следующий кадр", pause: "Остановить перелистывание", play: "Возобновить перелистывание", videoPlay: "Включить видео", videoPause: "Приостановить видео", loading: "Загрузка…", error: "Не удалось загрузить фото.", retry: "Повторить" },
@@ -67,6 +68,11 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const playing = autoplay && count > 1 && visible === true && !reduced && !stopped &&
     (!hovered || rotation === "requested") && !pending && !failed;
 
+  function retryPhoto() {
+    setFailure(null);
+    setAttempt(value => value + 1);
+  }
+  useRetryOnReconnect(failed && !clip, retryPhoto);
   useLayoutEffect(() => { onSlideChange?.(displayed); }, [displayed, onSlideChange]);
 
   const visibleSlide = previous ?? { index: target, key };
@@ -280,8 +286,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
           <span role="status">{failed ? copy.error : copy.loading}</span>
           {failed && <button type="button" onClick={() => {
             root.current?.focus({ preventScroll: true });
-            setFailure(null);
-            setAttempt(value => value + 1);
+            retryPhoto();
           }}>{copy.retry}</button>}
         </div>
       )}
