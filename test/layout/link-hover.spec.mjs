@@ -2,9 +2,15 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
 async function checkUnderline(page, target) {
-  await target.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await target.evaluate(async el => {
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect(target).toBeInViewport({ ratio: 1 });
+  await expect(target).toHaveCSS("text-decoration-line", "none");
   const before = await target.boundingBox();
-  await target.hover();
+  // При повторном наведении locator.hover() в WebKit сам прокручивает страницу.
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
   await expect(target).toHaveCSS("text-decoration-line", "underline");
   expect(await target.boundingBox()).toEqual(before);
   const clip = await target.evaluate(el => {
