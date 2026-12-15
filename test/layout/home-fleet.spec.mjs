@@ -189,6 +189,31 @@ test("vessel names stay below the photos on every home page and the related rail
   }
 });
 
+test("a loaded cover can report zero width for one frame when the catalog switches layouts", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Touch cards use the swipe gallery.");
+  await page.setViewportSize({ width: 767, height: 900 });
+  await page.goto("/arenda-catera");
+  const card = page.locator('[data-vessel="nord"]');
+  await expect(card).toBeVisible();
+  await expect(card.locator(".card__carousel")).toHaveCount(0);
+  await page.evaluate(() => {
+    document.addEventListener("load", event => {
+      const img = event.target;
+      if (!img.matches?.('[data-vessel="nord"] .card__carousel img')) return;
+      Object.defineProperty(img, "naturalWidth", { configurable: true, value: 0 });
+      requestAnimationFrame(() => {
+        delete img.naturalWidth;
+        img.dataset.widthRestored = "";
+      });
+    }, true);
+  });
+  await page.setViewportSize({ width: 768, height: 900 });
+  const cover = card.locator(".card__carousel img[data-width-restored]").first();
+  await expect(cover).toBeVisible();
+  expect(await cover.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(card.locator(".media-carousel__feedback button")).toHaveCount(0);
+});
+
 test("a failed card photo can be retried without covering the controls", async ({ page, isMobile }) => {
   test.skip(isMobile, "Touch cards use the swipe gallery.");
   await page.setViewportSize({ width: 768, height: 900 });

@@ -119,7 +119,8 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
     const check = (event?: Event) => {
       if (decoding || !current() || images.some(img => !img.complete)) return;
       if (event?.type !== "error" && images.some(img => img.loading === "lazy" && !img.currentSrc)) return;
-      if (images.some(img => !img.naturalWidth)) { rejected(); return; }
+      // При смене srcset WebKit может вызвать load до обновления naturalWidth. Дожидаемся decode().
+      if (event?.type === "error" && images.some(img => !img.naturalWidth)) { rejected(); return; }
       decoding = true;
       const sources = images.map(img => img.currentSrc);
       void Promise.all(images.map(img => img.decode())).then(() => {
