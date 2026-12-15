@@ -77,6 +77,7 @@ test("the interior preview never changes the selected slide or the next arrow", 
 test("open decks are not labelled as cabins and deleted previews stay gone", async ({ page, isMobile }) => {
   test.skip(isMobile, "Mouse preview");
   await page.goto("/arenda-catera");
+  await expect(page.locator(".header-logo")).toHaveAttribute("data-cutout-ready", "");
   const nord = page.locator('[data-vessel="nord"]');
   await nord.locator(".card-cover").hover();
   await expect(nord.locator(".card-cover__interior[data-ready]")).toHaveText("На борту");

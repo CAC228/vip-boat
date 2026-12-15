@@ -18,6 +18,7 @@ try {
   await cp(join(build, "standalone"), runtime, { recursive: true });
   await Promise.all([
     cp(join(build, "static"), join(runtime, ".next/static"), { recursive: true }),
+    cp(join(root, "certs"), join(runtime, "certs"), { recursive: true }),
     cp(join(root, "public"), join(runtime, "public"), { recursive: true }),
   ]);
   await cp(join(root, "test/layout/fixtures"), join(runtime, "public/layout-fixtures"), { recursive: true });

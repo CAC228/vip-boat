@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
   pull-requests: read
 
 jobs:
@@ -25,7 +24,7 @@ jobs:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 127.0.0.1:5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+        options: --health-cmd "pg_isready -U postgres -d vip_boat_checks" --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       VIP_BOAT_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/vip_boat_checks
 
@@ -59,24 +58,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install layout audit browsers
-        run: npx playwright install --with-deps chromium webkit
-
-      - name: Test admin, password rotation and API
-        run: npm run test:admin
-
-      - name: Audit layout in Chromium and WebKit
-        run: npm run audit:layout
-
-      - name: Upload layout failure screenshots and traces
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: layout-audit-failures
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: GitLeaks Secret Scan
         uses: gitleaks/gitleaks-action@v3
         env:
@@ -86,3 +67,86 @@ jobs:
 
       - name: Dependency Audit
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Pack standalone server for browser tests
+        # Каждый runner уже получает public из checkout. Отдельно нужен сгенерированный CSS.
+        run: tar --exclude=.next/standalone/public -czf "$RUNNER_TEMP/standalone.tar.gz" .next/standalone .next/static public/admin-workspace.css
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone
+          path: ${{ runner.temp }}/standalone.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  browsers:
+    needs: ci
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [admin, layout-1, layout-2, layout-3]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vip_boat_checks
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd "pg_isready -U postgres -d vip_boat_checks" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      VIP_BOAT_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/vip_boat_checks
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone
+          path: ${{ runner.temp }}
+
+      - name: Prepare browser tests
+        run: |
+          tar -xzf "$RUNNER_TEMP/standalone.tar.gz"
+          npx playwright install --with-deps chromium webkit
+
+      - name: Test admin, password rotation and API
+        if: matrix.suite == 'admin'
+        run: npm run test:admin
+
+      - name: Audit layout in Chromium and WebKit
+        if: matrix.suite != 'admin'
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: npm run audit:layout -- --shard="${SUITE#layout-}/3"
+
+      - name: Upload failure screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failures-${{ matrix.suite }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ci, browsers]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/cd.yml
+    secrets:
+      SERVER_DEPLOY_PATH: ${{ secrets.SERVER_DEPLOY_PATH }}
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_USER: ${{ secrets.SERVER_USER }}
+      SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}

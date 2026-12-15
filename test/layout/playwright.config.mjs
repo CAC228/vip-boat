@@ -16,7 +16,7 @@ export default defineConfig({
   testDir: ".",
   outputDir: "../../test-results",
   workers: 2,
-  use: { baseURL, contextOptions: { reducedMotion: "reduce" }, screenshot: "only-on-failure", trace: "retain-on-failure" },
+  use: { baseURL, locale: "ru-RU", contextOptions: { reducedMotion: "reduce" }, screenshot: "only-on-failure", trace: "retain-on-failure" },
   webServer: {
     command: "node server.js",
     cwd: process.env.VIP_BOAT_LAYOUT_DIR,

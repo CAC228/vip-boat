@@ -1,6 +1,8 @@
 node_modules
 public/admin-workspace.css
 .next
+.cache
+test-results
 .git
 .gitignore
 Dockerfile

@@ -48,3 +48,13 @@ test("translated service links keep their locale and leave space for the logo", 
     expect(right.x - (logo.x + logo.width)).toBeGreaterThan(10);
   }
 });
+
+test("a first visit respects browser language and preserves the query", async ({ request }) => {
+  for (const [locale, prefix] of [["en-US", "en"], ["zh-CN", "zh"]]) {
+    const response = await request.get("/?from=landing", { headers: { "Accept-Language": locale }, maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    const redirect = new URL(response.headers().location, response.url());
+    expect(redirect.pathname + redirect.search).toBe("/" + prefix + "?from=landing");
+  }
+  expect((await request.get("/", { headers: { "Accept-Language": "ru-RU" }, maxRedirects: 0 })).status()).toBe(200);
+});

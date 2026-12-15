@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { ladogaIntro, ladogaStory } from "./cruise-copy.mjs";
 
@@ -252,7 +253,18 @@ test.describe("media library", () => {
     await library.getByRole("link", { name: /Назад/ }).click();
     await expect(library.locator("li")).toHaveCount(12);
     const upload = page.locator("[data-upload]");
-    const file = fileURLToPath(new URL("../../public/media/alta-480.webp", import.meta.url));
+    // В медиатеке учитываются загрузки редактора. Заранее регистрируем обе фотографии под другими именами.
+    async function existing(name) {
+      const file = fileURLToPath(new URL("../../public/media/" + name + "-480.webp", import.meta.url));
+      const saved = await request.post("/api/admin/uploads", {
+        data: await readFile(file), headers: { "X-File-Name": "existing-" + name + ".webp" },
+      });
+      expect(saved.status()).toBe(201);
+      return { file, url: (await saved.json()).url };
+    }
+    const { file, url } = await existing("alta");
+    const replacement = await existing("cruise-valaam");
+    expect(replacement.url).not.toBe(url);
     await upload.locator('input[type="file"]').setInputFiles(file);
     await expect.poll(() => upload.locator("[data-local-preview] img").evaluate(img => img.naturalWidth)).toBe(480);
     await upload.getByRole("button", { name: "Загрузить файл" }).click();
@@ -260,6 +272,7 @@ test.describe("media library", () => {
     const picker = upload.locator('input[type="file"]');
     const link = upload.locator("[data-address]");
     await expect(link).toBeVisible();
+    await expect(link.locator("input")).toHaveValue(url);
     await picker.setInputFiles(fileURLToPath(new URL("../../public/media/cruise-moscow-480.webp", import.meta.url)));
     await expect(link).toBeHidden();
     await expect(upload.locator("[data-upload-status]")).toBeEmpty();
@@ -271,12 +284,13 @@ test.describe("media library", () => {
     await upload.getByRole("button", { name: "Загрузить файл" }).click();
     await pending;
     try {
-      await picker.setInputFiles(fileURLToPath(new URL("../../public/media/cruise-valaam-480.webp", import.meta.url)));
+      await picker.setInputFiles(replacement.file);
     } finally { release(); }
     await (await completed).finished();
     await expect(link).toBeHidden();
     await upload.getByRole("button", { name: "Загрузить файл" }).click();
-    await expect(link.locator("input")).toHaveValue(/^\/media\/cruise-valaam-\d+\.webp$/);
+    await expect(link.locator("input")).toHaveValue(replacement.url);
+    await expect(upload.locator("[data-upload-status]")).toContainText("уже есть в медиатеке");
     expect((await (await request.get("/api/admin/uploads?q=qa-library-&page=1")).json()).total).toBe(13);
     await expect(form.locator('[name="name.ru"]')).toHaveValue("Несохранённое название");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);

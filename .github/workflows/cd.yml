@@ -1,9 +1,20 @@
 name: Frontend CD
 
 on:
-  push:
-    branches:
-      - main
+  workflow_call:
+    secrets:
+      SERVER_DEPLOY_PATH:
+        required: true
+      SERVER_HOST:
+        required: true
+      SERVER_USER:
+        required: true
+      SERVER_SSH_KEY:
+        required: true
+
+concurrency:
+  group: vip-boat-production
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -16,6 +27,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Verify the tested commit is still at the tip of main
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Login to GHCR
         uses: docker/login-action@v3
@@ -52,6 +66,11 @@ jobs:
           script: |
             set -eu
             cd "${{ secrets.SERVER_DEPLOY_PATH }}"
+            if [ -e .env ] && [ ! -r .env ]; then
+              echo "Deploy user cannot read the Compose .env file" >&2
+              exit 1
+            fi
+            export VIP_BOAT_IMAGE="ghcr.io/${{ github.repository }}:${{ github.sha }}"
             docker compose pull
             docker compose up -d --wait --wait-timeout 300 || {
               status=$?

@@ -100,7 +100,7 @@ test("home carousels keep arrows and swipes across rotation except for the swipe
       await expect(count).toHaveText(/^1 \//);
       await changeFrame(carousel, isMobile);
       await expect(count).toHaveText(/^2 \//);
-      await swipeFrame(carousel.locator(".media-carousel__frame:not([data-pending])"), -1);
+      await swipeFrame(carousel.locator(".media-carousel__frame:not([data-pending], [data-leaving])"), -1);
       await expect(count).toHaveText(/^1 \//);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
