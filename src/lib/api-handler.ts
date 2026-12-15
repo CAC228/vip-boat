@@ -18,8 +18,8 @@ import { readBody } from "./urlencoded";
 import { quote } from "./enquiry-service";
 import { listSeoPages } from "./admin-seo";
 import { pageEditor, robotsEditor, saveSeo, saveRobots } from "./seo-settings";
-import { fleetSections, isFleetSection, type FleetSection } from "@/data/rental";
-import { fleetContent, saleContent } from "./content";
+import { isFleetSection } from "@/data/rental";
+import { fleetContent, fleetGroups, saleContent } from "./content";
 
 export type Context = { params: Promise<{ path: string[] }> };
 export function pages(params: URLSearchParams) {
@@ -128,7 +128,7 @@ export function endpoint(admin: boolean) {
         const catalog = !admin && group === "vessels"
           ? section && isFleetSection(section)
             ? await fleetContent(section)
-            : (await Promise.all((Object.keys(fleetSections) as FleetSection[]).map(section => fleetContent(section)))).flat()
+            : (await fleetGroups()).flat()
           : !admin && group === "sales" ? await saleContent() : await items(group);
         const rows = catalog.filter(
           (row) =>

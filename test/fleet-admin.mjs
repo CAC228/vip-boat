@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices, expect } from "@playwright/test";
 import sharp from "sharp";
+import { photoKey } from "../src/lib/media.ts";
 
 async function verifyPhotoOrder(page, context, json) {
   const vesselApi = "/api/v1/vessels/meridian-381";
@@ -59,13 +60,19 @@ async function verifyInteriorPreview(page, browser, base, json) {
   const before = await json(api);
   const visitor = await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } });
   async function checkPreview(photo) {
+    async function checkImage(img) {
+      await expect(img).toBeVisible();
+      await img.scrollIntoViewIfNeeded();
+      await img.evaluate(el => el.decode());
+      assert.equal(photoKey(await img.getAttribute("src")), photoKey(photo));
+    }
     await visitor.goto("/arenda-yachty");
     const card = visitor.locator('[data-vessel="meridian-381"]');
     await card.locator(".card-cover").hover();
-    await expect(card.locator(".card-cover__interior[data-ready] img")).toHaveAttribute("src", photo);
+    await checkImage(card.locator(".card-cover__interior[data-ready] img"));
     await visitor.goto("/arenda-yachty/meridian-381");
     const tile = visitor.locator(".vessel-gallery__thumbnail").filter({ hasText: "Интерьер" }).first();
-    await expect(tile.locator("img")).toHaveAttribute("src", photo);
+    await checkImage(tile.locator("img"));
   }
   try {
     await checkPreview(before.interiorImages[0]);
@@ -127,13 +134,17 @@ export async function verifyFleetAndPhotoControls({ base, password, json, call, 
       await json("/api/admin/sales", "POST", { ...sale, price: "100 ₽", meta: "12 м", image: "hero", href: "/contacts" }, {}, 201);
     }
     const salePrevious = await json(saleOrder);
-    await json(saleOrder, "PATCH", { order: [saleB.slug, saleA.slug] }, version(salePrevious.revision));
+    const front = [saleB.slug, saleA.slug];
+    const order = [...front, ...salePrevious.order.filter(slug => !front.includes(slug))];
+    await json(saleOrder, "PATCH", { order }, version(salePrevious.revision));
+    const savedSales = await json("/api/v1/sales?limit=200");
+    assert.deepEqual(savedSales.items.map(row => row.slug), order);
+    const motorYachts = savedSales.items.filter(row => (row.category ?? "motor-yachts") === "motor-yachts");
+    assert.deepEqual(motorYachts.slice(0, 2).map(row => row.name), [saleB.name, saleA.name]);
     await page.goto("/prodazha-yacht");
-    await expect(page.locator(".sale__cards h3")).toHaveText([saleB.name, saleA.name]);
-    const savedSales = await (await fetch(base + "/api/v1/sales")).json();
-    assert.deepEqual(savedSales.items.map(row => row.slug), [saleB.slug, saleA.slug]);
+    await expect(page.locator("#sale-motor-yachts .sale__cards h3")).toHaveText(motorYachts.map(row => row.name));
     await page.goto("/admin?section=fleet-order&category=prodazha-yacht");
-    await expect(page.locator(".fleet-order-list li a")).toHaveText([saleB.name, saleA.name]);
+    await expect(page.locator(".fleet-order-list li a")).toHaveText(savedSales.items.map(row => row.name));
 
     await verifyPhotoOrder(page, context, json);
     await verifyInteriorPreview(page, browser, base, json);

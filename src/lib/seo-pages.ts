@@ -5,7 +5,7 @@ import { defaultFleetPageSize, fleetPagePath, fleetSectionCopy, fleetSections, i
 import { supplementary, boatSummary, vesselName } from "@/data/pages";
 import { enquiryText } from "@/data/enquiries";
 import { t } from "@/i18n/messages";
-import { fleetContent, vesselRows, editorialRows, readSite, partnerRows, readMediaSettings, partnerText, homeHero, vesselShownIn, programShownIn, saleRows, salePage, saleShownIn, saleText } from "./content";
+import { fleetContent, vesselBySlug, vesselRows, editorialRows, readSite, partnerRows, readMediaSettings, partnerText, homeHero, vesselShownIn, programShownIn, saleRows, salePage, saleShownIn, saleText } from "./content";
 import { sourceSeo } from "./catalog-source";
 import { heroPoster } from "./hero-media";
 
@@ -40,8 +40,8 @@ export const pageInfo = cache(async (language: Language, path: string): Promise<
       const c = fleetSectionCopy(section, language, page);
       return { name: c.title, description: c.description, type: "CollectionPage" };
     }
-    const boat = (await vesselRows()).find(v => v.section === section && v.slug === slug);
-    if (boat && vesselShownIn(boat, language)) return { name: vesselName(boat, language), description: boatSummary(boat, language), image: boat.images[0],
+    const boat = await vesselBySlug(slug);
+    if (boat?.section === section && vesselShownIn(boat, language)) return { name: vesselName(boat, language), description: boatSummary(boat, language), image: boat.images[0],
       price: boat.price, capacity: boat.capacity, length: boat.length, hourly: true, sectionName: fleetSectionCopy(section, language).title,
       draft: !boat.published, legacy: language === "ru" ? { ...await sourceSeo(path), ...boat.seo } : undefined };
     return;

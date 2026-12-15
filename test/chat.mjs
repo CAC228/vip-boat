@@ -139,6 +139,8 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     assert.match(other.headers.get("set-cookie"), /HttpOnly/i);
 
     const currentPage = "/arenda-yachty/azimut-62";
+    const azimut = await (await customer.request.get("/api/v1/vessels/azimut-62")).json();
+    assert.equal(azimut.capacity, 10);
     await visitor.goto(currentPage);
     await visitor.getByRole("button", { name: "Чат", exact: true }).click();
     await expect(dialog.getByText(first, { exact: true })).toBeVisible();
@@ -149,10 +151,10 @@ export async function verifyChat({ base, password, provider, smtpMessages, resta
     await admin.getByRole("button", { name: "Вернуть ИИ" }).click();
     await expect(admin.getByText("Диалог ведёт ИИ")).toBeVisible();
     await expect(draft).toBeVisible();
-    const selection = assertChatContext(provider, latest, prompt, 25, { path: currentPage, name: "Яхта AZIMUT 62", guests: 10 });
+    const selection = assertChatContext(provider, latest, prompt, 25, { path: currentPage, name: azimut.name, guests: azimut.capacity });
     const history = provider.calls.find(call => call.last === latest).messages;
     assert.ok(history.some(message => message.role === "user" && message.content === first));
-    assert.equal(selection.details[0].path, "/arenda-teplohoda/siesta");
+    assert.equal(selection.details[0].path, "/arenda-teplohoda/odissey");
     assert.equal(selection.details[0].guests, 25);
     const pending = await details();
     assert.equal(pending.source, "/arenda-yachty/meridian-381");

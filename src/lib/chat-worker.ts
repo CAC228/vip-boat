@@ -4,14 +4,14 @@ import { calculatorFor } from "./calculator-settings";
 import { selectChatFleet } from "./chat-fleet";
 import { claimDraft, resolveDraft, sendReviewedDrafts } from "./chat-store";
 import { chatPrompt } from "./chat-settings";
-import { editorialContent, fleetContent, readSite } from "./content";
+import { editorialContent, fleetGroups, readSite } from "./content";
 import { aiConfigured, gigachat } from "./gigachat";
 import type { ChatMessage } from "./chat-types";
 
 async function reply(source: string, messages: ChatMessage[]) {
   const sections = Object.keys(fleetSections) as FleetSection[];
   const [site, prompt, fleets, routes, cruises, catering, calculators] = await Promise.all([
-    readSite(), chatPrompt(), Promise.all(sections.map(section => fleetContent(section))),
+    readSite(), chatPrompt(), fleetGroups(),
     editorialContent("routes"), editorialContent("cruises"), editorialContent("catering"),
     Promise.all(sections.map(calculatorFor)),
   ]);

@@ -7,13 +7,13 @@ import { mediaExamples, partnerExamples, sailingExamples, vesselExamples } from 
 import type { LocalizedCopy, VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
 import type { Language } from "@/data/locale";
 import { foreignLanding, translatedRows, withDefaultTranslations, type ForeignLanding } from "@/i18n/landing";
-import { managedRows, settings } from "./managed";
+import { managedRows, mergeRows, settings, type Managed } from "./managed";
 import { editorial, type EditorialCard, type EditorialSection } from "@/data/editorial";
 import { saleListings, site, manifesto, reasons, reviews, vessels, occasions, sale, type SaleListing } from "@/data/site";
 import { photoKey } from "./media";
 import { gallerySelection } from "./vessel-photos";
-import { sourceFleet, sourcePrograms } from "./catalog-source";
-import { listJson, readJson } from "./store";
+import { sourceFleet, sourceOrder, sourcePrograms } from "./catalog-source";
+import { collection, listJson, readJson, record } from "./store";
 import { applyFleetOrder, readFleetOrder, salesCatalog, type OrderedCatalog } from "./fleet-order";
 
 export type Pier = { name: string; lat: number; lon: number };
@@ -99,11 +99,29 @@ export const partnerRows = cache(async () => managedRows("partners", await edita
 export const readPartners = cache(async () => (await partnerRows()).filter(item => item.published));
 export const readMediaSettings = cache(async () => settings("media", { ...mediaExamples, ...await readJson<MediaSettings>("media", {}) }));
 
-const originalFleet = cache(async (section: FleetSection) => {
-  const [updates, listed] = await Promise.all([savedVesselMedia(), section === "arenda-parusnyh-yacht" ? oldSailing() : []]);
+const sections = Object.keys(fleetSections) as FleetSection[];
+type SavedVessel = RentalVessel & { published: boolean };
+const savedVessels = cache(() => collection<SavedVessel>("catalog-vessels"));
+
+// После переноса в другую категорию переводы и материалы остаются у исходной записи.
+const originalSections = cache(async () => {
+  const [order, sailing] = await Promise.all([sourceOrder(), oldSailing()]);
+  const index = new Map<string, FleetSection>();
+  for (const section of sections) {
+    for (const slug of order[section] ?? []) index.set(slug, section);
+    for (const boat of fleet[section]) index.set(boat.slug, section);
+  }
+  for (const boat of sailing) index.set(boat.slug, "arenda-parusnyh-yacht");
+  return { index, order, sailing };
+});
+
+const originalFleet = cache(async (
+  section: FleetSection, { order, sailing }: Awaited<ReturnType<typeof originalSections>>, updates: VesselMedia[], slug?: string,
+) => {
+  const matches = (item: { slug: string }) => !slug || item.slug === slug;
   const vessels: RentalVessel[] = section === "arenda-parusnyh-yacht"
-    ? listed.map(vessel => ({ ...vessel, section, href: "/" + section + "/" + vessel.slug, amenities: [], priceOld: null }))
-    : await sourceFleet(section, fleet[section]);
+    ? sailing.filter(matches).map(vessel => ({ ...vessel, section, href: "/" + section + "/" + vessel.slug, amenities: [], priceOld: null }))
+    : await sourceFleet(section, fleet[section].filter(matches), order[section] ?? [], slug);
   const bySlug = new Map(updates.map(item => [item.slug, item]));
   return vessels.map((vessel) => {
     const example = vesselExamples.find(item => item.slug === vessel.slug);
@@ -137,27 +155,56 @@ const originalFleet = cache(async (section: FleetSection) => {
   });
 });
 
-export const vesselRows = cache(async () => {
-  const sections = Object.keys(fleetSections) as FleetSection[];
-  const seeds = (await Promise.all(sections.map(originalFleet))).flat();
-  const original = new Map(seeds.map(item => [item.slug, item]));
-  return (await managedRows("vessels", seeds)).map(item => {
-    const seed = original.get(item.slug);
-    return { ...item, bodyRu: item.bodyRu ?? seed?.bodyRu, faqRu: item.faqRu ?? seed?.faqRu, specifications: item.specifications ?? seed?.specifications,
-      interiorImages: item.interiorImages ?? gallerySelection(item.images, seed?.interiorImages),
-      catalogRating: item.catalogRating === undefined ? seed?.catalogRating : item.catalogRating,
-      companyReviews: item.companyReviews ?? seed?.companyReviews,
-      materials: item.materials ?? seed?.materials, guestReviews: item.guestReviews ?? seed?.guestReviews,
-      en: ownOrSource(item.en, seed?.en), zh: ownOrSource(item.zh, seed?.zh),
-      seo: seed?.seo, href: "/" + item.section + "/" + item.slug };
-  });
+function restoreVessel(item: Managed<RentalVessel>, seed?: RentalVessel) {
+  return { ...item, bodyRu: item.bodyRu ?? seed?.bodyRu, faqRu: item.faqRu ?? seed?.faqRu, specifications: item.specifications ?? seed?.specifications,
+    interiorImages: item.interiorImages ?? gallerySelection(item.images, seed?.interiorImages),
+    catalogRating: item.catalogRating === undefined ? seed?.catalogRating : item.catalogRating,
+    companyReviews: item.companyReviews ?? seed?.companyReviews,
+    materials: item.materials ?? seed?.materials, guestReviews: item.guestReviews ?? seed?.guestReviews,
+    en: ownOrSource(item.en, seed?.en), zh: ownOrSource(item.zh, seed?.zh),
+    seo: seed?.seo, href: "/" + item.section + "/" + item.slug };
+}
+
+export const vesselBySlug = cache(async (slug: string) => {
+  const [originals, saved, media] = await Promise.all([
+    originalSections(), record<SavedVessel>("catalog-vessels/" + slug), record<VesselMedia>("vessels/" + slug),
+  ]);
+  const section = originals.index.get(slug);
+  const seed = section && (await originalFleet(section, originals, media ? [media.value] : [], slug))[0];
+  const item = saved ? { ...saved.value, revision: saved.revision } : seed && { ...seed, published: true, revision: 0 };
+  return item && restoreVessel(item, seed);
 });
 
-export const fleetContent = cache(async (section: FleetSection, language?: Language) => {
-  const [rows, saved] = await Promise.all([vesselRows(), readFleetOrder(section)]);
-  const published = rows.filter(v => v.published && v.section === section && (!language || vesselShownIn(v, language)));
-  return saved ? applyFleetOrder(published, saved.value) : published;
+export const vesselRows = cache(async (section?: FleetSection) => {
+  const [originals, saved, media] = await Promise.all([originalSections(), savedVessels(), savedVesselMedia()]);
+  const needed = new Set(section ? [section] : sections);
+  if (section) {
+    for (const { value } of saved) {
+      const original = originals.index.get(value.slug);
+      if (value.section === section && original) needed.add(original);
+    }
+  }
+  const seeds = (await Promise.all(sections.filter(key => needed.has(key)).map(key => originalFleet(key, originals, media)))).flat();
+  const original = new Map(seeds.map(item => [item.slug, item]));
+  return mergeRows(seeds, saved)
+    .filter(item => !section || item.section === section)
+    .map(item => restoreVessel(item, original.get(item.slug)));
 });
+
+async function orderedFleet(section: FleetSection, rows: Promise<Managed<RentalVessel>[]>, language?: Language) {
+  const [items, saved] = await Promise.all([rows, readFleetOrder(section)]);
+  const published = items.filter(v => v.section === section && v.published && (!language || vesselShownIn(v, language)));
+  return saved ? applyFleetOrder(published, saved.value) : published;
+}
+
+export const fleetContent = cache((section: FleetSection, language?: Language) =>
+  orderedFleet(section, vesselRows(section), language));
+
+export const fleetGroups = cache(() => {
+  const rows = vesselRows();
+  return Promise.all(sections.map(section => orderedFleet(section, rows)));
+});
+
 export const readSailing = cache(() => fleetContent("arenda-parusnyh-yacht"));
 export const editorialRows = cache(async (section: EditorialSection) => {
   const seeds = await sourcePrograms(section, editorial[section].items);
@@ -256,8 +303,10 @@ export async function homeHero(language: "en" | "zh") {
   };
 }
 
-export const findVessel = cache(async (section: FleetSection, slug: string, language?: Language) =>
-  (await fleetContent(section, language)).find(vessel => vessel.slug === slug));
+export const findVessel = cache(async (section: FleetSection, slug: string, language?: Language) => {
+  const vessel = await vesselBySlug(slug);
+  if (vessel?.section === section && vessel.published && (!language || vesselShownIn(vessel, language))) return vessel;
+});
 
 export async function fleetPaths() {
   return (await vesselRows()).filter(vessel => vessel.published);

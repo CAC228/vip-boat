@@ -2,7 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { consentDocuments, pastRentalDateText } from "@/data/enquiries";
 import { calculatorForVessel } from "./calculator-settings";
-import { fleetPaths } from "./content";
+import { fleetPaths, vesselBySlug } from "./content";
 import { estimateRental, moscowRentalTime } from "./estimate";
 import { selectionSchema, slug } from "./admin-schema";
 import { Problem } from "./management";
@@ -24,8 +24,8 @@ export class PastRentalDate extends Problem {
 export async function quote(input: unknown) {
   const values = quoteInput.parse(input);
   if (values.selection.date < moscowRentalTime(new Date()).date) throw new PastRentalDate();
-  const vessel = (await fleetPaths()).find((v) => v.slug === values.slug);
-  if (!vessel) throw new Problem(404, "Судно недоступно.");
+  const vessel = await vesselBySlug(values.slug);
+  if (!vessel?.published) throw new Problem(404, "Судно недоступно.");
   const config = await calculatorForVessel(vessel);
   const stale = () =>
     new Problem(409, "Условия аренды изменились. Откройте калькулятор и проверьте новую смету.");

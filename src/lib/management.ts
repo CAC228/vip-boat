@@ -7,6 +7,7 @@ import { isEditorialSection } from "@/data/editorial";
 import {
   partnerRows,
   vesselRows,
+  vesselBySlug,
   editorialRows,
   readMediaSettings,
   readSite,
@@ -75,12 +76,12 @@ const schema = {
   site: siteSchema,
   landing: landingSchema,
 };
+function publicFields({ seo, ...item }: Awaited<ReturnType<typeof vesselRows>>[number]) {
+  void seo;
+  return item;
+}
 export async function items(group: Resource) {
-  if (group === "vessels")
-    return (await vesselRows()).map(({ seo, ...item }) => {
-      void seo;
-      return item;
-    });
+  if (group === "vessels") return (await vesselRows()).map(publicFields);
   if (group === "partners") return partnerRows();
   if (group === "sales") return saleRows();
   if (isEditorialSection(group)) return editorialRows(group);
@@ -115,6 +116,11 @@ export async function lead(id: string) {
   };
 }
 export async function item(group: Resource, id: string) {
+  if (group === "vessels") {
+    const vessel = await vesselBySlug(id);
+    if (!vessel) throw new Problem(404, "Карточка не найдена.");
+    return publicFields(vessel);
+  }
   const row = (await items(group)).find((i) => i.slug === id);
   if (!row) throw new Problem(404, "Карточка не найдена.");
   return row;
