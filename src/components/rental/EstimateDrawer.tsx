@@ -1,7 +1,8 @@
 "use client";
 
+import { DrawerHeader } from "@/components/DialogControls";
 import { useEffect, useRef, useState } from "react";
-import { interfaceText, type Language } from "@/data/locale";
+import type { Language } from "@/data/locale";
 import type { RentalPricing, PublishedCalculator } from "@/lib/estimate";
 import { useEnquire } from "../EnquireProvider";
 import { RentalEstimate } from "./RentalEstimate";
@@ -77,10 +78,7 @@ export function EstimateDrawer({ vessel, config, language }: { vessel: RentalPri
         }}><svg className="estimate-trigger__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5" /></svg>{title}</button>
       <dialog ref={dialogue} id="estimate-drawer" className="estimate-drawer" aria-label={title}
         onCancel={event => { event.preventDefault(); dismiss(); }}>
-        <div className="estimate-drawer__top sticky top-0 z-4 flex justify-between items-center gap-2 py-[9px] px-4 border-b border-b-rule bg-paper text-ink">
-          <span>{vessel.name}</span>
-          <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={dismiss} />
-        </div>
+        <DrawerHeader language={language} onClose={dismiss}>{vessel.name}</DrawerHeader>
         {mounted && <RentalEstimate vessel={vessel} config={config} language={language} onEnquire={quote => {
           dismiss();
           open({ quote }, trigger.current);

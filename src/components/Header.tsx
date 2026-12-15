@@ -1,5 +1,6 @@
 "use client";
 
+import { DialogClose } from "@/components/DialogControls";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -131,7 +132,7 @@ export function Header({ language, site }: { language: Language; site: Pick<type
       </button>
 
       <dialog id="site-contact" className="contact-dialog" ref={contactDialog} aria-labelledby="site-contact-title">
-        <button className="modal__close dialog-close" type="button" onClick={() => contactDialog.current?.close()} aria-label={copy.close} />
+        <DialogClose variant="modal" language={language} onClose={() => contactDialog.current?.close()} />
         <h2 className="modal__title font-display font-normal text-[34px] uppercase mb-6" id="site-contact-title">{copy.contact}</h2>
         <a className="contact-dialog__phone inline-flex min-h-12 pb-1 items-center text-brand-hover" href={site.phoneHref}>{site.phone}</a>
         <div className="contact-dialog__messengers flex gap-2.5 mt-2 mb-1 mx-0">

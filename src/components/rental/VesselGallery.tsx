@@ -1,7 +1,8 @@
 "use client";
 
+import { DialogClose } from "@/components/DialogControls";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { interfaceText, type Language } from "@/data/locale";
+import type { Language } from "@/data/locale";
 import { MediaCarousel } from "../MediaCarousel";
 
 type PhotoArea = "exterior" | "interior";
@@ -196,8 +197,7 @@ export function VesselGallery({ name, photos, previews, cover, galleryPreview, t
         onClose={() => { setSelection(null); opener.current?.focus({ preventScroll: true }); }}>
         <header className="vessel-lightbox__header flex justify-between items-center gap-3 border-b border-b-rule">
           <h2 id="vessel-lightbox-title">{name}</h2>
-          <button type="button" className="vessel-lightbox__close" aria-label={interfaceText[language].close}
-            onClick={dismiss} />
+          <DialogClose variant="gallery" language={language} onClose={dismiss} />
         </header>
         {selection && (
           <>

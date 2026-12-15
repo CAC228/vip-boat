@@ -1,3 +1,4 @@
+import { VesselActions } from "./VesselActions";
 import Link from "next/link";
 import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
 import { similarVessels } from "@/data/fleet-filters";
@@ -95,11 +96,11 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
           </div>
         </div>
       </VesselGallery>
-      <div className="vessel-actions flex items-center flex-wrap gap-2 pt-3.5 pb-4 px-0 border-b border-b-rule">
+      <VesselActions>
         <EstimateDrawer key={vessel.slug} config={await calculatorForVessel(vessel)} vessel={{ name, slug: vessel.slug, price, capacity, configuration }} language={language} />
         <FavoriteButton href={vessel.href} language={language} />
         <a className="btn btn--ghost btn--sm" href={`/api/vessels/${section}/${vessel.slug}/pdf`}>{labels.pdf} ↓</a>
-      </div>
+      </VesselActions>
       <div className="vessel-detail__body">
         <section>
           <h2 className="vessel-section-title">{labels.about}</h2>

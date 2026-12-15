@@ -1,9 +1,10 @@
 "use client";
 
+import { DialogClose } from "@/components/DialogControls";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { interfaceText, type Language } from "@/data/locale";
+import type { Language } from "@/data/locale";
 import { ExternalMedia, type ExternalMediaHandle } from "../ExternalMedia";
 import { MediaCarousel } from "../MediaCarousel";
 import { Photo } from "../Photo";
@@ -150,8 +151,7 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
       }}>
       <header className="card-media-dialog__header flex flex-none items-center justify-between gap-2 py-[5px] pl-4 pr-2.5 border-b border-b-rule">
         <h2>{copy[panel]} · {name}</h2>
-        <button type="button" className="vessel-lightbox__close" aria-label={interfaceText[language].close}
-          onClick={() => dialog.current?.close()} />
+        <DialogClose variant="gallery" language={language} onClose={() => dialog.current?.close()} />
       </header>
       {panel === "photos" ? <ul ref={list} className="card-media-dialog__photos relative grid gap-3 min-h-0 m-0 p-2 overflow-y-auto overscroll-contain list-none">
         {photos.map((photo, i) => <li key={i}><button type="button" aria-label={copy.photo + " " + (i + 1) + "/" + count}

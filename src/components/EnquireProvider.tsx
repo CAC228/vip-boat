@@ -1,5 +1,6 @@
 "use client";
 
+import { DialogClose } from "@/components/DialogControls";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { interfaceText, type Language } from "@/data/locale";
 import { EnquireForm, type EnquireQuote } from "./EnquireForm";
@@ -35,7 +36,7 @@ export function EnquireProvider({ children, language }: { children: React.ReactN
       {children}
       {request && (
         <dialog className="enquire-dialog" ref={dialog} aria-labelledby="enquire-title" onClose={close}>
-          <button className="modal__close dialog-close" type="button" onClick={() => dialog.current?.close()} aria-label={copy.close} />
+          <DialogClose variant="modal" language={language} onClose={() => dialog.current?.close()} />
           <h2 className="modal__title font-display font-normal text-[34px] uppercase mb-6" id="enquire-title">{copy.enquiry}</h2>
           <EnquireForm language={language} note={request.note} quote={request.quote} />
         </dialog>

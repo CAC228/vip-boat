@@ -49,7 +49,7 @@ button { @apply text-inherit cursor-pointer; font: inherit; }
 .btn--ghost:hover { @apply border-ink text-white; background: var(--ink); }
 .hero .btn--ghost:hover,
 .hero .btn--solid:hover { @apply border-white text-ink; background: #fff; }
-.link-arrow { @apply inline-block mt-2 border-b border-b-current pb-0.5 text-[13px] tracking-[0.08em]; transition: color 0.2s; }
+.link-arrow { @apply inline-block mt-2 border-b border-b-current pb-0.5 text-caption tracking-[0.08em]; transition: color 0.2s; }
 .link-arrow:hover { @apply text-brand; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -109,7 +109,6 @@ button { @apply text-inherit cursor-pointer; font: inherit; }
 .menu__close { @apply flex px-4.5; margin: 0 0 28px auto; }
 .menu__services { gap: 8px clamp(22px, 4vw, 52px); margin: 0 auto clamp(20px, 3vw, 36px); }
 .menu__services a { @apply inline-flex items-center min-h-11; font: 400 clamp(26px, 3vw, 34px)/1.15 var(--serif); }
-body:has(.menu[open]) { @apply overflow-hidden; }
 .menu__col { @apply flex flex-col gap-3; }
 .menu__col h3,
 .footer h4 { @apply text-xs tracking-[0.16em] uppercase text-brand font-medium mb-2.5; }
@@ -120,7 +119,7 @@ body:has(.menu[open]) { @apply overflow-hidden; }
   @apply inline-flex items-center justify-center min-w-[2.15em] min-h-[1.6em] ml-2.5 whitespace-nowrap border border-current;
   padding: .1em .38em;
   font: 600 max(.8125rem, .55em)/1 var(--sans);
-  font-variant-numeric: tabular-nums;
+  @apply tabular-nums;
   letter-spacing: normal;
   border-radius: 20px;
   vertical-align: middle;
@@ -274,7 +273,7 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .sale__steps li { @apply grid gap-2 py-4.5 px-0 border-t border-t-rule; grid-template-columns: 44px 1fr; }
 .sale__steps li:last-child { @apply border-b border-b-rule; }
 .sale__steps span { @apply font-display text-[22px] text-brand; }
-.sale__steps b { @apply font-medium uppercase tracking-[0.08em] text-[13px]; }
+.sale__steps b { @apply font-medium uppercase tracking-[0.08em] text-caption; }
 .sale__steps p { @apply text-muted text-[15px] mt-0.5; }
 .sale__cards {
   margin-top: clamp(18px, 3vw, 32px);
@@ -285,14 +284,14 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .sale__catalog-title { @apply font-display font-normal uppercase; font-size: clamp(26px, 3.4vw, 42px); }
 .sale__empty { @apply mt-3 text-muted max-w-[560px]; }
 .sale-detail__price { @apply flex flex-wrap items-baseline gap-3 mb-5; }
-.sale-detail__price span { @apply text-muted text-[13px] uppercase tracking-[.12em]; }
+.sale-detail__price span { @apply text-muted text-caption uppercase tracking-[.12em]; }
 .sale-detail__price b { @apply font-display font-normal; font-size: clamp(28px, 3vw, 40px); }
 .sale-detail .catalog-details { margin-top: clamp(36px, 5vw, 64px); }
 
 .build { grid-template-columns: 1fr 1fr; padding-block: clamp(80px, 12vw, 180px); }
 .build__title { font-size: clamp(56px, 11vw, 180px); }
 .build__body p { @apply text-muted max-w-[560px] mb-7; }
-.chips a { @apply block border border-rule py-2 px-4 text-[13px]; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+.chips a { @apply block border border-rule py-2 px-4 text-caption; transition: background 0.2s, color 0.2s, border-color 0.2s; }
 .chips a:hover {
   background: var(--bg);
   border-color: var(--bg-2);

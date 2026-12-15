@@ -1,3 +1,4 @@
+import { VesselActions } from "./VesselActions";
 import Link from "next/link";
 import type { EditorialCard } from "@/data/editorial";
 import { azimutTour, bocharovVideo } from "@/data/showcase";
@@ -73,11 +74,12 @@ export function CruiseDetail({ item, sectionName, media, language }: {
         {item.duration && <p className="vessel-panorama__facts flex flex-wrap mt-2.5">{item.duration[language]}</p>}
       </div>
     </VesselGallery>
-    <div className="vessel-actions flex items-center flex-wrap gap-2 pt-3.5 pb-4 px-0 border-b border-b-rule"><EnquireButton note={name}>{l.enquire}</EnquireButton>
+    <VesselActions>
+      <EnquireButton note={name}>{l.enquire}</EnquireButton>
       <ProgramTerms item={item} language={language} />
       {media.video && <a className="plain-link" href="#cruise-video">{l.video} ↓</a>}
       {item.menu && <a className="plain-link" href={item.menu} download>{interfaceText[language].menu} ↓</a>}
-    </div>
+    </VesselActions>
     <div className="cruise-detail__body grid">
       <div className="cruise-detail__story grid min-w-0">
         {item.cabinDescription && <section><h2 className="vessel-section-title">{l.cabin}</h2>

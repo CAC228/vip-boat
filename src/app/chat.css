@@ -30,7 +30,7 @@
 }
 .visitor-chat-launcher:has(+ .visitor-chat[open]) { @apply hidden; }
 .visitor-chat__head h2 { font: 400 28px/32px var(--serif); margin: 0; }
-.visitor-chat__head p { @apply mt-1 mb-0 mx-0 text-[13px] text-[#e6f0ee]; line-height: 20px; }
+.visitor-chat__head p { @apply mt-1 mb-0 mx-0 text-caption text-[#e6f0ee]; line-height: 20px; }
 .visitor-chat__head .dialog-close { @apply border border-[#ffffff85] text-white bg-transparent; border-radius: 50%; }
 .visitor-chat__head .dialog-close:focus-visible { border-color: #a2d9d4; outline-color: #a2d9d4; outline-offset: -2px; }
 .visitor-chat__messages, .visitor-chat__intro { @apply min-h-0 overflow-auto overscroll-contain p-4; }

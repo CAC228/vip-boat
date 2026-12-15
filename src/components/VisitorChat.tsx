@@ -1,7 +1,8 @@
 "use client";
 
+import { DialogClose } from "@/components/DialogControls";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { interfaceText, localized, type Language } from "@/data/locale";
+import { localized, type Language } from "@/data/locale";
 import type { PublicChat } from "@/lib/chat-types";
 
 const api = "/api/v1/chat";
@@ -169,7 +170,7 @@ export function VisitorChat({ language }: { language: Language }) {
       <header className="visitor-chat__head flex items-center justify-between gap-3 bg-[#153f48] px-[17px] py-[15px] text-white">
         <div><h2 id="visitor-chat-title">{copy.title}</h2>
           {status && <p aria-live="polite">{status}</p>}</div>
-        <button className="dialog-close" type="button" aria-label={interfaceText[language].close} onClick={() => panel.current?.close()} />
+        <DialogClose language={language} onClose={() => panel.current?.close()} />
       </header>
       {conversation?.messages.length ? <ol className="visitor-chat__messages grid content-start gap-2.5" ref={thread} aria-live="polite" aria-relevant="additions">
         {conversation.messages.map(message => <li key={message.id} data-author={message.role}>
