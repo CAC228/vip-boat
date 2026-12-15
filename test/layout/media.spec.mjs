@@ -139,12 +139,19 @@ test("compact review controls leave room for touch, seek and survive rotation", 
   await expectPlaying(video);
   await activate(bar.getByRole("button", { name: "Пауза" }));
   await expect(video).toHaveJSProperty("paused", true);
-  for (const width of [320, 390, 430]) {
+  const expand = await video.evaluate(el => document.fullscreenEnabled || Boolean(el.webkitSupportsFullscreen && el.webkitEnterFullscreen));
+  const gear = bar.getByRole("button", { name: "Настройки видео" });
+  for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(video).toHaveJSProperty("controls", false);
+    const compactSound = expand && width < 390;
+    const mute = bar.getByRole("button", { name: "Выключить звук" });
+    await expect(mute).toHaveCount(compactSound ? 0 : 1);
+    await expect(bar.getByRole("button", { name: "На весь экран" })).toHaveCount(expand ? 1 : 0);
     const box = await video.boundingBox();
     const targets = await bar.locator("button, input, a").evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()));
-    expect(targets).toHaveLength(4);
+    expect(targets).toHaveLength(3 + Number(expand) + Number(!compactSound));
+    expect(await bar.locator(".video-controls__seek span").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     let right = box.x;
     for (const target of targets) {
       expect(target.left - right).toBeGreaterThanOrEqual(4);
@@ -154,6 +161,16 @@ test("compact review controls leave room for touch, seek and survive rotation", 
       right = target.right;
     }
     expect(box.x + box.width - right).toBeGreaterThanOrEqual(8);
+    if (compactSound) {
+      await activate(gear);
+      const panel = frame.getByRole("group", { name: "Настройки видео" });
+      await activate(panel.getByRole("button", { name: "Выключить звук" }));
+      await expect(video).toHaveJSProperty("muted", true);
+      await activate(panel.getByRole("button", { name: "Включить звук" }));
+      await expect(video).toHaveJSProperty("muted", false);
+      await activate(gear);
+      await expect(panel).toBeHidden();
+    }
   }
   await activate(bar.getByRole("button", { name: "Выключить звук" }));
   await expect(video).toHaveJSProperty("muted", true);

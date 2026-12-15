@@ -40,6 +40,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
   const [fullscreen, setFullscreen] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
   const [paused, setPaused] = useState(true);
+  const [soundInSettings, setSoundInSettings] = useState(false);
   const [muted, setMuted] = useState(false);
   const [duration, setDuration] = useState(0);
   const [position, setPosition] = useState(0);
@@ -47,6 +48,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [speed, setSpeed] = useState(1);
   const settingsId = useId();
+  const controls = useRef<HTMLDivElement>(null);
   const gear = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -127,6 +129,17 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
     };
   }, [player]);
 
+  useLayoutEffect(() => {
+    const bar = controls.current;
+    if (!bar) return;
+    // Оставляем место под время и перемотку, учитывая отступ от плавающих кнопок.
+    const arrange = () => setSoundInSettings(canExpand && bar.clientWidth < 264);
+    arrange();
+    const observer = new ResizeObserver(arrange);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [compact, canExpand]);
+
   function togglePlayback() {
     const video = player.current;
     if (!video) return;
@@ -186,6 +199,10 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
     } catch { setCanExpand(false); }
   }
 
+  const sound = <button type="button" aria-label={muted ? copy.unmute : copy.mute} onClick={toggleSound}>
+    <Icon name={muted ? "muted" : "sound"} />{soundInSettings && (muted ? copy.unmute : copy.mute)}
+  </button>;
+
   return <>
     <video ref={player} data-src={src} suppressHydrationWarning aria-label={title} controls={!compact} playsInline preload="none"
       onLoadedData={onReady} onPlay={syncPlayback} onPlaying={() => { onReady(); syncPlayback(); }}
@@ -202,7 +219,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
       onVolumeChange={event => setMuted(event.currentTarget.muted || event.currentTarget.volume === 0)}
       onRateChange={event => setSpeed(event.currentTarget.playbackRate)}
       onClick={compact ? showControls : undefined} onPointerMove={compact ? event => { if (event.pointerType === "mouse") showControls(); } : undefined} />
-    {compact && <div className="video-controls absolute z-2 flex items-center gap-1 px-0.5 rounded-md text-white" data-hidden={!visible && !paused && !settingsOpen || undefined}
+    {compact && <div ref={controls} className="video-controls absolute z-2 flex items-center gap-1 px-0.5 rounded-md text-white" data-hidden={!visible && !paused && !settingsOpen || undefined}
       onPointerDown={() => clearTimeout(timer.current)} onPointerUp={showControls} onPointerCancel={showControls} onFocus={showControls}>
       <button type="button" aria-label={paused ? copy.play : copy.pause} onClick={togglePlayback}><Icon name={paused ? "play" : "pause"} /></button>
       <label className="video-controls__seek relative flex-1 min-w-0 h-11">
@@ -212,7 +229,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
           style={{ "--played": (duration ? position / duration * 100 : 0) + "%" } as CSSProperties}
           onChange={event => seek(event.currentTarget.valueAsNumber)} />
       </label>
-      <button type="button" aria-label={muted ? copy.unmute : copy.mute} onClick={toggleSound}><Icon name={muted ? "muted" : "sound"} /></button>
+      {!soundInSettings && sound}
       {canExpand && <button type="button" aria-label={copy.expand} title={copy.expand} onClick={expand}><Icon name="expand" /></button>}
       <button ref={gear} type="button" aria-label={copy.settings} title={copy.settings} aria-expanded={settingsOpen}
         aria-controls={settingsOpen ? settingsId : undefined} onClick={() => setSettingsOpen(open => !open)}><Icon name="settings" /></button>
@@ -225,6 +242,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
             <option key={rate} value={rate}>{rate.toLocaleString(language)}×</option>)}
         </select>
       </label>
+      {soundInSettings && sound}
       {!canExpand && <a href={separateUrl} target="_blank" rel="noopener" onClick={() => { player.current?.pause(); setSettingsOpen(false); }}><Icon name="open" />{copy.open}</a>}
     </div>}
   </>;
