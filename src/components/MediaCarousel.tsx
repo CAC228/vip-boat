@@ -9,6 +9,8 @@ const labels = {
   zh: { previous: "上一张", next: "下一张", pause: "暂停轮播", play: "继续轮播", videoPlay: "播放视频", videoPause: "暂停视频", loading: "正在加载…", error: "照片加载失败。", retry: "重试" },
 };
 const interval = 5500;
+const clipHandoff = 1.5;
+const clipStartTimeout = 6000;
 const photoTimeout = 12000;
 const fadeDuration = 800;
 type Slide = { index: number; key: string; external?: boolean };
@@ -39,6 +41,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const [clipIssue, setClipIssue] = useState<{ key: string; failed: boolean } | null>(null);
   const [leaving, setLeaving] = useState<Slide | null>(null);
   const shown = useRef<Slide | null>(null);
+  const handedOff = useRef<string | null>(null);
   const player = useRef<HTMLVideoElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const candidate = useRef<HTMLDivElement>(null);
@@ -92,6 +95,19 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
     let decoding = false;
     let settled = false;
     const images = Array.from(layer.querySelectorAll("img")).filter(img => !img.closest(".external-media"));
+    const video = clip && !offerPlay ? layer.querySelector<HTMLVideoElement>("video.hero__video") : null;
+    let clipTimer: number | undefined;
+    const settle = () => {
+      if (!current()) return;
+      settled = true;
+      setFailure(null);
+      setReady({ index: target, key, external: Boolean(layer.querySelector(".external-media")) });
+    };
+    const settleWhenPlaying = () => {
+      if (!video || (!video.paused && video.readyState >= 3)) { settle(); return; }
+      layer.addEventListener("playing", settle, true);
+      clipTimer = window.setTimeout(settle, clipStartTimeout);
+    };
     if (loadOnRequest) images.forEach(img => { img.loading = "eager"; });
     const current = () => active && !settled && candidate.current === layer;
     const rejected = () => {
@@ -107,11 +123,7 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       decoding = true;
       const sources = images.map(img => img.currentSrc);
       void Promise.all(images.map(img => img.decode())).then(() => {
-        if (current()) {
-          settled = true;
-          setFailure(null);
-          setReady({ index: target, key, external: Boolean(layer.querySelector(".external-media")) });
-        }
+        if (current()) settleWhenPlaying();
       }, () => {
         if (!current()) return;
         decoding = false;
@@ -128,8 +140,10 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       window.clearTimeout(watchdog);
       layer.removeEventListener("load", check, true);
       layer.removeEventListener("error", check, true);
+      layer.removeEventListener("playing", settle, true);
+      window.clearTimeout(clipTimer);
     };
-  }, [key, pending, loadOnRequest, waitingForPhoto, target, clip]);
+  }, [key, pending, loadOnRequest, waitingForPhoto, target, clip, offerPlay]);
 
   useEffect(() => {
     const el = root.current;
@@ -181,7 +195,10 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const attachPlayer = useCallback((video: HTMLVideoElement | null) => {
     if (!video) return;
     player.current = video;
-    return () => { video.pause(); player.current = null; };
+    return () => {
+      if (player.current === video) player.current = null;
+      queueMicrotask(() => { if (!video.isConnected) video.pause(); });
+    };
   }, []);
 
   function step(direction: number) {
@@ -247,10 +264,17 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
             preload="none" aria-hidden="true"
             onPlaying={event => { event.currentTarget.dataset.visible = ""; }}
             onError={incoming ? event => { delete event.currentTarget.dataset.visible; setClipIssue({ key, failed: true }); } : undefined}
-            onEnded={incoming ? () => { if (!stopped && !reduced && count > 1) step(1); else setRotation("stopped"); } : undefined} />}
+            onTimeUpdate={incoming ? event => {
+              const video = event.currentTarget;
+              if (stopped || reduced || count < 2 || handedOff.current === key || !Number.isFinite(video.duration)) return;
+              if (video.duration - video.currentTime > clipHandoff) return;
+              handedOff.current = key;
+              step(1);
+            } : undefined}
+            onEnded={incoming ? () => { if (!stopped && !reduced && count > 1) { if (handedOff.current !== key) step(1); } else setRotation("stopped"); } : undefined} />}
         </div>;
       })}
-      {((failed && !clip) || (pending && loadOnRequest)) && (
+      {((failed && !clip) || (pending && loadOnRequest && !(clip && !offerPlay))) && (
         <div className={failed || showLoading ? "media-carousel__feedback" : "visually-hidden"}>
           <span role="status">{failed ? copy.error : copy.loading}</span>
           {failed && <button type="button" onClick={() => {
