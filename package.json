@@ -8,6 +8,7 @@
     "max:check": "node scripts/check-max.mjs",
     "sale:import": "node scripts/import-sale-yachts.mjs scripts/data/sale-yachts.json",
     "catalog:translate": "NODE_EXTRA_CA_CERTS=certs/gigachat-ca.pem node scripts/translate-catalog.mjs",
+    "catalog:translate:fix": "NODE_EXTRA_CA_CERTS=certs/gigachat-ca.pem node scripts/translate-catalog.mjs --upsert --out prisma/migrations/0008_catalog_translations_fix/migration.sql",
     "css:admin": "node scripts/build-admin-css.mjs",
     "predev": "npm run css:admin",
     "dev": "next dev",

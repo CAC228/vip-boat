@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-const file = process.env.CATALOG_TRANSLATIONS ?? "prisma/migrations/0006_catalog_translations/migration.sql";
+import { readdirSync } from "node:fs";
+const latest = readdirSync("prisma/migrations").filter(name => name.includes("catalog_translations")).sort().at(-1);
+const file = process.env.CATALOG_TRANSLATIONS ?? "prisma/migrations/" + latest + "/migration.sql";
 const refusal = /языков\S* модел|не облада\S* собственн\S* мнени|ответ сгенерирован|as an ai/i;
 
 test("catalog translations are complete, without GigaChat refusals or leftover Russian", { skip: !existsSync(file) && "translations are not generated yet" }, () => {

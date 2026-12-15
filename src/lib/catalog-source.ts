@@ -5,6 +5,7 @@ import type { EditorialCard, EditorialSection } from "@/data/editorial";
 import { photoKey } from "./media";
 import { catalogInteriors } from "./vessel-photos";
 import { listJson, readJson } from "./store";
+import manualTranslations from "@/data/catalog-translations-manual.json";
 
 type SchemaProperty = { "@type"?: string; name: string; value: string };
 export type CatalogCard = {
@@ -39,6 +40,25 @@ export type CatalogCard = {
 
 export type CardTranslation = { path: string; en?: LocalizedCopy; zh?: LocalizedCopy };
 
+const refusal = /языков\S* модел|не облада\S* собственн\S* мнени|не транслиру\S* мнени|ответ сгенерирован/i;
+const chineseTypes: [RegExp, string][] = [[/\s+sailing yacht$/i, " 帆船"], [/\s+motorboat$/i, " 快艇"], [/\s+riverboat$/i, " 游船"], [/\s+yacht$/i, " 游艇"]];
+
+function cleanCopy(copy: LocalizedCopy | undefined, language: "en" | "zh", english?: LocalizedCopy) {
+  if (!copy) return undefined;
+  const clean: LocalizedCopy = {};
+  for (const [field, value] of Object.entries(copy) as [keyof LocalizedCopy, LocalizedCopy[keyof LocalizedCopy]][]) {
+    const text = Array.isArray(value) ? value.join("\n") : value ?? "";
+    if (refusal.test(text)) continue;
+    if (language === "zh" && field === "name" && /[а-яё]/i.test(text)) {
+      const rule = english?.name && !/[а-яё]/i.test(english.name) && chineseTypes.find(([pattern]) => pattern.test(english.name!));
+      if (rule) clean.name = english!.name!.replace(rule[0], rule[1]);
+      continue;
+    }
+    Object.assign(clean, { [field]: value });
+  }
+  return Object.keys(clean).length ? clean : undefined;
+}
+
 export const catalogSource = cache(async () => {
   const [rows, order, translations] = await Promise.all([
     listJson<string>("source-catalog"),
@@ -48,8 +68,11 @@ export const catalogSource = cache(async () => {
   const translated = new Map(translations.map(item => [item.path, item]));
   const cards = rows.map(row => JSON.parse(row) as CatalogCard).sort((a, b) => a.position - b.position)
     .map(card => {
-      const translation = translated.get("/" + card.section + "/" + card.slug);
-      return translation ? { ...card, en: translation.en, zh: translation.zh } : card;
+      const path = "/" + card.section + "/" + card.slug;
+      const translation = (manualTranslations as Record<string, Omit<CardTranslation, "path">>)[path] ?? translated.get(path);
+      if (!translation) return card;
+      const en = cleanCopy(translation.en, "en");
+      return { ...card, en, zh: cleanCopy(translation.zh, "zh", en) };
     });
   const byPath = new Map(cards.map(card => ["/" + card.section + "/" + card.slug, card]));
   const fleetOrder = (order ? JSON.parse(order) : {}) as Partial<Record<FleetSection, string[]>>;
