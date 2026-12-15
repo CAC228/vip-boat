@@ -13,6 +13,7 @@ const { values: options } = parseArgs({
     out: { type: "string", default: resolve(root, "prisma/migrations/0006_catalog_translations/migration.sql") },
     cache: { type: "string", default: resolve(root, ".cache/catalog-translations.json") },
     "dry-run": { type: "boolean", default: false },
+    upsert: { type: "boolean", default: false },
   },
 });
 
@@ -183,7 +184,7 @@ async function translateText(text, language, kind = "text") {
     const result = quality(value, language, text);
     if (result >= 0 && (score < 0 || result < score)) { best = value; score = result; }
   }
-  if (score < 0) throw new Error(`GigaChat не перевёл фрагмент на ${language} (отказ или пустой ответ): «${text.slice(0, 60)}…». Добавьте перевод карточки в scripts/translations/manual.json`);
+  if (score < 0) throw new Error(`GigaChat не перевёл фрагмент на ${language} (отказ или пустой ответ): «${text.slice(0, 60)}…». Добавьте перевод карточки в src/data/catalog-translations-manual.json`);
   if (score > 0) problems.push(`${language}: осталась кириллица (${score} букв): «${best.slice(0, 80)}»`);
   remember(key, best);
   return best;
@@ -232,8 +233,8 @@ async function translateLines(items, language) {
 }
 
 const problems = [];
-const manual = existsSync(resolve(root, "scripts/translations/manual.json"))
-  ? JSON.parse(readFileSync(resolve(root, "scripts/translations/manual.json"), "utf8")) : {};
+const manualFile = resolve(root, "src/data/catalog-translations-manual.json");
+const manual = existsSync(manualFile) ? JSON.parse(readFileSync(manualFile, "utf8")) : {};
 async function translateCard(card) {
   const result = { path: "/" + card.section + "/" + card.slug };
   if (manual[result.path]) return { ...result, ...manual[result.path] };
@@ -307,5 +308,8 @@ const rows = results.map(item => {
   return `  ('source-translation${item.path}', $vipboat$${json}$vipboat$::jsonb, 1)`;
 });
 mkdirSync(dirname(options.out), { recursive: true });
-writeFileSync(options.out, "INSERT INTO vip_boat_records (key, payload, revision) VALUES\n" + rows.join(",\n") + "\nON CONFLICT (key) DO NOTHING;\n");
+const conflict = options.upsert
+  ? "ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, revision = vip_boat_records.revision + 1;"
+  : "ON CONFLICT (key) DO NOTHING;";
+writeFileSync(options.out, "INSERT INTO vip_boat_records (key, payload, revision) VALUES\n" + rows.join(",\n") + "\n" + conflict + "\n");
 console.log(`Готово: ${rows.length} карточек, миграция ${options.out}`);
