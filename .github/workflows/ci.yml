@@ -114,10 +114,21 @@ jobs:
           name: standalone
           path: ${{ runner.temp }}
 
-      - name: Prepare browser tests
+      - name: Unpack standalone server
+        timeout-minutes: 2
+        run: tar -xzf "$RUNNER_TEMP/standalone.tar.gz"
+
+      - name: Install system dependencies for Chromium and WebKit
+        timeout-minutes: 6
+        run: npx playwright install-deps chromium webkit
+
+      - name: Install Playwright browsers
+        timeout-minutes: 10
         run: |
-          tar -xzf "$RUNNER_TEMP/standalone.tar.gz"
-          npx playwright install --with-deps chromium webkit
+          if ! timeout --kill-after=15s 4m npx playwright install chromium webkit; then
+            echo "::warning::Browser installation failed or timed out. Retrying once."
+            npx playwright install chromium webkit
+          fi
 
       - name: Test admin, password rotation and API
         if: matrix.suite == 'admin'
