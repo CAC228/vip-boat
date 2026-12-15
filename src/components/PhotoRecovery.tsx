@@ -6,11 +6,24 @@ import type { Language } from "@/data/locale";
 const retryText = { ru: "Повторить", en: "Retry", zh: "重试" };
 
 export function useRetryOnReconnect(enabled: boolean, retry: () => void) {
+  const latest = useRef(retry);
+  useLayoutEffect(() => { latest.current = retry; }, [retry]);
   useLayoutEffect(() => {
     if (!enabled) return;
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, [enabled, retry]);
+    let timer: number | undefined;
+    function reconnect() {
+      // В Chromium сразу после online первый запрос ещё может получить ERR_INTERNET_DISCONNECTED.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (navigator.onLine) latest.current();
+      }, 250);
+    }
+    window.addEventListener("online", reconnect);
+    return () => {
+      window.removeEventListener("online", reconnect);
+      window.clearTimeout(timer);
+    };
+  }, [enabled]);
 }
 
 function retryStaticPhotos() {
