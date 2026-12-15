@@ -10,7 +10,7 @@ export const supplementary = {
 
 export const internationalHome = {
   en: { title: "Yacht and boat hire", description: "Choose a yacht, motorboat or event boat for a private charter in St Petersburg." },
-  zh: { title: "游艇与船只租赁", description: "在圣彼得堡租赁游艇、快艇或宴会船，开启专属水上之旅。" },
+  zh: { title: "游艇与船只租赁", description: "在圣彼得堡租赁游艇、快艇或游船，开启专属水上之旅。" },
 };
 
 const vesselTypes = {
@@ -20,14 +20,22 @@ const vesselTypes = {
   "arenda-parusnyh-yacht": { en: "sailing yacht", zh: "帆船" },
 };
 
-export function vesselName(vessel: Pick<RentalVessel, "name" | "section">, language: Language) {
+export function localText(value: string | undefined) {
+  return value?.trim() ? value : undefined;
+}
+
+export function vesselName(vessel: Pick<RentalVessel, "name" | "section" | "en" | "zh">, language: Language) {
   if (language === "ru") return vessel.name;
+  const own = localText(vessel[language]?.name);
+  if (own) return own;
   const model = vessel.name.match(/^(?:аренда\s+)?(?:парусн(?:ая|ой)\s+яхт[аы]|яхт[аы]|катера?|теплохода?)\s+(.+)$/iu);
   return model ? `${model[1].trim()} ${vesselTypes[vessel.section][language]}` : vessel.name;
 }
 
 export function boatSummary(vessel: RentalVessel, language: Language) {
   if (language === "ru") return vesselDescription(vessel);
+  const own = localText(vessel[language]?.description);
+  if (own) return own;
   const name = vesselName(vessel, language);
   return language === "en"
     ? `Charter ${name} in St Petersburg with a skipper for up to ${vessel.capacity} ${vessel.capacity === 1 ? "guest" : "guests"}.`

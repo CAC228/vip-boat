@@ -61,12 +61,8 @@ export async function verifyHeroMedia({ page, base, uploadedVideo, engine, json,
     await expect(page.locator("#error-heroPhotos")).toContainText("Строка 1.");
     assert.deepEqual((await json(api)).heroPhotos, valid.heroPhotos);
     if (engine === "chromium") {
-      // The December settings were saved by the old admin before per-slide validation.
-      const legacy = await database.pool.query(
-        "UPDATE vip_boat_records SET payload=jsonb_set(payload,'{heroPhotos}',$1::jsonb) WHERE key=$2",
-        [JSON.stringify([broken]), "settings/site"],
-      );
-      assert.equal(legacy.rowCount, 1);
+      const site = await database.db.boatRecord.findUniqueOrThrow({ where: { key: "settings/site" } });
+      await database.db.boatRecord.update({ where: { key: "settings/site" }, data: { payload: { ...site.payload, heroPhotos: [broken] } } });
       assert.deepEqual((await json(api)).heroPhotos, [uploadedVideo]);
       await visitor.reload();
       await plays();

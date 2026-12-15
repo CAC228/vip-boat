@@ -51,6 +51,6 @@ export function assertChatContext(mock, last, prompt, guests, vessel = { path: "
   assert.equal(records.askedVessel.guests, vessel.guests);
   assert.ok(records.details.length > 0 && records.details.every(vessel => vessel.guests >= guests));
   assert.ok(records.catalog.every(category => !category.vessels), "do not send unfiltered vessel names alongside ranked results");
-  assert.match(records.booking, /Рассчитать аренду.*Продолжить к заявке/);
+  assert.match(records.booking, /Калькулятор аренды.*Продолжить к заявке/);
   return records;
 }

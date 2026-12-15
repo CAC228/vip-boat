@@ -1,10 +1,9 @@
 import Link from "next/link";
 import type { Category } from "@/data/site";
 
-/** Полоса категорий сразу под hero (как у образца) */
-export function CategoryStrip({ categories }: { categories: Category[] }) {
+export function CategoryStrip({ categories, label = "Категории" }: { categories: Category[]; label?: string }) {
   return (
-    <section className="strip bg-paper border-b border-b-rule py-5 px-page" aria-label="Категории">
+    <section className="strip bg-paper border-b border-b-rule py-5 px-page" aria-label={label}>
       <ul className="strip__list flex gap-1.5 flex-wrap">
         {categories.map((c) => (
           <li key={c.href} className="flex-[1_0_auto] phone:basis-full phone:min-w-0">

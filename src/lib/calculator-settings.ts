@@ -2,7 +2,8 @@ import { cache } from "react";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { FleetSection, RentalVessel } from "@/data/rental";
-import { defaultCalculator, type CalculatorConfig } from "./estimate";
+import { defaultCalculator, riverboatMinHours, type CalculatorConfig } from "./estimate";
+import { categoryRates } from "./vessel-rates";
 import { legacyServiceFees, pricingSchema } from "./admin-schema";
 import { Conflict, record, saveRecord } from "./store";
 
@@ -41,7 +42,6 @@ async function readBook() {
   if (saved && "common" in saved.value) {
     book = saved.value as PricingBook;
   } else {
-    // Older installations stored three service prices alongside the hourly coefficients.
     const config = saved ? mergeConfig(defaultCalculator, saved.value) : defaultCalculator;
     book = { common: { config, revision }, categories: {} };
   }
@@ -51,8 +51,11 @@ async function readBook() {
 function effective(book: PricingBook, section?: FleetSection) {
   const own = section && book.categories[section];
   if (own?.config) return { config: own.config, revision: own.revision, inherited: false };
+  const config = section === "arenda-teplohoda" && book.common.config.minHoursRules === undefined
+    ? { ...book.common.config, minHoursRules: riverboatMinHours }
+    : book.common.config;
   return {
-    config: book.common.config,
+    config,
     revision: Math.max(book.common.revision, own?.revision ?? 0),
     inherited: !!section,
   };
@@ -70,10 +73,13 @@ export const calculatorFor = cache(async (section: FleetSection) => {
 export async function calculatorForVessel(vessel: Pick<RentalVessel, "section" | "price" | "rentalRates">) {
   const config = await calculatorFor(vessel.section);
   if (!vessel.rentalRates) return config;
-  // Keep the numeric API token stable across edits unrelated to the quote.
-  const signature = JSON.stringify([vessel.section, config.revision, vessel.price, vessel.rentalRates]);
+  const shared = categoryRates(config).specialDates;
+  const rentalRates = shared.length
+    ? { ...vessel.rentalRates, specialDates: [...vessel.rentalRates.specialDates, ...shared] }
+    : vessel.rentalRates;
+  const signature = JSON.stringify([vessel.section, config.revision, vessel.price, rentalRates]);
   const revision = 2 ** 48 + createHash("sha256").update(signature).digest().readUIntBE(0, 6);
-  return { ...config, rentalRates: vessel.rentalRates, revision };
+  return { ...config, rentalRates, revision };
 }
 
 function view(book: PricingBook, section?: FleetSection, publicOnly = false) {
@@ -106,7 +112,6 @@ export async function savePricing(
     if (section) book.categories[section] = { config, revision };
     else book.common = { config, revision };
   }
-  // CAS also protects updates made by another server process between the read and write.
   await saveRecord(key, book, storedRevision);
   return view(book, section);
 }

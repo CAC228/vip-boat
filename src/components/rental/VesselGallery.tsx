@@ -31,7 +31,6 @@ function GalleryPhotos({ photos, initialIndex, label, language }: {
     if (!list) return;
     let width = -1;
     let restoredTop = -1;
-    // В WebKit при повороте реальная ширина ленты меняется позже медиазапроса.
     const resize = () => {
       if (width === list.clientWidth) return;
       width = list.clientWidth;

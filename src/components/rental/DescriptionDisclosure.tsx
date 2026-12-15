@@ -2,7 +2,8 @@
 
 import { useRef, type ReactNode } from "react";
 
-export function DescriptionDisclosure({ children }: { children: ReactNode }) {
+export function DescriptionDisclosure({ children, language = "ru" }: { children: ReactNode; language?: "ru" | "en" | "zh" }) {
+  const [more, less] = { ru: ["Показать больше", "Скрыть"], en: ["Show more", "Show less"], zh: ["展开", "收起"] }[language];
   const summary = useRef<HTMLElement>(null);
   const closing = useRef(false);
   return <details className="description-disclosure" onToggle={event => {
@@ -18,8 +19,8 @@ export function DescriptionDisclosure({ children }: { children: ReactNode }) {
     });
   }}>
     <summary ref={summary} onClick={event => { closing.current = Boolean(event.currentTarget.closest("details")?.open); }}>
-      <span className="description-disclosure__more">Показать больше</span>
-      <span className="description-disclosure__less">Скрыть</span>
+      <span className="description-disclosure__more">{more}</span>
+      <span className="description-disclosure__less">{less}</span>
       <span aria-hidden="true" className="description-disclosure__chevron" />
     </summary>
     <div>{children}</div>

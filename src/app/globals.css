@@ -1,7 +1,7 @@
 :root {
   --paper: #ffffff;
-  --bg: #f6f1e7; /* беж */
-  --bg-2: #ece3d2; /* тёплый беж (футер, акценты) */
+  --bg: #f6f1e7;
+  --bg-2: #ece3d2;
   --ink: #1f2b2e;
   --ink-soft: #535f61;
   --accent: #24737c;
@@ -36,7 +36,6 @@ button { @apply text-inherit cursor-pointer; font: inherit; }
 .kicker { @apply text-xs tracking-[0.22em] uppercase text-brand mb-4.5; }
 .h2 { @apply font-display font-normal leading-[1.05] uppercase tracking-[0.02em]; font-size: clamp(34px, 5vw, 64px); }
 
-/* ---------- Buttons ---------- */
 .btn {
   @apply inline-flex min-h-11 items-center justify-center py-4 px-8.5 text-center text-xs tracking-[0.18em] uppercase border border-current bg-transparent;
   transition: background 0.25s, color 0.25s, border-color 0.25s;
@@ -48,7 +47,6 @@ button { @apply text-inherit cursor-pointer; font: inherit; }
   border-color: var(--ink);
 }
 .btn--ghost:hover { @apply border-ink text-white; background: var(--ink); }
-/* поверх фото (hero) и прозрачной шапки — белая кнопка при наведении */
 .hero .btn--ghost:hover,
 .hero .btn--solid:hover { @apply border-white text-ink; background: #fff; }
 .link-arrow { @apply inline-block mt-2 border-b border-b-current pb-0.5 text-[13px] tracking-[0.08em]; transition: color 0.2s; }
@@ -58,7 +56,6 @@ button { @apply text-inherit cursor-pointer; font: inherit; }
   html { @apply scroll-auto; }
 }
 
-/* ---------- Header ---------- */
 .header { @apply fixed z-50; inset: 0 0 auto 0; }
 .header__inner {
   --nav-gap: clamp(10px, 1.6vw, 24px);
@@ -104,7 +101,6 @@ button { @apply text-inherit cursor-pointer; font: inherit; }
   .burger span { transition: none; }
 }
 
-/* ---------- Fullscreen menu ---------- */
 .menu {
   @apply fixed inset-0 w-full h-[100dvh] max-w-none max-h-none m-0 bg-sand text-ink pt-7 pb-10 px-page overflow-y-auto overscroll-contain;
   border: 0;
@@ -130,7 +126,6 @@ body:has(.menu[open]) { @apply overflow-hidden; }
   vertical-align: middle;
 }
 
-/* ---------- Hero (фото + тёмный нейтральный оверлей для читаемости) ---------- */
 .hero {
   @apply relative min-h-[100svh] text-white flex items-end overflow-hidden;
   background: linear-gradient(160deg, #3b4a4d, #6b7f82 55%, #d8cbb2);
@@ -148,7 +143,6 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .hero__title-small { @apply mb-[.28em] tracking-[0.3em] text-sand-deep; font-size: 0.5em; }
 .hero__sub { font-size: clamp(16px, 1.6vw, 20px); }
 
-/* ---------- Category strip ---------- */
 .strip__tab { transition: background 0.2s, color 0.2s, border-color 0.2s; }
 .strip__tab em {
   margin-left: 0;
@@ -166,10 +160,8 @@ body:has(.menu[open]) { @apply overflow-hidden; }
   color: #fff;
 }
 
-/* Ссылки и длинные названия в текстах из редактора не должны расширять колонки. */
 .manifesto, .reason__body, .vessel, .review, .sale__body, .chips li { overflow-wrap: anywhere; }
 
-/* ---------- Manifesto (беж) ---------- */
 .manifesto { @apply bg-sand px-page; padding-block: clamp(36px, 7vw, 94px); }
 .manifesto__title { font-size: clamp(40px, 8vw, 128px); }
 .manifesto__row {
@@ -182,16 +174,13 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .stats b { @apply block font-display font-normal leading-none text-brand; font-size: clamp(38px, 5vw, 72px); }
 .stats span { @apply text-xs tracking-[0.12em] uppercase text-muted; }
 
-/* ---------- Photo ---------- */
 .photo { @apply size-full overflow-hidden bg-sand-deep bg-cover bg-center; }
 
-/* ---------- Reasons (белый) ---------- */
 .reasons { @apply bg-paper; }
 .reason { grid-template-columns: 1fr 1fr; }
 .reason__body { padding: clamp(40px, 7vw, 110px) var(--pad); }
 .reason__title { font-size: clamp(36px, 5vw, 76px); }
 
-/* ---------- Featured (беж) ---------- */
 .featured { @apply bg-sand px-page; padding-block: clamp(32px, 4.2vw, 64px); }
 .featured__head { margin-bottom: clamp(18px, 3vw, 32px); }
 .featured__body { @apply grid; }
@@ -200,13 +189,11 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .card__price s { @apply opacity-50 mr-2.5; font-size: max(.8125rem, .8em); }
 .tags li { @apply text-xs py-1.5 px-3 border border-rule bg-paper text-muted; }
 
-/* ---------- Vessels (белый) ---------- */
 .vessels { @apply bg-paper px-page; padding-block: clamp(36px, 6vw, 76px); }
 .vessel { @apply border-t border-t-rule pt-6 h-full; }
 .vessel h3 { @apply font-display font-normal uppercase mt-1.5 mb-3.5 mx-0; font-size: clamp(32px, 3.4vw, 52px); }
 .vessel p { @apply text-muted mb-4.5; }
 
-/* ---------- Category tiles (беж) ---------- */
 .tiles__head {
   margin-bottom: clamp(26px, 4vw, 50px);
 }
@@ -218,7 +205,6 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .tile__label { inset-inline: clamp(12px, 5%, 22px); bottom: clamp(14px, 7%, 20px); font-size: clamp(22px, 2.2vw, 32px); }
 .tile__label em { @apply flex-none ml-2 bg-[#142b3166]; }
 
-/* ---------- Каталог яхт (БЕЛЫЙ, как у образца) ---------- */
 .listing__head { @apply mb-heading; align-items: start; }
 .listing__title { font-size: clamp(48px, 9vw, 150px); }
 .listing__details { gap: clamp(18px, 1.6vw, 26px) 14px; }
@@ -229,7 +215,6 @@ body:has(.menu[open]) { @apply overflow-hidden; }
   padding-inline: clamp(18px, 1.65vw, 34px);
 }
 @media (min-width: 1200px) {
-  /* Описание начинается над третьей карточкой, заголовок занимает первые две. */
   .listing__head { @apply grid-cols-3 gap-x-[1vw]; }
   .listing__heading {
     grid-column: span 2;
@@ -259,7 +244,6 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .card__body .card__price { @apply text-ink font-medium mt-2; }
 .badge { @apply absolute top-3.5 left-3.5 bg-brand text-white text-xs tracking-[0.14em] uppercase py-1.5 px-3; }
 
-/* ---------- Продажа яхт (беж) ---------- */
 .sale__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -293,10 +277,18 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .sale__steps b { @apply font-medium uppercase tracking-[0.08em] text-[13px]; }
 .sale__steps p { @apply text-muted text-[15px] mt-0.5; }
 .sale__cards {
-  margin-top: clamp(40px, 6vw, 80px);
+  margin-top: clamp(18px, 3vw, 32px);
 }
+.sale__sections { margin-top: clamp(40px, 6vw, 80px); }
+.sale__sections small { @apply text-muted; }
+.sale__catalog { margin-top: clamp(36px, 5vw, 64px); scroll-margin-top: 90px; }
+.sale__catalog-title { @apply font-display font-normal uppercase; font-size: clamp(26px, 3.4vw, 42px); }
+.sale__empty { @apply mt-3 text-muted max-w-[560px]; }
+.sale-detail__price { @apply flex flex-wrap items-baseline gap-3 mb-5; }
+.sale-detail__price span { @apply text-muted text-[13px] uppercase tracking-[.12em]; }
+.sale-detail__price b { @apply font-display font-normal; font-size: clamp(28px, 3vw, 40px); }
+.sale-detail .catalog-details { margin-top: clamp(36px, 5vw, 64px); }
 
-/* ---------- Occasions (белый) ---------- */
 .build { grid-template-columns: 1fr 1fr; padding-block: clamp(80px, 12vw, 180px); }
 .build__title { font-size: clamp(56px, 11vw, 180px); }
 .build__body p { @apply text-muted max-w-[560px] mb-7; }
@@ -310,12 +302,10 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .chips--links a:hover { @apply border-brand text-white; background: var(--accent); }
 .build__cta { @apply flex gap-3 flex-wrap; }
 
-/* ---------- Reviews (беж) ---------- */
 .reviews { @apply bg-sand py-section px-page; }
 .review { @apply bg-paper border border-rule p-7.5 h-full flex flex-col gap-4; }
 .review p { @apply text-muted flex-1; }
 
-/* ---------- Footer (тёплый беж) ---------- */
 .footer { @apply bg-sand-deep text-ink; padding: clamp(60px, 8vw, 120px) var(--pad) 30px; }
 .footer__top { grid-template-columns: 1.3fr 1fr; }
 .footer__form .h2 { @apply mb-7.5; }
@@ -326,7 +316,6 @@ body:has(.menu[open]) { @apply overflow-hidden; }
 .footer__dir > div { @apply flex flex-col gap-2 text-sm text-muted; }
 .footer__dir a { @apply w-fit; }
 
-/* ---------- Forms ---------- */
 .form { @apply grid gap-4.5; }
 .form label { @apply grid gap-1.5; }
 .form label span { @apply text-xs font-medium tracking-[0.12em] uppercase text-muted; }
@@ -346,10 +335,8 @@ body:has(.menu[open]) { @apply overflow-hidden; }
   justify-self: start;
 }
 
-/* ---------- Modal ---------- */
 .modal__close { @apply absolute top-3 right-4 text-[32px] leading-none; background: none; border: 0; }
 
-/* ---------- Responsive ---------- */
 @media (min-width: 1024px) and (max-width: 1120px) {
   .header__left { @apply gap-2; }
   .header__nav { @apply gap-3 tracking-[.09em]; }
@@ -371,7 +358,6 @@ body:has(.menu[open]) { @apply overflow-hidden; }
     --header-h: 64px;
   }
   .logo { @apply text-2xl; }
-  /* При повороте WebKit может сузить колонки раньше, чем пересчитает размер шрифта. */
   .manifesto__title, .reason__title, .listing__title, .build__title { @apply wrap-anywhere; }
   .manifesto__row,
   .build,

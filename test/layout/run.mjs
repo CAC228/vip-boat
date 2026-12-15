@@ -1,4 +1,4 @@
-import { testDatabase } from "../postgres.mjs";
+import { testDatabase } from "../database.mjs";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { access, cp, mkdtemp, rm } from "node:fs/promises";
@@ -12,7 +12,6 @@ await access(join(build, "standalone", "server.js")).catch(() => {
   throw new Error("Run npm run build before the layout audit.");
 });
 
-// Admin edits and Next's regenerated pages belong to this run only.
 const database = await testDatabase();
 const runtime = await mkdtemp(join(tmpdir(), "vip-boat-layout-"));
 try {

@@ -1,6 +1,5 @@
 import type { Language } from "./locale";
 
-// Only translate the built-in examples. Editor-supplied copy is displayed as entered.
 const translations: Record<string, [string, string]> = {
   "Флайбридж": ["Flybridge", "飞桥"],
   "Главная палуба": ["Main deck", "主甲板"],

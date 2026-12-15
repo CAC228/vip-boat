@@ -1,4 +1,3 @@
-// Loaded only in the isolated integration server.
 const { appendFileSync } = require("node:fs");
 const original = global.fetch;
 global.fetch = async (input, init) => {
@@ -13,7 +12,7 @@ global.fetch = async (input, init) => {
         chat: body.chat_id || url.searchParams.get("chat_id"),
       }) + "\n",
     );
-    return Response.json({ ok: true });
+    return Response.json(url.hostname === "api.telegram.org" ? { ok: true } : { message: { body: { mid: "test" } } });
   }
   if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
     throw new Error("External network disabled for integration test");

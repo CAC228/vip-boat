@@ -13,8 +13,6 @@ export function Photo({ src, className = "", label = "", sizes = cardSizes, prio
   const loading = priority ? "eager" : "lazy";
   const fetchPriority = priority ? "high" : undefined;
   const img = image && (
-    // Local variants already encode the right widths.
-    // eslint-disable-next-line @next/next/no-img-element
     <img src={image.src} srcSet={image.srcSet} sizes={image.sizes} width={image.width} height={image.height}
       alt={label} loading={loading} fetchPriority={fetchPriority} decoding="async" />
   );
@@ -25,7 +23,6 @@ export function Photo({ src, className = "", label = "", sizes = cardSizes, prio
         {img}
       </picture> : img}
       {!image && provided && (
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={provided} alt={label} loading={loading} fetchPriority={fetchPriority} decoding="async" />
       )}
     </div>

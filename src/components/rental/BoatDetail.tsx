@@ -2,7 +2,7 @@ import Link from "next/link";
 import { fleetSectionCopy, type RentalVessel } from "@/data/rental";
 import { similarVessels } from "@/data/fleet-filters";
 import { gallerySelection } from "@/lib/vessel-photos";
-import { boatSummary, vesselName } from "@/data/pages";
+import { boatSummary, localText, vesselName } from "@/data/pages";
 import { CatalogDetails } from "./CatalogDetails";
 import { CatalogRating } from "./CatalogRating";
 import { Reviews } from "../Reviews";
@@ -62,12 +62,15 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
   const tourPreview = interior.find(asset => asset !== galleryPreview) ?? cover;
   const showTourModel = vessel.tourUrl === azimutTour && vessel.slug !== "azimut-62";
   const previewVideo = vessel.previewVideo && videoSource(vessel.previewVideo);
+  const planTitle = (plan: { title: string; titleEn?: string; titleZh?: string }) =>
+    (language === "en" ? localText(plan.titleEn) : language === "zh" ? localText(plan.titleZh) : undefined) ?? showcaseText(plan.title, language);
+  const ownCopy = language === "ru" ? undefined : vessel[language];
   const plans = (vessel.deckPlans ?? []).map(plan => ({
-    title: showcaseText(plan.title, language),
-    photo: <Photo src={plan.photo} label={showcaseText(plan.title, language)} sizes="(max-width: 1066px) 90vw, 960px" />,
+    title: planTitle(plan),
+    photo: <Photo src={plan.photo} label={planTitle(plan)} sizes="(max-width: 1066px) 90vw, 960px" />,
     href: fullSizePhoto(plan.photo),
   }));
-  const related = similarVessels(vessel, await fleetContent(section));
+  const related = similarVessels(vessel, await fleetContent(section, language));
   const description = boatSummary(vessel, language);
   const specs = [configuration?.buffet, configuration?.banquet, configuration?.tables, configuration?.chairs];
 
@@ -105,13 +108,15 @@ export async function BoatDetail({ vessel, language }: { vessel: RentalVessel; l
             {specs.map((value, index) => value ? <div key={labels.specs[index]}><dt>{labels.specs[index]}</dt><dd>{value}</dd></div> : null)}
           </dl>}
           {language === "ru" && <VesselFacts specifications={vessel.specifications} amenities={amenities} />}
+          {ownCopy && language !== "ru" && Boolean(ownCopy.specifications?.length || ownCopy.amenities?.length) &&
+            <VesselFacts specifications={ownCopy.specifications} amenities={ownCopy.amenities ?? []} language={language} />}
         </section>
-        <PierMap pier={vessel.pier && { ...vessel.pier, name: showcaseText(vessel.pier.name, language) }} video={vessel.pierVideo} language={language} />
+        <PierMap pier={vessel.pier && { ...vessel.pier, name: localText(ownCopy?.pier) ?? showcaseText(vessel.pier.name, language) }} video={vessel.pierVideo} language={language} />
         {vessel.descriptionBlocks?.length ? <VesselStory blocks={vessel.descriptionBlocks} language={language} /> : null}
       </div>
       {plans.length > 0 && <VesselPlans plans={plans} language={language} />}
       <CatalogDetails item={vessel} language={language} vessel />
-      {vessel.companyReviews && language === "ru" && <Reviews onVessel />}
+      {vessel.companyReviews && <Reviews onVessel language={language} />}
       {vessel.video && (
         <section className="vessel-video">
           <h2 className="vessel-section-title">{labels.video}</h2>

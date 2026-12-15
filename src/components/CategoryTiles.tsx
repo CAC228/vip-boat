@@ -2,12 +2,12 @@ import Link from "next/link";
 import type { Category } from "@/data/site";
 import { Photo } from "./Photo";
 
-export function CategoryTiles({ categories }: { categories: Category[] }) {
+export function CategoryTiles({ categories, kicker = "Каталог услуг", title = "Аренда яхт, катеров и теплоходов" }: { categories: Category[]; kicker?: string; title?: string }) {
   return (
     <section className="tiles bg-sand px-page py-section" id="catalog">
       <div className="tiles__head">
-        <p className="kicker">Каталог услуг</p>
-        <h2 className="h2">Аренда яхт, катеров и теплоходов</h2>
+        <p className="kicker">{kicker}</p>
+        <h2 className="h2">{title}</h2>
       </div>
       <ul className="tiles__grid grid grid-cols-3 gap-4.5 compact:grid-cols-2 phone:grid-cols-1">
         {categories.map((c) => (

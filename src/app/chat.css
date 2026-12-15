@@ -54,7 +54,6 @@
 .visitor-chat__privacy input { @apply size-[17px] mt-0.5 mb-0 mx-0 accent-[#245861]; flex: 0 0 17px; }
 .visitor-chat__privacy a, .visitor-chat__error button { text-decoration: underline; }
 @media (max-width: 860px), (hover: none) and (pointer: coarse) {
-  /* Ширина кнопки с самой длинной подписью и зазор до соседних кнопок. */
   :root { --contact-space: calc(max(12px, env(safe-area-inset-right)) + 82px); }
   .visitor-chat-launcher { @apply gap-1.5 px-[9px]; }
 }

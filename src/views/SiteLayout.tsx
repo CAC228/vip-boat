@@ -12,7 +12,6 @@ import { origin } from "@/lib/metadata";
 
 export const metadata: Metadata = { metadataBase: origin };
 const fontPreload = { as: "font", type: "font/woff2", crossOrigin: "anonymous" } as const;
-// Preserve the user gesture if a visitor presses play before React has hydrated.
 const earlyMedia = `document.addEventListener("click",function(event){
   var button=event.target.closest && event.target.closest("[data-media-start]");
   var host=button && button.closest("[data-media-boot]");
@@ -27,7 +26,6 @@ const earlyMedia = `document.addEventListener("click",function(event){
     player.play().catch(function(){});
   }
 },true);
-// The VK player may finish before the page hydrates, including on a replay.
 document.addEventListener("load",function(event){
   var frame=event.target;
   if(frame.matches && frame.matches("iframe[data-vk-review][src]")){
@@ -37,7 +35,6 @@ document.addEventListener("load",function(event){
 window.addEventListener("message",function(event){
   var data=event.data;
   if(!data || !["https://vk.ru","https://vkvideo.ru","https://vk.com"].includes(event.origin)) return;
-  // VK can move straight from the final timeupdate to the next video's inited event.
   var finished=data.event==="ended" || (data.event==="timeupdate" && Number.isFinite(data.time) &&
     Number.isFinite(data.duration) && data.duration>0 && data.time>=data.duration);
   var selected=data.event==="inited" && /^-?[0-9]+_[0-9]+$/.test(data.videoId) && data.videoId;

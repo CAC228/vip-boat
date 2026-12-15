@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { categories, extraNav, topNav, type site as siteDefaults } from "@/data/site";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { socialLabel, t } from "@/i18n/messages";
 import { useEnquire } from "./EnquireProvider";
 import { trackWordmarkContrast } from "./wordmarkContrast";
 
@@ -41,7 +42,6 @@ export function Header({ language, site }: { language: Language; site: Pick<type
       header!.toggleAttribute("data-past-hero", !!hero && hero.getBoundingClientRect().bottom <= 40);
       if (hero) observer.observe(hero);
     }
-    // A streamed route can mount its hero after the shared header.
     const changes = new MutationObserver(observeHero);
     changes.observe(main, { childList: true });
     observeHero();
@@ -69,8 +69,13 @@ export function Header({ language, site }: { language: Language; site: Pick<type
     { label: copy.cruises, href: localized(language, "/cruises") },
     { label: copy.catering, href: localized(language, "/catering") },
   ];
+  const pages = t(language).pages;
   const moreLinks = language === "ru" ? [...categories.slice(4), ...extraNav] : [
+    { label: pages["prodazha-yacht"].title, href: localized(language, "/prodazha-yacht") },
     { label: copy.routes, href: localized(language, "/routes") },
+    { label: t(language).home.events, href: localized(language, "/events") },
+    { label: copy.contact, href: localized(language, "/contacts") },
+    { label: pages.sudovladeltsam.title, href: localized(language, "/sudovladeltsam") },
   ];
 
   return (
@@ -166,7 +171,7 @@ export function Header({ language, site }: { language: Language; site: Pick<type
             <a href={site.phoneHref}>{site.phone}</a>
             {site.socials.map((s) => (
               <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer">
-                {s.label}
+                {socialLabel(s.label, language)}
               </a>
             ))}
             <LanguageSwitch language={language} />

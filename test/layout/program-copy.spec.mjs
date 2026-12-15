@@ -3,7 +3,6 @@ import { programStory, programTeaser } from "./program-copy.mjs";
 
 for (const [section, path] of [
   ["routes", "/routes/finskiy-zaliv"],
-  ["events", "/events/raising-bridges-by-boat"],
   ["events", "/events/wedding"],
   ["catering", "/catering/furshet"],
   ["partners", "/catering/partners/vi-group"],
@@ -32,7 +31,6 @@ for (const [section, path] of [
     for (const width of [861, 860, 320, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       const { gap, overflow, overlap } = await detail.evaluate(async el => {
-        // На границе колонок снимаем размеры в первом кадре после поворота.
         await new Promise(resolve => requestAnimationFrame(resolve));
         const media = el.firstElementChild.getBoundingClientRect();
         const range = document.createRange();

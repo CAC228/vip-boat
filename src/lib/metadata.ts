@@ -4,8 +4,8 @@ import { cache } from "react";
 import { languages, localized, type Language } from "@/data/locale";
 import { responsivePhoto } from "./media";
 import { publicMediaUrl } from "./media-urls";
-import { origin } from "./seo-pages";
-import { sourceProductSchema } from "./imported-catalog";
+import { origin, pageInfo } from "./seo-pages";
+import { sourceProductSchema } from "./catalog-source";
 import { readSite } from "./content";
 import { pageEditor, pageOverride, isIndexable, isSelfCanonical, type SchemaNode } from "./seo-settings";
 
@@ -28,6 +28,7 @@ export async function pageMetadata(language: Language, path: string): Promise<Me
   if (!info.singleLanguage) {
     await Promise.all(languages.map(async lang => {
       const address = localized(lang, path);
+      if (lang !== language && lang === "zh" && !(await pageInfo(lang, path))) return;
       const settings = (await pageOverride(address))?.value;
       if (isIndexable(info.noindex, settings?.indexing) && isSelfCanonical(address, settings?.canonical)) {
         alternates[lang === "zh" ? "zh-Hans" : lang] = new URL(address, origin).href;
@@ -53,7 +54,7 @@ export async function structuredPage(language: Language, path: string, previewDr
     name: title, description, inLanguage: language === "zh" ? "zh-Hans" : language,
     isPartOf: { "@id": new URL("/#website", origin).href } };
   const graph: SchemaNode[] = [page];
-  const product = language === "ru" ? sourceProductSchema(path) : undefined;
+  const product = language === "ru" ? await sourceProductSchema(path) : undefined;
   const organization = new URL("/#organization", origin).href;
   if (path === "/" || product) graph.push({ "@type": "WebSite", "@id": new URL("/#website", origin).href,
     url: origin.origin + "/", name: "Vip Boat", ...(product && { publisher: { "@id": organization } }) });

@@ -137,9 +137,15 @@ If-Match: "3"
 | Канал | Серверные переменные |
 | --- | --- |
 | Telegram | `VIP_BOAT_TELEGRAM_TOKEN`, `VIP_BOAT_TELEGRAM_CHAT_ID` |
-| MAX | `VIP_BOAT_MAX_TOKEN`, `VIP_BOAT_MAX_CHAT_ID` |
+| MAX | `VIP_BOAT_MAX_TOKEN` и `VIP_BOAT_MAX_CHAT_ID` (группа, отрицательное число) или `VIP_BOAT_MAX_USER_ID` (личные сообщения боту) |
 | Почта | `VIP_BOAT_SMTP_URL`, `VIP_BOAT_MAIL_FROM`, `VIP_BOAT_MAIL_TO` |
 
 Заявка и задания доставки сохраняются в одной транзакции. В постоянном процессе Node.js обработчик забирает задания после запуска и повторяет временно неудачные попытки. В карточке заявки виден результат по каждому каналу. После восьми неудачных попыток менеджер может повторить отправку. Если провайдер принял сообщение и соединение оборвалось до подтверждения, повторная попытка может доставить копию.
+
+В сообщении приходят имя, контакт, выбранное судно, дата, время, длительность, гости, опции, сумма по калькулятору, комментарий, метки кампании и ссылка на заявку в панели. Ошибки доставки пишутся в лог приложения строкой `VIP Boat notification failed` с каналом, HTTP-статусом и кодом ответа провайдера.
+
+MAX работает через `https://platform-api2.max.ru` (другой адрес задаёт `VIP_BOAT_MAX_API_URL`). Токен передаётся в заголовке `Authorization`. Для группы бот должен состоять в чате `VIP_BOAT_MAX_CHAT_ID`, для личных сообщений пользователь должен сначала написать боту. MAX принимает не больше двух сообщений в секунду в один чат. Сертификат API выпущен российским удостоверяющим центром: в Docker он уже доверен, при запуске без Docker укажите `NODE_EXTRA_CA_CERTS=certs/gigachat-ca.pem`. Проверка настроек: `docker compose exec app node scripts/check-max.mjs` проверяет токен и доступ к чату, с флагом `--send` отправляет тестовое сообщение. Локально: `node --env-file=.env scripts/check-max.mjs`.
+
+Каждый шаг пишется в лог строкой `[vip-boat] {...}`: `enquiry.received` и `enquiry.saved` (заявка принята, на какие каналы поставлена), `notifications.started` или `notifications.disabled` при запуске, `delivery.sending`, `delivery.sent`, `delivery.failed` (HTTP-статус, код MAX, причина сетевой ошибки, через сколько секунд повтор). При `npm run dev` строки видны в терминале, в Docker — в `docker compose logs -f app`. Уровень задаёт `VIP_BOAT_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, по умолчанию `info`). Токены и контакты в лог не попадают.
 
 Форматы интеграций приведены в документации [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage), [MAX](https://dev.max.ru/docs-api/methods/POST/messages) и [Nodemailer](https://nodemailer.com/smtp).

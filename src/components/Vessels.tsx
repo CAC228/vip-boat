@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { readLanding } from "@/lib/content";
+import { localized, type Language } from "@/data/locale";
+import { t } from "@/i18n/messages";
 import { Reveal } from "./Reveal";
 
-/** «Три типа судов — любой повод на воде» */
-export async function Vessels() {
-  const { vesselTypes: vessels } = await readLanding();
+export async function Vessels({ language = "ru" }: { language?: Language }) {
+  const { vesselTypes: vessels } = await readLanding(language);
+  const copy = t(language).home;
   if (!vessels.length) return null;
   return (
     <section className="vessels">
       <Reveal>
-        <p className="kicker">Три типа судов</p>
-        <h2 className="h2">Любой повод на воде</h2>
+        <p className="kicker">{copy.vesselsKicker}</p>
+        <h2 className="h2">{copy.vesselsTitle}</h2>
       </Reveal>
       <ul className="vessels__grid grid grid-cols-3 gap-6 compact:grid-cols-2 phone:grid-cols-1">
         {vessels.map((v, i) => (
@@ -18,7 +20,7 @@ export async function Vessels() {
             <Reveal delay={i * 100} className="vessel">
               <h3>{v.title}</h3>
               <p>{v.text}</p>
-              <Link className="btn btn--ghost btn--sm" href={v.href} prefetch={false}>Смотреть каталог →</Link>
+              <Link className="btn btn--ghost btn--sm" href={localized(language, v.href)} prefetch={false}>{copy.viewCatalogue}</Link>
             </Reveal>
           </li>
         ))}

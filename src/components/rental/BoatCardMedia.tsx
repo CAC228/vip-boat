@@ -30,7 +30,6 @@ function alignPhoto(track: HTMLDivElement, index: number) {
   if (slide instanceof HTMLElement) track.scrollLeft = slide.offsetLeft;
 }
 
-// Предпросмотр принадлежит обложке и не меняет позицию в галерее.
 function CardCover({ cover, photo, caption }: { cover: ReactNode; photo: ReactNode; caption: string }) {
   const [preview, setPreview] = useState<"idle" | "loading" | "ready">("idle");
   const timer = useRef<number | undefined>(undefined);
@@ -67,7 +66,6 @@ export function BoatCardMedia({ href, preview, assets, priority, name, label, la
   </Link>);
   const desktopFrames = video ? [...slides, <ExternalMedia key="video" src={video} title={name} language={language} />] : slides;
 
-  // The server sends one cover. CSS shows the appropriate controls before hydration.
   return <>
     {compact !== true && <MediaCarousel frames={desktopFrames} label={label}
       language={language} className="card__carousel" showLoading={false} />}
@@ -109,7 +107,6 @@ function MobileCardMedia({ name, label, language, photos, video, slides, showTra
 
   function open(kind: "photos" | "video", button: HTMLButtonElement) {
     opener.current = button;
-    // Mount synchronously so Safari receives play() within the original tap.
     flushSync(() => setPanel(kind));
     dialog.current?.showModal();
     if (kind === "video") player.current?.play();

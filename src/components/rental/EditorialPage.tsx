@@ -22,7 +22,7 @@ const copy = {
 };
 
 export async function EditorialPage({ section, language, slug }: { section: EditorialSection; language: Language; slug?: string }) {
-  const collection = await editorialContent(section);
+  const collection = await editorialContent(section, language);
   const labels = copy[language];
   const nav = interfaceText[language];
   const selected = collection.items.find(item => item.slug === slug);
@@ -55,7 +55,7 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
   }) : [];
   const gallery = selected && assets.length > 1 && <MediaCarousel frames={assets.map((asset, i) =>
     <Photo key={asset} src={asset} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 60vw" priority={!hasRouteMedia && i === 0} />)}
-    label={selected.name[language]} language={language} className="editorial-carousel" />;
+    label={selected.name[language]} language={language} autoplay={section === "catering"} className="editorial-carousel" />;
   return (
     <>
       <InteriorHeading
@@ -104,7 +104,8 @@ export async function EditorialPage({ section, language, slug }: { section: Edit
         )}
         {hasRouteMedia && gallery}
         {selected && <CatalogDetails item={selected} language={language} />}
-        {selected?.video && section !== "routes" && <div className="vessel-video__player"><ExternalMedia src={selected.video} title={selected.name[language]} language={language} /></div>}
+        {selected?.video && section !== "routes" && <div className="vessel-video__player"><ExternalMedia src={selected.video} title={selected.name[language]} language={language}
+          poster={<Photo src={selected.image} label={selected.name[language]} sizes="(max-width: 860px) 94vw, 960px" />} /></div>}
         {section === "catering" && !selected && <CateringPartners language={language} />}
       </div>
     </>

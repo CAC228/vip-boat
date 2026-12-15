@@ -1,14 +1,18 @@
 import { cache } from "react";
+import { internationalHome } from "@/data/pages";
+import { showcaseText } from "@/data/showcase-copy";
 import { restoreHeroSlide } from "./hero-media";
 import { fleetSections, fleet, type FleetSection, type RentalVessel } from "@/data/rental";
 import { mediaExamples, partnerExamples, sailingExamples, vesselExamples } from "@/data/showcase";
-import type { VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
+import type { LocalizedCopy, VesselDeckPlan, VesselDescriptionBlock } from "@/data/types";
+import type { Language } from "@/data/locale";
+import { foreignLanding, translatedRows, withDefaultTranslations, type ForeignLanding } from "@/i18n/landing";
 import { managedRows, settings } from "./managed";
-import { editorial, type EditorialSection } from "@/data/editorial";
-import { saleListings, site, manifesto, reasons, reviews, vessels, occasions, sale } from "@/data/site";
+import { editorial, type EditorialCard, type EditorialSection } from "@/data/editorial";
+import { saleListings, site, manifesto, reasons, reviews, vessels, occasions, sale, type SaleListing } from "@/data/site";
 import { photoKey } from "./media";
 import { gallerySelection } from "./vessel-photos";
-import { importedFleet, importedPrograms } from "./imported-catalog";
+import { sourceFleet, sourcePrograms } from "./catalog-source";
 import { listJson, readJson } from "./store";
 import { applyFleetOrder, readFleetOrder, salesCatalog, type OrderedCatalog } from "./fleet-order";
 
@@ -36,6 +40,8 @@ export type SailingListing = {
   capacity: number;
   price: number;
   images: string[];
+  en?: LocalizedCopy;
+  zh?: LocalizedCopy;
 };
 export type Partner = {
   slug: string;
@@ -44,9 +50,19 @@ export type Partner = {
   photos: string[];
   video?: string;
   menus: { banquet?: string; reception?: string; lunch?: string };
+  en?: { name?: string; description?: string };
+  zh?: { name?: string; description?: string };
 };
+export function partnerText(partner: Partner, language: "ru" | "en" | "zh") {
+  const english = language === "ru" ? undefined : partner[language];
+  return {
+    name: english?.name?.trim() || partner.name,
+    description: english?.description?.trim() || showcaseText(partner.description, language),
+  };
+}
 export type MediaSettings = {
   social?: string;
+  reels?: string[];
   reviews?: string;
   cruisePhotos?: string[];
   cruiseVideo?: string;
@@ -61,6 +77,22 @@ async function editableCollection<T extends { slug: string }>(key: string, examp
   return Array.from(entries.values());
 }
 
+function filledCopy(copy?: LocalizedCopy) {
+  return Boolean(copy && Object.values(copy).some(value => Array.isArray(value) ? value.length : typeof value === "string" && value.trim()));
+}
+function ownOrSource(own?: LocalizedCopy, source?: LocalizedCopy) {
+  return filledCopy(own) ? own : source;
+}
+function realText(value: string | undefined, placeholder: string | undefined) {
+  return value?.trim() && value !== placeholder ? value : undefined;
+}
+export function vesselShownIn(vessel: RentalVessel, language: Language) {
+  return language !== "zh" || Boolean(vessel.zh?.description?.trim());
+}
+export function programShownIn(item: EditorialCard, language: Language) {
+  return language !== "zh" || Boolean(item.description.zh?.trim());
+}
+
 const savedVesselMedia = cache(() => listJson<VesselMedia>("vessels"));
 const oldSailing = cache(() => editableCollection("sailing", sailingExamples));
 export const partnerRows = cache(async () => managedRows("partners", await editableCollection("partners", partnerExamples)));
@@ -71,7 +103,7 @@ const originalFleet = cache(async (section: FleetSection) => {
   const [updates, listed] = await Promise.all([savedVesselMedia(), section === "arenda-parusnyh-yacht" ? oldSailing() : []]);
   const vessels: RentalVessel[] = section === "arenda-parusnyh-yacht"
     ? listed.map(vessel => ({ ...vessel, section, href: "/" + section + "/" + vessel.slug, amenities: [], priceOld: null }))
-    : importedFleet(section, fleet[section]);
+    : await sourceFleet(section, fleet[section]);
   const bySlug = new Map(updates.map(item => [item.slug, item]));
   return vessels.map((vessel) => {
     const example = vesselExamples.find(item => item.slug === vessel.slug);
@@ -116,18 +148,19 @@ export const vesselRows = cache(async () => {
       catalogRating: item.catalogRating === undefined ? seed?.catalogRating : item.catalogRating,
       companyReviews: item.companyReviews ?? seed?.companyReviews,
       materials: item.materials ?? seed?.materials, guestReviews: item.guestReviews ?? seed?.guestReviews,
+      en: ownOrSource(item.en, seed?.en), zh: ownOrSource(item.zh, seed?.zh),
       seo: seed?.seo, href: "/" + item.section + "/" + item.slug };
   });
 });
 
-export const fleetContent = cache(async (section: FleetSection) => {
+export const fleetContent = cache(async (section: FleetSection, language?: Language) => {
   const [rows, saved] = await Promise.all([vesselRows(), readFleetOrder(section)]);
-  const published = rows.filter(v => v.published && v.section === section);
+  const published = rows.filter(v => v.published && v.section === section && (!language || vesselShownIn(v, language)));
   return saved ? applyFleetOrder(published, saved.value) : published;
 });
 export const readSailing = cache(() => fleetContent("arenda-parusnyh-yacht"));
 export const editorialRows = cache(async (section: EditorialSection) => {
-  const seeds = importedPrograms(section, editorial[section].items);
+  const seeds = await sourcePrograms(section, editorial[section].items);
   const rows = await managedRows(section, seeds);
   return rows.map(saved => {
     const seed = seeds.find(item => item.slug === saved.slug);
@@ -136,13 +169,21 @@ export const editorialRows = cache(async (section: EditorialSection) => {
       ...(saved.revision && !("materials" in saved) && seed && { capacity: seed.capacity, priceOld: seed.priceOld, materials: seed.materials, guestReviews: seed.guestReviews }),
       ...saved,
     };
+    if (seed && saved.revision) Object.assign(row, {
+      en: ownOrSource(saved.en, seed.en), zh: ownOrSource(saved.zh, seed.zh),
+      description: {
+        ...row.description,
+        en: realText(row.description.en, row.name.en) ?? seed.description.en,
+        zh: realText(row.description.zh, row.name.zh) ?? seed.description.zh,
+      },
+    });
     if (section === "cruises" && row.mediaMode === undefined && row.revision > 0) return { ...row, mediaMode: "shared" as const };
     if (section !== "routes") return row;
     return { ...row, video: row.video ?? seed?.video, routeMap: row.routeMap ?? seed?.routeMap };
   });
 });
-export const editorialContent = cache(async (section: EditorialSection) => ({
-  ...editorial[section], items: (await editorialRows(section)).filter(item => item.published),
+export const editorialContent = cache(async (section: EditorialSection, language?: Language) => ({
+  ...editorial[section], items: (await editorialRows(section)).filter(item => item.published && (!language || programShownIn(item, language))),
 }));
 export const saleRows = cache(async () => managedRows("sales", saleListings.map((item, index) => ({ ...item, slug: "sale-" + (index + 1) }))));
 export const saleContent = cache(async () => {
@@ -150,12 +191,51 @@ export const saleContent = cache(async () => {
   const published = rows.filter(row => row.published);
   return saved ? applyFleetOrder(published, saved.value) : published;
 });
+export function salePage(item: Pick<SaleListing, "href"> & { slug: string }) {
+  return item.href === "/prodazha-yacht/" + item.slug;
+}
+export function saleShownIn(item: SaleListing, language: Language) {
+  return language !== "zh" || !item.description?.trim() || Boolean(item.zh?.description?.trim());
+}
+export function saleText(item: SaleListing, language: Language) {
+  if (language === "ru") return { name: item.name, meta: item.meta, price: item.price, description: item.description, specifications: item.specifications ?? [] };
+  const own = item[language];
+  const pick = (value?: string) => value?.trim() || undefined;
+  return {
+    name: pick(own?.name) ?? item.name,
+    meta: pick(own?.meta) ?? item.meta,
+    price: pick(own?.price) ?? item.price,
+    description: pick(own?.description),
+    specifications: own?.specifications ?? [],
+  };
+}
 export const catalogForOrder = (section: OrderedCatalog) => section === salesCatalog ? saleContent() : fleetContent(section);
-export const readLanding = cache(async () => settings("landing", {
-  introTitle: manifesto.title, introText: manifesto.text, occasions,
-  reasons: reasons.map(r => ({ kicker:r.kicker, first:r.title[0], second:r.title[1], text:r.text, image:r.image })),
-  vesselTypes: vessels, reviews, saleTitle:sale.title, saleText:sale.text, saleImage:sale.image, saleSteps:sale.steps,
-}));
+const landingSettings = cache(async () => {
+  const landing = await settings("landing", {
+    introTitle: manifesto.title, introText: manifesto.text, occasions,
+    reasons: reasons.map(r => ({ kicker:r.kicker, first:r.title[0], second:r.title[1], text:r.text, image:r.image })),
+    vesselTypes: vessels, reviews, saleTitle:sale.title, saleText:sale.text, saleImage:sale.image, saleSteps:sale.steps,
+  });
+  return {
+    ...landing,
+    reasons: withDefaultTranslations("reasons", landing.reasons),
+    vesselTypes: withDefaultTranslations("vesselTypes", landing.vesselTypes),
+    reviews: withDefaultTranslations("reviews", landing.reviews),
+    saleSteps: withDefaultTranslations("saleSteps", landing.saleSteps),
+  };
+});
+export const readLanding = cache(async (language: Language = "ru") => {
+  const landing = await landingSettings();
+  if (language === "ru") return landing;
+  const copy = foreignLanding(language, (landing as { en?: ForeignLanding; zh?: ForeignLanding })[language], landing.occasions);
+  return {
+    ...landing, ...copy,
+    reasons: translatedRows(landing.reasons, language, ["kicker", "first", "second", "text"], ["first", "text"]),
+    vesselTypes: translatedRows(landing.vesselTypes, language, ["title", "text"], ["title", "text"]),
+    reviews: translatedRows(landing.reviews, language, ["name", "text"], ["text"]),
+    saleSteps: translatedRows(landing.saleSteps, language, ["title", "text"], ["title", "text"]),
+  };
+});
 export const readSite = cache(async () => {
   const config = await settings("site", {
     phone: site.phone, email: site.email, city: site.city, socials: site.socials,
@@ -165,8 +245,19 @@ export const readSite = cache(async () => {
   return { ...site, ...config, heroPhotos: config.heroPhotos.map(restoreHeroSlide), phoneHref: "tel:" + config.phone.replace(/[^+0-9]/g, "") };
 });
 
-export const findVessel = cache(async (section: FleetSection, slug: string) =>
-  (await fleetContent(section)).find(vessel => vessel.slug === slug));
+type ForeignHome = { city?: string; heroTitle?: string; heroText?: string };
+export async function homeHero(language: "en" | "zh") {
+  const english = ((await readSite()) as { en?: ForeignHome; zh?: ForeignHome })[language];
+  const base = internationalHome[language];
+  return {
+    city: english?.city?.trim() || (language === "en" ? "St Petersburg" : "圣彼得堡"),
+    title: english?.heroTitle?.trim() || base.title,
+    description: english?.heroText?.trim() || base.description,
+  };
+}
+
+export const findVessel = cache(async (section: FleetSection, slug: string, language?: Language) =>
+  (await fleetContent(section, language)).find(vessel => vessel.slug === slug));
 
 export async function fleetPaths() {
   return (await vesselRows()).filter(vessel => vessel.published);

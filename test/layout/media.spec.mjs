@@ -42,7 +42,6 @@ async function expectPlaying(video) {
 
 async function expectPlayerFits(frame, fit = "contain") {
   await expect(async () => {
-    // Measure both boxes in the same frame, including after viewport rotation.
     const sizes = await frame.evaluate(root => {
       const rect = el => el.getBoundingClientRect().toJSON();
       const slot = root.querySelector(".media-carousel__frame") ?? root;
@@ -99,7 +98,6 @@ for (const placement of placements) {
       const original = page.viewportSize();
       for (const viewport of [{ width: 551, height: 800 }, original]) {
         await page.setViewportSize(viewport);
-        // WebKit меняет innerWidth до применения медиазапросов и отрисовки маски.
         await page.waitForFunction(width => matchMedia("(width: " + width + "px)").matches, viewport.width);
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await expectPlayerFits(frame);
@@ -233,7 +231,6 @@ test("a late restart after a speed change respects Pause and allows explicit rep
   await activate(frame.getByRole("button", { name: "Смотреть видео" }));
   await expectPlaying(video);
   await activate(frame.getByRole("button", { name: "Настройки видео" }));
-  // Reproduce the late play event seen in WebKit after a playback rate change.
   await video.evaluate(el => {
     el.addEventListener("pause", () => {
       el.addEventListener("play", () => { el.dataset.restarted = "true"; }, { once: true });
@@ -256,8 +253,8 @@ test("compact reviews can open in the system player", async ({ page }) => {
   await frame.getByRole("button", { name: "Смотреть видео" }).click();
   const video = frame.locator("video");
   await expectPlaying(video);
-  await frame.getByRole("button", { name: "Настройки видео" }).click();
   const canExpand = await video.evaluate(el => document.fullscreenEnabled || Boolean(el.webkitSupportsFullscreen && el.webkitEnterFullscreen));
+  if (!canExpand) await frame.getByRole("button", { name: "Настройки видео" }).click();
   if (canExpand) {
     await frame.getByRole("button", { name: "На весь экран" }).click();
     await expect.poll(() => video.evaluate(el => document.fullscreenElement === el || Boolean(el.webkitDisplayingFullscreen))).toBe(true);
@@ -275,7 +272,6 @@ test("compact reviews can open in the system player", async ({ page }) => {
 });
 
 test("a replacement WebM plays inside the review frame", async ({ page, browserName }) => {
-  // The Windows WebKit test shell lacks a working VP8 decoder. Linux CI runs this in both engines.
   test.fixme(process.platform === "win32" && browserName === "webkit", "VP8 decoding unavailable in Windows Playwright WebKit");
   await open(page, "/arenda-yachty/kalifornia-62");
   const frame = page.locator(overview);
@@ -330,7 +326,6 @@ for (const { name, url, selector, embed, carousel } of [
   { name: "RuTube carousel", url: "/catering/partners/eva-catering", selector: ".editorial-carousel", embed: rutube, carousel: true },
 ]) {
   test(name + " fits after a link replacement", async ({ page, isMobile }) => {
-    // The provider page is external. Exercise the real saved URL, iframe and hit target offline.
     await page.route(url => url.href === embed, route => route.fulfill({
       contentType: "text/html", body: "<button onclick='this.textContent=\"Playing\"'>Play</button>",
     }));
@@ -368,7 +363,6 @@ test("loading, failure and retry preserve the review frame", async ({ page }) =>
   await open(page, meridian);
   const frame = page.locator(overview);
   const before = await frame.boundingBox();
-  // A decoder can fail after the play gesture. Reject only the first attempt so retry uses the real file.
   await page.evaluate(() => {
     const original = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {

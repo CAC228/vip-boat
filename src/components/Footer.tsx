@@ -4,6 +4,7 @@ import { documents } from "@/data/editorial";
 import { interfaceText, localized, type Language } from "@/data/locale";
 import { EnquireForm } from "./EnquireForm";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { socialLabel, t } from "@/i18n/messages";
 
 import { readSite } from "@/lib/content";
 
@@ -16,9 +17,14 @@ export async function Footer({ language }: { language: Language }) {
     { label: copy.ships, href: localized(language, "/arenda-teplohoda") },
     { label: copy.sailing, href: localized(language, "/arenda-parusnyh-yacht") },
   ];
+  const sections = t(language).pages;
   const pages = language === "ru" ? [...topNav, ...extraNav] : [
-    { label: copy.routes, href: localized(language, "/routes") },
+    { label: copy.cruises, href: localized(language, "/cruises") },
     { label: copy.catering, href: localized(language, "/catering") },
+    { label: copy.routes, href: localized(language, "/routes") },
+    { label: t(language).home.events, href: localized(language, "/events") },
+    { label: sections["prodazha-yacht"].title, href: localized(language, "/prodazha-yacht") },
+    { label: sections.sudovladeltsam.title, href: localized(language, "/sudovladeltsam") },
     { label: copy.contact, href: localized(language, "/contacts") },
   ];
   return (
@@ -39,7 +45,7 @@ export async function Footer({ language }: { language: Language }) {
             {site.socials.map((s) => (
               <li key={s.label}>
                 <a href={s.href} target="_blank" rel="noopener noreferrer">
-                  {s.label}
+                  {socialLabel(s.label, language)}
                 </a>
               </li>
             ))}

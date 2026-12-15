@@ -25,7 +25,6 @@ setup("save replacement media through the local admin", async ({ page, request }
   const rutube = "https://rutube.ru/video/00000000000000000000000000000000/";
   await save("?boat=meridian-381", "#boats", { pierVideo: square });
   await save("?boat=yahta-monaco", "#boats", { previewVideo: "", video: "" });
-  // Warm pages that also show California before the editor changes its video.
   for (const path of ["/", "/arenda-yachty/meridian-381"]) expect((await request.get(path)).ok()).toBe(true);
   await save("?boat=kalifornia-62", "#boats", { previewVideo: square, video: "/layout-fixtures/square.webm" });
   await save("?partner=vi-group", "#partners", { video: portrait, description: programStory });

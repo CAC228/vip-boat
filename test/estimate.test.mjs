@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultCalculator, estimateRental, moscowRentalTime, nextRentalStart } from "../src/lib/estimate.ts";
+import { defaultCalculator, estimateRental, minimumHours, moscowRentalTime, nextRentalStart } from "../src/lib/estimate.ts";
+import { elevatedHour, categoryRates } from "../src/lib/vessel-rates.ts";
 
 const vessel = { price: 23_000, capacity: 50, configuration: { banquet: 35, buffet: 50 } };
 const selection = { date: "2027-06-17", hour: 16, hours: 2, guests: 8, catering: "none", extras: [] };
@@ -88,4 +89,56 @@ test("each category charges its services by booking, rental hour or guest", () =
     assert.equal(estimateRental(vessel,{...trip,...invalid},profile),null);
   }
   assert.equal(estimateRental(vessel,trip),null);
+});
+
+test("minimum duration depends on the start time, weekdays and season", () => {
+  const config = {
+    ...defaultCalculator, minHours: 1,
+    minHoursRules: [
+      { days: "weekend", period: "any", fromHour: 0, toHour: 24, hours: 4 },
+      { days: "all", period: "any", fromHour: 17, toHour: 8, hours: 4 },
+      { days: "all", period: "peak", fromHour: 10, toHour: 15, hours: 2 },
+      { days: "all", period: "peak", fromHour: 15, toHour: 18, hours: 3 },
+    ],
+  };
+  assert.equal(minimumHours(config, "2027-03-03", 12), 1);
+  assert.equal(minimumHours(config, "2027-03-05", 12), 4);
+  assert.equal(minimumHours(config, "2027-03-03", 19), 4);
+  assert.equal(minimumHours(config, "2027-03-03", 6), 4);
+  assert.equal(minimumHours(config, "2027-06-16", 11), 2);
+  assert.equal(minimumHours(config, "2027-06-16", 16), 3);
+  assert.equal(minimumHours(config, "2027-06-16", 17), 4);
+  assert.equal(estimateRental(vessel, { ...selection, date: "2027-03-05", hour: 12, hours: 3 }, config), null);
+  assert.ok(estimateRental(vessel, { ...selection, date: "2027-03-05", hour: 12, hours: 4 }, config));
+});
+
+test("category calendars set season dates, evening start and shared events", () => {
+  const rates = {
+    seasons: { spring: null, summer: { from: "05-01", to: "09-30", factor: 1.2 }, peak: null, autumn: null },
+    weekend: 1, timeBand: { startHour: 17, endHour: 8, factor: 1.5 },
+    specialDates: [
+      { label: "ПМЭФ", from: "2027-06-02", to: "2027-06-05", factor: 2 },
+      { label: "Алые паруса", from: "2027-06-26", to: "2027-06-26", price: 99_000 },
+    ],
+  };
+  const config = { ...defaultCalculator, rates };
+  const day = { ...selection, date: "2027-05-12", hour: 12, hours: 1 };
+  assert.equal(estimateRental(vessel, day, config).hire, 27_600);
+  assert.equal(estimateRental(vessel, { ...day, hour: 17 }, config).hire, 41_400);
+  assert.equal(estimateRental(vessel, { ...day, date: "2027-06-03" }, config).hire, 46_000);
+  assert.equal(estimateRental(vessel, { ...day, date: "2027-06-26" }, config).hire, 99_000);
+  assert.equal(elevatedHour("2027-05-12", 12, categoryRates(config)), false);
+  assert.equal(elevatedHour("2027-05-12", 18, categoryRates(config)), true);
+  assert.equal(elevatedHour("2027-06-26", 12, categoryRates(config)), true);
+  assert.equal(categoryRates(defaultCalculator).timeBand.startHour, 18);
+});
+
+test("riverboats need at least 4 hours on Friday to Sunday and in the evening by default", async () => {
+  const { minimumHours, riverboatMinHours, defaultCalculator } = await import("../src/lib/estimate.ts");
+  const config = { ...defaultCalculator, minHoursRules: riverboatMinHours };
+  assert.equal(minimumHours(config, "2027-06-02", 12), defaultCalculator.minHours);
+  assert.equal(minimumHours(config, "2027-06-02", 17), defaultCalculator.minHours);
+  assert.equal(minimumHours(config, "2027-06-02", 18), 4);
+  assert.equal(minimumHours(config, "2027-06-02", 7), 4);
+  assert.equal(minimumHours(config, "2027-06-04", 12), 4);
 });

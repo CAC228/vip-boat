@@ -28,7 +28,18 @@ const photos = z.array(photo).max(100);
 const nonemptyPhotos = photos.min(1, "Добавьте хотя бы одну фотографию.");
 const localized = z.strictObject({ ru: required(5000), en: required(5000), zh: required(5000) });
 const published = z.boolean().default(true);
+const localizedCopy = z.strictObject({
+  name: text(160).optional(),
+  description: text(12000).optional(),
+  body: text(60000).optional(),
+  faq: text(30000).optional(),
+  specifications: z.array(required(500)).max(100).optional(),
+  amenities: z.array(required(140)).max(80).optional(),
+  pier: text(200).optional(),
+}).optional();
 const originalCopy = {
+  en: localizedCopy,
+  zh: localizedCopy,
   bodyRu: text(60000).optional(),
   faqRu: text(30000).optional(),
   specifications: z.array(required(500)).max(100).optional(),
@@ -59,8 +70,9 @@ const rentalRates = z.strictObject({
   timeBand: z.strictObject({ startHour: integer(0, 23), endHour: integer(0, 24), factor })
     .refine(range => range.startHour !== range.endHour, "Начало и конец интервала должны отличаться."),
   specialDates: z.array(z.strictObject({
-    label: required(120), from: z.iso.date(), to: z.iso.date(), price: integer(1, 10000000),
-  })).max(366),
+    label: required(120), from: z.iso.date(), to: z.iso.date(),
+    price: integer(1, 10000000).optional(), factor: factor.optional(),
+  }).refine(row => (row.price === undefined) !== (row.factor === undefined), "Укажите для события либо цену за час, либо коэффициент.")).max(366),
 }).superRefine(({ seasons, specialDates }, ctx) => {
   const regular = ["spring", "summer", "autumn"] as const;
   for (const [index, key] of regular.entries()) {
@@ -125,6 +137,10 @@ export const vesselSchema = z
         z.strictObject({
           title: text(160).optional(),
           text: text(5000).optional(),
+          titleEn: text(160).optional(),
+          textEn: text(5000).optional(),
+          titleZh: text(160).optional(),
+          textZh: text(5000).optional(),
           photo: z.union([z.literal(""), photo]).optional(),
           table: z
             .array(z.array(text(500)).min(1).max(12))
@@ -140,7 +156,7 @@ export const vesselSchema = z
       .max(40)
       .optional(),
     deckPlans: z
-      .array(z.strictObject({ title: required(80), photo }))
+      .array(z.strictObject({ title: required(80), titleEn: text(80).optional(), titleZh: text(80).optional(), photo }))
       .max(30)
       .optional(),
   })
@@ -160,6 +176,8 @@ export const partnerSchema = z.strictObject({
   published,
   name: required(120),
   description: required(3000),
+  en: z.strictObject({ name: text(120).optional(), description: text(3000).optional() }).optional(),
+  zh: z.strictObject({ name: text(120).optional(), description: text(3000).optional() }).optional(),
   photos,
   video: optionalVideo,
   menus: z.strictObject({ banquet: optionalLink, reception: optionalLink, lunch: optionalLink }).default({}),
@@ -194,17 +212,36 @@ export const cruiseSchema = routeSchema.extend({
       }
     }).optional(),
 });
+const saleCopy = z.strictObject({
+  name: text(160).optional(), meta: text(300).optional(), price: text(100).optional(),
+  description: text(20000).optional(), specifications: z.array(required(500)).max(100).optional(),
+}).optional();
 export const saleSchema = z.strictObject({
   slug,
   published,
+  category: z.enum(["motor-yachts", "boats", "sailing"]).optional(),
   name: required(160),
   meta: required(300),
   price: required(100),
   image: photo,
   href: link,
+  builder: text(120).optional(),
+  model: text(120).optional(),
+  year: z.number().int().min(1900).max(2100).optional(),
+  length: z.number().positive().max(300).optional(),
+  priceEur: z.number().int().positive().optional(),
+  description: text(20000).optional(),
+  specifications: z.array(required(500)).max(100).optional(),
+  photos: z.array(photo).max(80).optional(),
+  interiorPhotos: z.array(photo).max(80).optional(),
+  deckPlans: z.array(z.strictObject({ title: required(80), titleEn: text(80).optional(), titleZh: text(80).optional(), photo })).max(20).optional(),
+  videoLink: optionalLink,
+  en: saleCopy,
+  zh: saleCopy,
 });
 export const mediaSchema = z.strictObject({
   social: optionalVideo,
+  reels: z.array(required(1500).refine((v) => !!videoSource(v), "Нужен файл MP4/WebM или ссылка VK/RuTube.")).max(12).optional(),
   reviews: text(1500)
     .refine((v) => {
       if (!v) return true;
@@ -226,6 +263,13 @@ export const mediaSchema = z.strictObject({
     .optional(),
 });
 const headline = z.array(required(140)).length(2);
+const foreignLanding = z.strictObject({
+  introTitle: z.array(text(140)).max(2).optional(),
+  introText: text(4000).optional(),
+  occasions: z.array(required(120)).max(50).optional(),
+  saleTitle: z.array(text(140)).max(2).optional(),
+  saleText: text(4000).optional(),
+}).optional();
 export const landingSchema = z.strictObject({
   introTitle: headline,
   introText: required(4000),
@@ -238,15 +282,22 @@ export const landingSchema = z.strictObject({
         second: required(140),
         text: required(4000),
         image: photo,
+        kickerEn: text(80).optional(), firstEn: text(140).optional(), secondEn: text(140).optional(), textEn: text(4000).optional(),
+        kickerZh: text(80).optional(), firstZh: text(140).optional(), secondZh: text(140).optional(), textZh: text(4000).optional(),
       }),
     )
     .max(30),
-  vesselTypes: z.array(z.strictObject({ title: required(140), text: required(4000), href: link })).max(30),
-  reviews: z.array(z.strictObject({ name: required(120), text: required(3000) })).max(50),
+  vesselTypes: z.array(z.strictObject({ title: required(140), text: required(4000), href: link,
+    titleEn: text(140).optional(), textEn: text(4000).optional(), titleZh: text(140).optional(), textZh: text(4000).optional() })).max(30),
+  reviews: z.array(z.strictObject({ name: required(120), text: required(3000),
+    nameEn: text(120).optional(), textEn: text(3000).optional(), nameZh: text(120).optional(), textZh: text(3000).optional() })).max(50),
   saleTitle: headline,
   saleText: required(4000),
   saleImage: photo,
-  saleSteps: z.array(z.strictObject({ title: required(140), text: required(3000) })).max(30),
+  saleSteps: z.array(z.strictObject({ title: required(140), text: required(3000),
+    titleEn: text(140).optional(), textEn: text(3000).optional(), titleZh: text(140).optional(), textZh: text(3000).optional() })).max(30),
+  en: foreignLanding,
+  zh: foreignLanding,
 });
 export const maxCalculatorServices = 50;
 export const legacyServiceFees = z.strictObject({
@@ -277,6 +328,14 @@ export const pricingSchema = z
     banquetEnabled: z.boolean(),
     banquetPerGuest: fee,
     banquetMinimum: fee,
+    rates: rentalRates.nullable().optional(),
+    minHoursRules: z.array(z.strictObject({
+      days: z.enum(["all", "weekend"]),
+      period: z.enum(["any", "season", "peak"]),
+      fromHour: integer(0, 23),
+      toHour: integer(0, 24),
+      hours: integer(1, 24),
+    })).max(30).optional(),
     extras: z
       .array(serviceSchema)
       .max(maxCalculatorServices)
@@ -298,6 +357,8 @@ export const siteSchema = z.strictObject({
   socials: z.array(z.strictObject({ label: required(50), href: link.refine((v) => !!httpsUrl(v)) })).max(15),
   heroTitle: z.tuple([required(100), required(200)]),
   heroText: required(500),
+  en: z.strictObject({ city: text(100).optional(), heroTitle: text(200).optional(), heroText: text(500).optional() }).optional(),
+  zh: z.strictObject({ city: text(100).optional(), heroTitle: text(200).optional(), heroText: text(500).optional() }).optional(),
   heroPhotos: z.array(required(1500).refine(v => !!heroMediaType(v),
     "Укажите одно изображение или прямую ссылку на MP4/WebM. Проверьте конец ссылки.")).min(1, "Добавьте хотя бы один кадр.").max(100),
 });

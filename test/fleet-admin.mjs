@@ -55,21 +55,21 @@ async function verifyPhotoOrder(page, context, json) {
 }
 
 async function verifyInteriorPreview(page, browser, base, json) {
-  const api = "/api/v1/vessels/majesty-44";
+  const api = "/api/v1/vessels/meridian-381";
   const before = await json(api);
   const visitor = await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } });
   async function checkPreview(photo) {
     await visitor.goto("/arenda-yachty");
-    const card = visitor.locator('[data-vessel="majesty-44"]');
+    const card = visitor.locator('[data-vessel="meridian-381"]');
     await card.locator(".card-cover").hover();
     await expect(card.locator(".card-cover__interior[data-ready] img")).toHaveAttribute("src", photo);
-    await visitor.goto("/arenda-yachty/majesty-44");
+    await visitor.goto("/arenda-yachty/meridian-381");
     const tile = visitor.locator(".vessel-gallery__thumbnail").filter({ hasText: "Интерьер" }).first();
     await expect(tile.locator("img")).toHaveAttribute("src", photo);
   }
   try {
     await checkPreview(before.interiorImages[0]);
-    await page.goto("/admin?boat=majesty-44#edit-photos");
+    await page.goto("/admin?boat=meridian-381#edit-photos");
     const list = page.getByRole("list", { name: "Фотографии интерьера" });
     await list.getByRole("button", { name: "Поднять фото 3", exact: true }).tap();
     await list.getByRole("button", { name: "Поднять фото 2", exact: true }).tap();

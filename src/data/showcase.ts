@@ -38,6 +38,8 @@ export const sailingExamples: SailingListing[] = [{
   slug: "pauline", name: "Парусная яхта Pauline", capacity: 10, price: 5000, length: "9,41",
   description: "Pauline — парусная яхта Beason 31. Из кокпита открывается вид на залив, а в каюте есть стол и камбуз.",
   images: [assets + "pauline.webp", assets + "pauline-cockpit.webp"],
+  en: { name: "Pauline sailing yacht", description: "Pauline is a Beason 31 sailing yacht. The cockpit looks out over the Gulf of Finland, and the cabin has a table and a galley." },
+  zh: { name: "Pauline 帆船", description: "Pauline 是一艘 Beason 31 帆船。驾驶舱可眺望芬兰湾，船舱内设有餐桌和厨房。" },
 }];
 
 export const partnerExamples: Partner[] = [

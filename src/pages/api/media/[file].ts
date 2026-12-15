@@ -6,7 +6,6 @@ import { assetInfo, uploadDir } from "@/lib/uploads";
 
 export const config = { api: { bodyParser: false, responseLimit: false } };
 
-// The native Node response preserves Content-Length on HEAD and byte-range responses.
 export default async function media(request: NextApiRequest, response: NextApiResponse) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.setHeader("Allow", "GET, HEAD");

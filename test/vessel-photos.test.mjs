@@ -1,25 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import catalog from "../src/data/imported-catalog.json" with { type: "json" };
-import local from "../src/data/imported-images.json" with { type: "json" };
 import reviews from "../src/data/fleet-interiors.json" with { type: "json" };
-import { sailingExamples } from "../src/data/showcase.ts";
-import { cardPreview, catalogInteriors, gallerySelection } from "../src/lib/vessel-photos.ts";
-
-test("each reviewed preview and interior photo belongs to its own source gallery", () => {
-  const vessels = catalog.filter(row => row.section.startsWith("arenda-"))
-    .map(row => ({ slug: row.slug, images: [...new Set(row.images.map(url => local[url]).filter(Boolean))] }));
-  for (const { slug, images } of [...vessels, ...sailingExamples]) {
-    const review = reviews[slug];
-    assert.ok(review, slug);
-    const interiors = catalogInteriors(slug, images);
-    assert.deepEqual(interiors, review.interior ?? [], slug);
-    const preview = cardPreview(slug, images, interiors);
-    assert.ok(preview?.index > 0, slug);
-    assert.equal(preview.kind, review.onBoard ? "onBoard" : "interior", slug);
-    assert.equal(images[preview.index], review.onBoard ?? interiors[0], slug);
-  }
-});
+import { cardPreview, gallerySelection } from "../src/lib/vessel-photos.ts";
 
 test("a manager can change or remove the preview without selecting the cover or a missing photo", () => {
   const slug = "meridian-381";

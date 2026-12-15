@@ -128,7 +128,7 @@ export function endpoint(admin: boolean) {
         const catalog = !admin && group === "vessels"
           ? section && isFleetSection(section)
             ? await fleetContent(section)
-            : (await Promise.all((Object.keys(fleetSections) as FleetSection[]).map(fleetContent))).flat()
+            : (await Promise.all((Object.keys(fleetSections) as FleetSection[]).map(section => fleetContent(section)))).flat()
           : !admin && group === "sales" ? await saleContent() : await items(group);
         const rows = catalog.filter(
           (row) =>

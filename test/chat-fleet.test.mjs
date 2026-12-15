@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import catalog from "../src/data/imported-catalog.json" with { type: "json" };
 import { selectChatFleet } from "../src/lib/chat-fleet.ts";
 
 const page = "/arenda-yachty/meridian-381";
-const fleet = catalog.filter(card => card.section.startsWith("arenda-") && card.capacity)
-  .map(card => ({ ...card, href: "/" + card.section + "/" + card.slug }));
+const fleet = [
+  ["arenda-yachty", "meridian-381", "Яхта Meridian 381", 11, 15999],
+  ["arenda-teplohoda", "odissey", "Теплоход «Одиссей»", 25, 12000],
+  ["arenda-teplohoda", "siesta", "Теплоход «Сиеста»", 30, 14500],
+  ["arenda-yachty", "broward-98", "Яхта Broward 98", 50, 70000],
+  ["arenda-catera", "nord", "Катер «Норд»", 7, 7500],
+].map(([section, slug, name, capacity, price]) => ({ section, slug, name, capacity, price, href: "/" + section + "/" + slug }));
 const first = "Хотим арендовать Meridian 381 на 6 гостей. Сколько человек вмещает яхта, какая цена за час и можно ли заказать сервировку?";
 const next = "Нас теперь будет 25 человек. Поместимся на Meridian 381? Если нет, предложи одно подходящее судно и укажи его вместимость.";
 

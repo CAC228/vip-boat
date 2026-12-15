@@ -40,7 +40,6 @@ export function ExternalMedia({ src, title, language = "ru", poster, ref }: {
       setStatus("loading");
       return;
     }
-    // Keep the call to play in the click so the browser grants user activation.
     flushSync(() => setStatus("loading"));
     const player = video.current;
     if (!player) return;

@@ -26,7 +26,6 @@ function paintWords(ctx: CanvasRenderingContext2D, node: Text, style: CSSStyleDe
     range.setEnd(node, start + match[0].length);
     const rects = range.getClientRects();
     if (rects.length > 1) {
-      // A word broken by overflow-wrap can occupy several lines.
       let offset = start;
       for (const ch of match[0]) {
         range.setStart(node, offset);
@@ -48,7 +47,6 @@ export function trackWordmarkContrast(logo: HTMLElement) {
   const canvas = logo.querySelector("canvas");
   const glyph = logo.querySelector<SVGTextElement>("#vip-boat-glyphs");
   const display = canvas?.getContext("2d");
-  // A canvas in the wordmark inherits its tracking in Blink. Measure page text independently.
   const buffer = document.createElement("canvas");
   const ctx = buffer.getContext("2d");
   if (!canvas || !display || !ctx || !glyph) return;
@@ -80,8 +78,6 @@ export function trackWordmarkContrast(logo: HTMLElement) {
       const text = glyph.cloneNode(true) as SVGTextElement;
       text.style.font = font;
       text.style.letterSpacing = type.letterSpacing;
-      // The white SVG above the canvas defines the exact edge. Leave enough
-      // paint underneath it when the two layers snap to different device pixels.
       text.setAttribute("stroke", "black");
       text.setAttribute("stroke-width", "3");
       text.setAttribute("stroke-linejoin", "round");
@@ -132,8 +128,6 @@ export function trackWordmarkContrast(logo: HTMLElement) {
       ctx.restore();
     };
     draw(document.body, document.body.getBoundingClientRect(), getComputedStyle(document.body));
-    // Clip the pixels before they reach a visible layer. WebKitGTK can composite a
-    // foreignObject canvas outside its SVG clip during scrolling.
     ctx.save();
     ctx.resetTransform();
     ctx.globalCompositeOperation = "destination-in";
@@ -148,7 +142,6 @@ export function trackWordmarkContrast(logo: HTMLElement) {
   }
   const sizes = new ResizeObserver(entries => {
     if (entries.some(entry => entry.target === logo)) {
-      // WebKit иногда оставляет у текста в SVG прежний шрифт после смены ширины.
       const { fontSize, letterSpacing } = getComputedStyle(logo);
       glyph.style.fontSize = fontSize;
       glyph.style.letterSpacing = letterSpacing;

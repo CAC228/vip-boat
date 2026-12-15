@@ -49,13 +49,11 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .header-logo {
   grid-area: 1 / 2;
   padding-inline: clamp(14px, 1.75vw, 25px);
-  /* Overlap the SVG fill and the border when their edges round to different pixels. */
   box-shadow: inset 0 0 0 2px #fff;
 }
 .header-logo__label { visibility: hidden; }
 .header-logo__contrast, .header-logo__plate { @apply absolute inset-0 block size-full overflow-hidden pointer-events-none; }
 @media screen and (forced-colors: none) {
-  /* The first server-rendered frame already has open letters over the hero photo. */
   body:has(#main-content > .hero) .header:not([data-past-hero]) .header-logo__fallback,
   .header-logo[data-cutout-ready] .header-logo__fallback {
     @apply hidden;
@@ -79,6 +77,10 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .media-carousel { @apply relative min-w-0 isolate; }
 .media-carousel__frame { touch-action: pan-y pinch-zoom; }
 .media-carousel__frame[data-pending] { @apply absolute inset-0 pointer-events-none; visibility: hidden; }
+.media-carousel__frame[data-leaving] { @apply absolute inset-0 z-0 pointer-events-none; }
+.media-carousel__frame[data-entering] { @apply relative z-1; animation: media-carousel-fade .8s ease both; }
+@keyframes media-carousel-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .media-carousel__frame[data-entering] { animation: none; } }
 .media-carousel__frame :is(.photo, img) { @apply h-full; }
 .media-carousel__feedback {
   @apply absolute z-4 right-3 bottom-15.5 flex items-center flex-wrap py-[5px] px-2.5 bg-[#172e35ee] text-white text-[13px];
@@ -195,7 +197,7 @@ body:has(#main-content > .hero) .header:not([data-past-hero]) { --nav-wash: rgb(
 .hero--carousel .hero__media .media-carousel { @apply h-full; }
 .hero--carousel .hero__media .media-carousel__frame .photo { @apply h-full; }
 .hero__video, .media-carousel__fallback { @apply absolute inset-0 size-full; }
-.hero__video { @apply opacity-0 object-cover pointer-events-none; }
+.hero__video { @apply opacity-0 object-cover pointer-events-none; transition: opacity .8s ease; }
 .hero__video[data-visible] { @apply opacity-100; }
 .hero--carousel .carousel-autoplay-toggle[data-video] { @apply grid; }
 .hero--carousel .media-carousel__frame::after {
@@ -292,7 +294,6 @@ button.featured__feedback { @apply min-h-11 cursor-pointer; }
   .featured__unit { transition: font-size .16s ease; }
 }
 @media (max-width: 400px) {
-  /* Лента масштабируется вместе с SVG шириной 920 единиц. */
   .featured__length { font-size: 37px; transform: translateY(4px); }
   .featured__back-value { font-size: 41px; transform: translateY(4px); }
 }
@@ -328,7 +329,6 @@ button.featured__feedback { @apply min-h-11 cursor-pointer; }
 .fleet-grid { --card-gap: 1vw; grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); gap: 1.5vw var(--card-gap); }
 .fleet-grid[data-columns="2"] { --catalog-columns: 2; }
 .fleet-grid[data-columns="4"] { --catalog-columns: 4; }
-/* Явная ширина нужна WebKit для пересчёта высоты фото в subgrid при смене числа колонок. */
 .fleet-card .card__media { @apply w-full pt-0 aspect-[334.2/180]; }
 .fleet-card .card__carousel { @apply absolute inset-0; }
 .card-cover__interior[data-ready] { @apply opacity-100; }
@@ -589,6 +589,14 @@ button.featured__feedback { @apply min-h-11 cursor-pointer; }
 .vessel-plans__image .photo img { @apply object-contain; }
 .vessel-plans__image .gallery-expand { @apply absolute bottom-2 right-2 bg-paper border border-rule; }
 .vessel-video__player { @apply mt-4 aspect-video bg-[#172e35]; }
+.estimate-trigger__icon { flex: none; margin-right: 8px; }
+.estimate__tariff { @apply grid gap-1 mt-2.5 mb-0 p-0 list-none text-[13px] text-muted; }
+.estimate__tariff li { @apply flex items-center gap-2; }
+.estimate__tariff li::before { @apply flex-none size-2 rounded-full bg-[#9fb3b1]; content: ""; }
+.estimate__tariff li[data-high] { color: #8e3027; }
+.estimate__tariff li[data-high]::before { background: #c8553d; }
+.estimate select[data-high] { border-color: #c8553d; color: #8e3027; }
+.estimate option[data-high] { color: #8e3027; }
 .external-media__poster > .photo { @apply h-full; }
 .external-media__poster::after { @apply absolute inset-0 bg-[#10232b74]; content: ""; }
 .external-media__action { color: white; }
@@ -648,12 +656,10 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .catalog-results .fleet-grid[data-columns="4"] { --catalog-columns: 3; }
 }
 @media (min-width: 768px) {
-  /* Share caption tracks so long names do not push only one price down. */
   .fleet-grid { row-gap: 0; }
   .card-media-action span { padding-inline: 5px; }
   .fleet-grid:not(.related-rail) > li { margin-block-end: 1.5vw; }
   .fleet-grid > li, .localized-home > div, .fleet-grid .fleet-card { @apply grid grid-rows-subgrid gap-y-0; grid-row: span 5; }
-  /* На страницах EN и ZH над каждой карточкой есть ссылка на категорию. */
   .localized-home > div { grid-row: span 6; }
   .localized-home > div > .link-arrow { justify-self: start; }
   .fleet-grid .card__body { @apply grid grid-rows-subgrid gap-y-0; grid-row: span 4; }
@@ -735,6 +741,12 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
   .vessel-actions > .btn--solid { @apply basis-full; }
   .vessel-actions > .btn--ghost { flex: 1 1 120px; }
   .vessel-panorama__facts { @apply text-sm; }
+  .vessel-panorama__info {
+    padding-top: 26px;
+    background: linear-gradient(0deg, #10232bb8 0%, #10232b59 58%, transparent);
+    text-shadow: 0 1px 8px #0b1a20cc;
+  }
+  .vessel-gallery h1 { font-size: clamp(22px, 6.6vw, 28px); }
 }
 @media (max-width: 448px) {
   .catalog-filters > label { grid-column: 1 / -1; }
@@ -767,29 +779,52 @@ body:has(.estimate-drawer[open], .vessel-tour[open], .vessel-lightbox[open], .ca
 .social-videos .h2 { font-size: clamp(28px, 4vw, 52px); }
 .social-videos .btn { @apply mt-3.5; }
 .social-videos .external-media { @apply w-full min-w-0 h-auto min-h-0 aspect-video; }
-.reason-carousel .reason { min-height: clamp(340px, 38vw, 500px); }
-.reason-carousel .reason__body { padding-bottom: 82px; }
+.social-videos[data-reels] { grid-template-columns: 1fr; }
+.reels {
+  @apply flex gap-3 overflow-x-auto overscroll-x-contain m-0 p-0 list-none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.reels__item { @apply flex-none overflow-hidden rounded-lg bg-[#172e35]; width: clamp(200px, 22vw, 280px); aspect-ratio: 9 / 16; scroll-snap-align: start; }
+.social-videos .reels__item .external-media { @apply size-full aspect-auto; }
+.reels__item video { @apply size-full object-cover; }
+.reason-carousel .reason { min-height: 0; height: clamp(340px, 38vw, 500px); }
+.reason-carousel .reason__media { min-height: 0; }
+.reason-carousel .reason__body { padding-bottom: 82px; min-height: 0; overflow: hidden; container-type: size; }
+.reason-carousel .reason__title { font-size: clamp(26px, min(5vw, 15cqh), 76px); }
+.reason-carousel .reason__text { font-size: clamp(14px, 4.4cqh, 17px); }
 .reason-carousel .media-carousel__controls { bottom: 17px; right: var(--pad); }
-/* При прокрутке правый край занимают закреплённые кнопки чата и контактов. */
 @media (max-width: 860px), (hover: none) and (pointer: coarse) {
   :is(.hero--carousel, .reason-carousel) .media-carousel__controls { right: auto; left: var(--pad); }
   .hero--carousel .hero__content { padding-bottom: clamp(75px, 8vh, 85px); }
   .editorial-carousel .media-carousel__controls { right: auto; left: 12px; }
   .vessel-plans__image .gallery-expand { right: auto; left: 8px; }
   .related-pager { @apply justify-center; }
-  /* Оставляем панели минимум 214px под три кнопки, время и перемотку, плюс 8px слева.
-     В модальном окне плеер уже находится над кнопками связи. */
   .external-media:not(dialog *) :is(.video-controls, .video-settings) {
     --player-inset: clamp(8px, var(--contact-space) - var(--pad), 100% - 222px);
     right: var(--player-inset);
     max-width: calc(100% - var(--player-inset) - 8px);
   }
 }
+.plan-label--short { display: none; }
 @media (max-width: 560px) {
-  .vessel-plans__choices { @apply justify-start; padding-right: calc(var(--contact-space) - var(--pad)); }
+  .vessel-plans__choices {
+    @apply justify-start flex-nowrap overflow-x-auto overscroll-x-contain;
+    gap: 0 4px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding-right: calc(var(--contact-space) - var(--pad));
+  }
+  .vessel-plans__choices::-webkit-scrollbar { display: none; }
+  .vessel-plans__choices button { @apply flex-none whitespace-nowrap; scroll-snap-align: start; }
+  .vessel-plans__choices .plan-label--full { display: none; }
+  .vessel-plans__choices .plan-label--short { display: inline; }
 }
 @media (max-width: 860px) {
+  .reason-carousel .reason { height: auto; }
   .reason-carousel .reason__media { height: clamp(185px, 38vw, 335px); }
+  .reason-carousel .reason__body { height: clamp(330px, 92vw, 420px); padding-top: 28px; }
+  .reason-carousel .reason__title { font-size: clamp(26px, min(9vw, 14cqh), 46px); }
 }
 @media (max-width: 550px) {
   .social-videos { @apply grid-cols-1; }

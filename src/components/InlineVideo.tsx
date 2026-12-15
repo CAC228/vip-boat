@@ -144,7 +144,6 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
   function syncPlayback() {
     const video = player.current;
     const transition = speedTransition.current;
-    // WebKit can restart playback after a rate change even if Pause was pressed meanwhile.
     if (video && !video.paused && transition?.paused && performance.now() < transition.until) video.pause();
     setPaused(video?.paused ?? true);
   }
@@ -153,7 +152,6 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
     const video = player.current;
     if (!video) return;
     setPosition(seconds);
-    // WebKit can finish an older seek over a newer one. Apply the last input after seeked.
     if (video.seeking) queuedSeek.current = seconds;
     else video.currentTime = seconds;
   }
@@ -215,6 +213,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
           onChange={event => seek(event.currentTarget.valueAsNumber)} />
       </label>
       <button type="button" aria-label={muted ? copy.unmute : copy.mute} onClick={toggleSound}><Icon name={muted ? "muted" : "sound"} /></button>
+      {canExpand && <button type="button" aria-label={copy.expand} title={copy.expand} onClick={expand}><Icon name="expand" /></button>}
       <button ref={gear} type="button" aria-label={copy.settings} title={copy.settings} aria-expanded={settingsOpen}
         aria-controls={settingsOpen ? settingsId : undefined} onClick={() => setSettingsOpen(open => !open)}><Icon name="settings" /></button>
     </div>}
@@ -226,8 +225,7 @@ export function InlineVideo({ player, src, standby = false, title, language, onR
             <option key={rate} value={rate}>{rate.toLocaleString(language)}×</option>)}
         </select>
       </label>
-      {canExpand ? <button type="button" onClick={expand}><Icon name="expand" />{copy.expand}</button> :
-        <a href={separateUrl} target="_blank" rel="noopener" onClick={() => { player.current?.pause(); setSettingsOpen(false); }}><Icon name="open" />{copy.open}</a>}
+      {!canExpand && <a href={separateUrl} target="_blank" rel="noopener" onClick={() => { player.current?.pause(); setSettingsOpen(false); }}><Icon name="open" />{copy.open}</a>}
     </div>}
   </>;
 }

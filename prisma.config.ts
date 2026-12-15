@@ -1,3 +1,4 @@
+import 'dotenv/config.js'
 import { defineConfig } from "prisma/config";
 
 export default defineConfig({

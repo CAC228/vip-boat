@@ -1,9 +1,10 @@
 import { serviceEditor, parseServices } from "./admin-calculators";
-import { defaultCalculator, type CalculatorConfig, type ExtraService } from "./estimate";
+import { defaultCalculator, type CalculatorConfig, type ExtraService, type MinHoursRule } from "./estimate";
 import { categoryRates, type VesselRates } from "./vessel-rates";
-import { parseVesselRates, vesselRatesEditor } from "./admin-vessel-rates";
+import { minHoursEditor, parseMinHoursRules, parseVesselRates, vesselRatesEditor } from "./admin-vessel-rates";
 import { documents, isEditorialSection } from "@/data/editorial";
 import { fleetSections } from "@/data/rental";
+import { saleCategories } from "@/data/site";
 import { vesselFilters } from "@/data/fleet-filters";
 import { blockTable, editorGroup, escape, vesselEditors, InvalidInput } from "./admin-layout";
 import { ZodError } from "zod";
@@ -46,6 +47,18 @@ const description = field("description", "Описание", "area");
 const fullCopy = panel("Подробности карточки", field("bodyRu", "Полное описание на русском", "area"),
   field("specifications", "Характеристики, по одной в строке", "lines"),
   field("faqRu", "Вопросы и ответы на русском. Ответ пишите со следующей строки, между вопросами оставляйте пустую строку", "area"));
+const foreign = { en: "English", zh: "中文" } as const;
+const foreignCopy = (language: keyof typeof foreign) => panel(foreign[language] + " · подробности",
+  field(language + ".body", "Полное описание · " + foreign[language], "area"),
+  field(language + ".specifications", "Характеристики · " + foreign[language] + ", по одной в строке", "lines"),
+  field(language + ".faq", "Вопросы и ответы · " + foreign[language] + ". Ответ со следующей строки, между вопросами пустая строка", "area"));
+const vesselLanguage = (language: keyof typeof foreign) => panel(
+  foreign[language] + (language === "zh" ? " · без китайского описания судно не показывается на китайской версии" : ""),
+  field(language + ".name", "Название · " + foreign[language]),
+  field(language + ".description", "Описание · " + foreign[language], "area"),
+  field(language + ".amenities", "Удобства · " + foreign[language] + ", по одному в строке", "lines"),
+  field(language + ".pier", "Причал · " + foreign[language]),
+);
 const translated = (language: string, label: string) =>
   panel(
     label,
@@ -60,6 +73,8 @@ const article = [
   translated("zh", "中文"),
   panel("Материалы", field("image", "Обложка", "text", true), field("menu", "Ссылка на меню")),
   fullCopy,
+  foreignCopy("en"),
+  foreignCopy("zh"),
   panel("Стоимость и гости", field("priceFrom", "Стоимость от, ₽", "number"), field("priceOld", "Цена до скидки, ₽", "number"),
     field("capacity", "Максимум гостей", "number")),
 ];
@@ -90,6 +105,10 @@ const sections: Partial<Record<Resource, Section[]>> = {
       select("companyReviews", "Отзывы о VIP Boat в карточке", { false: "Скрыть", true: "Показать" }),
     ),
     fullCopy,
+    vesselLanguage("en"),
+    foreignCopy("en"),
+    vesselLanguage("zh"),
+    foreignCopy("zh"),
     panel(
       "Компоновка",
       select("configuration.decks", "Палубы", { "": "Не указано", "1": "Одна", "2": "Две" }),
@@ -123,6 +142,10 @@ const sections: Partial<Record<Resource, Section[]>> = {
       "Партнёр",
       title,
       description,
+      field("en.name", "Название · English"),
+      field("en.description", "Описание · English", "area"),
+      field("zh.name", "Название · 中文"),
+      field("zh.description", "Описание · 中文", "area"),
       field("photos", "Фотографии, по одной в строке", "lines"),
       field("video", "Видеообзор"),
     ),
@@ -138,11 +161,34 @@ const sections: Partial<Record<Resource, Section[]>> = {
     panel(
       "Предложение",
       title,
+      select("category", "Раздел продажи", saleCategories),
       field("meta", "Характеристики", "text", true),
       field("price", "Цена", "text", true),
       field("image", "Фотография", "text", true),
       field("href", "Ссылка на предложение", "text", true),
     ),
+    panel(
+      "Страница яхты",
+      field("builder", "Верфь"),
+      field("model", "Модель"),
+      field("year", "Год", "number"),
+      field("length", "Длина, м", "decimal"),
+      field("priceEur", "Цена в евро для поисковиков", "number"),
+      field("description", "Описание. Жирный текст — **так**, абзацы через пустую строку", "area"),
+      field("specifications", "Характеристики, по одной в строке: Название — значение", "lines"),
+      field("photos", "Фотографии, по одной в строке: сначала экстерьер, потом интерьер", "lines"),
+      field("interiorPhotos", "Из них интерьер, по одной в строке", "lines"),
+      field("planLines", "Схемы палуб, по одной в строке: Название | Name | 名称 | ссылка на схему", "lines"),
+      field("videoLink", "Ссылка на видео"),
+    ),
+    ...(["en", "zh"] as const).map(language => panel(
+      foreign[language] + (language === "zh" ? " · без китайского описания страница яхты не показывается на китайской версии" : ""),
+      field(language + ".name", "Название · " + foreign[language]),
+      field(language + ".meta", "Краткие характеристики · " + foreign[language]),
+      field(language + ".price", "Цена · " + foreign[language]),
+      field(language + ".description", "Описание · " + foreign[language], "area"),
+      field(language + ".specifications", "Характеристики · " + foreign[language] + ", по одной в строке", "lines"),
+    )),
   ],
   routes: [...article, panel("Видео и схема маршрута",
     field("video", "Видеообзор маршрута, MP4/WebM или ссылка VK/RuTube"), field("routeMap", "Схема маршрута, изображение"), programPhotos)],
@@ -169,6 +215,12 @@ const sections: Partial<Record<Resource, Section[]>> = {
       field("heroTitle.0", "Верхняя строка заголовка", "text", true),
       field("heroTitle.1", "Основная строка заголовка", "text", true),
       field("heroText", "Подзаголовок", "area", true),
+      field("en.city", "Город · English"),
+      field("en.heroTitle", "Заголовок · English"),
+      field("en.heroText", "Подзаголовок · English", "area"),
+      field("zh.city", "Город · 中文"),
+      field("zh.heroTitle", "Заголовок · 中文"),
+      field("zh.heroText", "Подзаголовок · 中文", "area"),
       field("heroPhotos", "Кадры слайдера · фото или видео MP4/WebM, по одному в строке", "lines", true),
     ),
     panel(
@@ -179,7 +231,9 @@ const sections: Partial<Record<Resource, Section[]>> = {
     ),
   ],
   media: [
-    panel("Главная", field("social", "Видео на главной"), field("reviews", "Отзывы в Яндекс Картах")),
+    panel("Главная", field("social", "Видео на главной"),
+      field("reels", "Вертикальные видео внизу главной (как рилсы), по одному в строке", "lines"),
+      field("reviews", "Отзывы в Яндекс Картах")),
     panel(
       "Круизы",
       field("cruisePhotos", "Фотографии круизов, по одной в строке", "lines"),
@@ -200,6 +254,14 @@ const sections: Partial<Record<Resource, Section[]>> = {
       field("saleText", "Текст", "area", true),
       field("saleImage", "Фотография", "text", true),
     ),
+    ...(["en", "zh"] as const).map(language => panel(
+      foreign[language] + " · пустые поля заменяются стандартным переводом",
+      field(language + ".introTitle", "Заголовок вступления, две строки", "lines"),
+      field(language + ".introText", "Текст вступления", "area"),
+      field(language + ".occasions", "Поводы, по одному в строке", "lines"),
+      field(language + ".saleTitle", "Заголовок продажи, две строки", "lines"),
+      field(language + ".saleText", "Текст продажи", "area"),
+    )),
   ],
   pricing: [
     panel(
@@ -208,7 +270,7 @@ const sections: Partial<Record<Resource, Section[]>> = {
       hoursField("maxHours", "Максимум часов"),
     ),
     panel(
-      "Коэффициенты аренды",
+      "Коэффициенты стандартного календаря",
       multiplier("peak", "Высокий сезон · 10 июня — 5 июля"),
       multiplier("season", "Сезон · 22 мая — 13 сентября"),
       multiplier("weekend", "Пятница — воскресенье"),
@@ -263,11 +325,22 @@ const repeating = {
       second: "Вторая строка",
       text: "Текст",
       image: "Фотография",
+      kickerEn: "Надзаголовок · English",
+      firstEn: "Первая строка · English",
+      secondEn: "Вторая строка · English",
+      textEn: "Текст · English",
+      kickerZh: "Надзаголовок · 中文",
+      firstZh: "Первая строка · 中文",
+      secondZh: "Вторая строка · 中文",
+      textZh: "Текст · 中文",
     },
   },
-  vesselTypes: { title: "Категории флота", columns: { title: "Название", text: "Текст", href: "Ссылка" } },
-  reviews: { title: "Отзывы", columns: { name: "Имя гостя", text: "Отзыв" } },
-  saleSteps: { title: "Этапы покупки", columns: { title: "Название", text: "Описание" } },
+  vesselTypes: { title: "Категории флота", columns: { title: "Название", text: "Текст", href: "Ссылка",
+    titleEn: "Название · English", textEn: "Текст · English", titleZh: "Название · 中文", textZh: "Текст · 中文" } },
+  reviews: { title: "Отзывы", columns: { name: "Имя гостя", text: "Отзыв",
+    nameEn: "Имя · English", textEn: "Отзыв · English", nameZh: "Имя · 中文", textZh: "Отзыв · 中文" } },
+  saleSteps: { title: "Этапы покупки", columns: { title: "Название", text: "Описание",
+    titleEn: "Название · English", textEn: "Описание · English", titleZh: "Название · 中文", textZh: "Описание · 中文" } },
 };
 function repeatValues(group: string, keys: string[], form: URLSearchParams) {
   return form
@@ -289,7 +362,7 @@ function repeatEditors(data: ObjectData, draft?: URLSearchParams, sections: Reco
             ([k, label]) =>
               "<label>" +
               label +
-              (k === "text"
+              (k === "text" || k === "textEn" || k === "textZh"
                 ? '<textarea name="' +
                   group +
                   "." +
@@ -330,6 +403,8 @@ export function renderFields(
   }
   if (group === "site" && Array.isArray(row.socials))
     values.socialLines = row.socials.map((s) => s.label + " | " + s.href);
+  if (group === "sales" && Array.isArray(row.deckPlans))
+    values.planLines = (row.deckPlans as ObjectData[]).map((p) => [p.title, p.titleEn ?? "", p.titleZh ?? "", p.photo].join(" | "));
   let firstError = true;
   function control(f: Field) {
     const raw = read(values, f.key);
@@ -395,7 +470,14 @@ export function renderFields(
     const body = help + '<div class="fields">' + s.fields.map(control).join("") + "</div>";
     return editorGroup(s.fields[0].key.replaceAll(".", "-"), s.title, body);
   });
-  if (group === "pricing") formSections.unshift(serviceEditor(row.extras as ExtraService[], draft));
+  if (group === "pricing") {
+    formSections.unshift(serviceEditor(row.extras as ExtraService[], draft));
+    const standard = categoryRates({ ...(row as unknown as CalculatorConfig), rates: null });
+    formSections.push(
+      vesselRatesEditor(row.rates as VesselRates | null | undefined, standard, draft, "pricing"),
+      minHoursEditor(row.minHoursRules as MinHoursRule[] | undefined, draft),
+    );
+  }
   if (group === "landing") formSections.push(...repeatEditors(row, draft));
   if (group === "vessels" || isEditorialSection(group)) formSections.push(...repeatEditors(row, draft, catalogRepeats));
   if (group === "vessels") {
@@ -491,7 +573,17 @@ export function parseFields(group: Resource, form: URLSearchParams) {
         if (value !== "" && value !== undefined) nested[key] = value;
       } else output[parent] = value;
     }
-  if (group === "pricing") output.extras = parseServices(form);
+  for (const language of ["en", "zh"]) {
+    const copy = output[language];
+    if (!copy || typeof copy !== "object") continue;
+    for (const [key, value] of Object.entries(copy as ObjectData)) if (Array.isArray(value) && !value.length) delete (copy as ObjectData)[key];
+  }
+  if (group === "pricing") {
+    output.extras = parseServices(form);
+    if (form.has("rateMode")) output.rates = parseVesselRates(form);
+    const rules = parseMinHoursRules(form);
+    if (rules) output.minHoursRules = rules;
+  }
   if (group === "vessels" || isEditorialSection(group)) {
     output.materials = repeatValues("materials", Object.keys(catalogRepeats.materials.columns), form);
     output.guestReviews = repeatValues("guestReviews", Object.keys(catalogRepeats.guestReviews.columns), form)
@@ -518,14 +610,26 @@ export function parseFields(group: Resource, form: URLSearchParams) {
       .map((title, i) => ({
         title: title.trim(),
         text: form.getAll("blockText")[i]?.trim(),
+        titleEn: form.getAll("blockTitleEn")[i]?.trim() || undefined,
+        textEn: form.getAll("blockTextEn")[i]?.trim() || undefined,
+        titleZh: form.getAll("blockTitleZh")[i]?.trim() || undefined,
+        textZh: form.getAll("blockTextZh")[i]?.trim() || undefined,
         photo: form.getAll("blockPhoto")[i]?.trim(),
         table: blockTable(form.getAll("blockTable")[i] ?? "", i),
       }))
       .filter((b) => b.title || b.text || b.photo || b.table);
     output.deckPlans = form
       .getAll("planTitle")
-      .map((title, i) => ({ title: title.trim(), photo: form.getAll("planPhoto")[i]?.trim() }))
+      .map((title, i) => ({ title: title.trim(), titleEn: form.getAll("planTitleEn")[i]?.trim() || undefined, titleZh: form.getAll("planTitleZh")[i]?.trim() || undefined, photo: form.getAll("planPhoto")[i]?.trim() }))
       .filter((p) => p.title || p.photo);
+  } else if (group === "sales") {
+    output.deckPlans = strings(output.planLines).map((line) => {
+      const parts = line.split("|").map((part) => part.trim());
+      const photo = parts.pop() ?? "";
+      const [title = "", titleEn, titleZh] = parts;
+      return { title, ...(titleEn && { titleEn }), ...(titleZh && { titleZh }), photo };
+    });
+    delete output.planLines;
   } else if (group === "landing") {
     for (const [key, spec] of Object.entries(repeating))
       output[key] = repeatValues(key, Object.keys(spec.columns), form);

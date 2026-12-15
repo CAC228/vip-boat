@@ -1,11 +1,16 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
+    const { log, errorInfo } = await import("./lib/log");
+    const { trustExtraCertificates } = await import("./lib/trusted-ca");
+    const ca = trustExtraCertificates();
+    log(ca.applied ? "info" : "warn", "startup.certificates", ca);
     const { openStore } = await import("./lib/store");
     try {
       await openStore();
+      log("info", "startup.database", { ok: true });
     } catch (error) {
+      log("error", "startup.database", errorInfo(error));
       if (process.env.NODE_ENV !== "production") throw error;
-      // Next.js может оставить процесс запущенным после ошибки в register().
       process.exit(1);
     }
     const { startNotifications } = await import("./lib/notification-worker");

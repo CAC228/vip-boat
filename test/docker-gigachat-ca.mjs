@@ -3,7 +3,6 @@ import { X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { getCACertificates } from "node:tls";
 
-// Проверяем именно загруженные при старте Node.js сертификаты, без запросов к GigaChat.
 assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED, "0");
 const extra = getCACertificates("extra").map(pem => new X509Certificate(pem));
 assert.equal(extra.length, 2);

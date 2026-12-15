@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { editorial } from "@/data/editorial";
-import { showcaseText } from "@/data/showcase-copy";
 import { interfaceText, localized, type Language } from "@/data/locale";
-import { readPartners, type Partner } from "@/lib/content";
+import { partnerText, readPartners, type Partner } from "@/lib/content";
 import { descriptionTeaser, isLongDescription } from "@/lib/editorial-copy";
 import { EnquireButton } from "../EnquireButton";
 import { ExternalMedia } from "../ExternalMedia";
@@ -25,13 +24,14 @@ export async function CateringPartners({ language }: { language: Language }) {
       {partners.length ? <ul className="cards cards--3">
         {partners.map(partner => {
           const href = localized(language, "/catering/partners/" + partner.slug);
+          const text = partnerText(partner, language);
           return <li key={partner.slug}><article className="partner-preview flex h-full flex-col bg-sand wrap-anywhere">
-            {partner.photos[0] && <Link href={href} tabIndex={-1} aria-label={partner.name}>
+            {partner.photos[0] && <Link href={href} tabIndex={-1} aria-label={text.name}>
               <Photo src={partner.photos[0]} />
             </Link>}
             <div className="partner-preview__body flex flex-1 flex-col items-start">
-              <h3>{partner.name}</h3>
-              <p>{descriptionTeaser(showcaseText(partner.description, language), language)}</p>
+              <h3>{text.name}</h3>
+              <p>{descriptionTeaser(text.description, language)}</p>
               <Link className="link-arrow" href={href}>{labels.details} →</Link>
             </div>
           </article></li>;
@@ -42,13 +42,15 @@ export async function CateringPartners({ language }: { language: Language }) {
   );
 }
 
-export function CateringPartnerDetail({ partner, language }: { partner: Partner; language: Language }) {
+export function CateringPartnerDetail({ partner: source, language }: { partner: Partner; language: Language }) {
   const labels = copy[language];
+  const text = partnerText(source, language);
+  const partner = { ...source, name: text.name };
   const frames = partner.photos.map((asset, index) => <Photo key={asset} src={asset} label={partner.name} sizes="(max-width: 860px) 94vw, 55vw" priority={index === 0} />);
   if (partner.video) frames.push(<ExternalMedia key="video" src={partner.video} title={partner.name} language={language}
     poster={partner.photos[0] && <Photo src={partner.photos[0]} sizes="(max-width: 860px) 94vw, 55vw" />} />);
   const menus = Object.entries(partner.menus) as [keyof Partner["menus"], string | undefined][];
-  const description = showcaseText(partner.description, language);
+  const description = text.description;
   return <>
     <InteriorHeading title={partner.name} home={{ href: localized(language), label: interfaceText[language].home }}
       parent={{ href: localized(language, "/catering"), label: editorial.catering.title[language] }} />

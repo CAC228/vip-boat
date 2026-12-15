@@ -15,7 +15,6 @@ test("the visible cross stays centred in the chat and other dialog buttons", asy
     await expect(button).toBeVisible();
     const box = await button.boundingBox();
     expect([box.width, box.height]).toEqual([44, 44]);
-    // Измеряем сам крестик, исключая рамку и обводку фокуса.
     const { data, info } = await sharp(await button.screenshot()).removeAlpha().greyscale().raw().toBuffer({ resolveWithObject: true });
     const xs = [], ys = [];
     for (let y = Math.ceil(info.height / 4); y < info.height * .75; y++) {

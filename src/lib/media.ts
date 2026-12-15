@@ -1,5 +1,5 @@
 import manifest from "../data/media.json" with { type: "json" };
-import catalogOriginals from "../data/imported-originals.json" with { type: "json" };
+import catalogOriginals from "../data/catalog-originals.json" with { type: "json" };
 
 type Variants = Record<string, [string, number]>;
 const aliases = manifest.aliases as Record<string, string>;
@@ -28,10 +28,10 @@ export function fullSizePhoto(asset: string) {
 }
 
 export function responsivePhoto(asset: string, sizes: string) {
-  const imported = /^(\/media\/catalog\/[a-f0-9]{24})-(\d+)x(\d+)\.webp$/.exec(asset);
-  if (imported) {
-    const width = Number(imported[2]), height = Number(imported[3]);
-    const srcSet = width > 480 ? `${imported[1]}-480.webp 480w, ${asset} ${width}w` : `${asset} ${width}w`;
+  const catalog = /^(\/media\/(?:catalog\/[a-f0-9]{24}|sale\/[a-z0-9-]+\/[a-z0-9-]+))-(\d+)x(\d+)\.webp$/.exec(asset);
+  if (catalog) {
+    const width = Number(catalog[2]), height = Number(catalog[3]);
+    const srcSet = width > 480 ? `${catalog[1]}-480.webp 480w, ${asset} ${width}w` : `${asset} ${width}w`;
     return { src: asset, srcSet, sizes, width, height, avifSrcSet: undefined };
   }
   const key = photoKey(asset);

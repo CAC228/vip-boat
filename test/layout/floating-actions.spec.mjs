@@ -18,7 +18,6 @@ async function tapBeside(page, target, selector) {
   expect(point.offset).toBeLessThanOrEqual(1);
   expect(point.gap, selector).toBeGreaterThanOrEqual(0);
   expect(point.hit, selector).toBe(true);
-  // A locator tap could scroll the target out from under the floating button.
   await page.touchscreen.tap(point.x, point.y);
   await expect(page.locator("#visitor-chat[open], #site-contact[open]")).toHaveCount(0);
 }

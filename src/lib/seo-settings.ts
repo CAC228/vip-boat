@@ -53,7 +53,6 @@ export async function saveSeo(address: string, patch: unknown, revision: number)
   const data = values.parse({ ...current.config, ...values.partial().parse(patch) });
   const result = await saveRecord("seo-pages/" + address, { ...data, path: address }, revision);
   revalidatePath(address.split("?")[0]);
-  // A page's language alternatives and sitemap entries also depend on its indexability.
   revalidatePath("/", "layout"); revalidatePath("/sitemap.xml");
   return { ...data, revision: result };
 }

@@ -1,0 +1,57 @@
+[
+  {
+    "source": "/events/svadba",
+    "destination": "/events/wedding",
+    "permanent": true
+  },
+  {
+    "source": "/product-category/routes/marshrut-petrovskaya-venetsiya",
+    "destination": "/routes/petrovskaya-venetsiya",
+    "permanent": true
+  },
+  {
+    "source": "/arenda-catera/%D1%81haparral-240-signature",
+    "destination": "/arenda-catera/chaparral-240-signature",
+    "permanent": true
+  },
+  {
+    "source": "/events/korporativ-na-yahte-ili-teplohode",
+    "destination": "/events/corporate",
+    "permanent": true
+  },
+  {
+    "source": "/cruises/retro-teplohods/politruk-bocharov",
+    "destination": "/cruises/politruk-bocharov",
+    "permanent": true
+  },
+  {
+    "source": "/cruises/yachts/spb_msk",
+    "destination": "/cruises/sankt-peterburg-moskva",
+    "permanent": true
+  },
+  {
+    "source": "/cruises/yachts/valaam",
+    "destination": "/cruises/valaam",
+    "permanent": true
+  },
+  {
+    "source": "/cruises/yachts/kizhi",
+    "destination": "/cruises/kizhi",
+    "permanent": true
+  },
+  {
+    "source": "/cruises/retro-teplohods/priozersk-ladoga-skerries",
+    "destination": "/cruises/ladoga",
+    "permanent": true
+  },
+  {
+    "source": "/fotosessiya-na-katere",
+    "destination": "/events/fotosessiya-na-katere",
+    "permanent": true
+  },
+  {
+    "source": "/swadebnay-fotosessiya-na-yachte",
+    "destination": "/events/swadebnay-fotosessiya-na-yachte",
+    "permanent": true
+  }
+]

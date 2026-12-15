@@ -97,8 +97,9 @@ export async function setting(group: Resource, id?: string, publicOnly = false) 
   if (group === "landing") return readLanding();
   if (group === "media") return readMediaSettings();
   if (group === "site") {
-    const { phone, email, city, socials, heroTitle, heroText, heroPhotos, revision } = await readSite();
-    return { phone, email, city, socials, heroTitle, heroText, heroPhotos, revision };
+    const { phone, email, city, socials, heroTitle, heroText, heroPhotos, revision, ...rest } = await readSite();
+    const { en, zh } = rest as { en?: unknown; zh?: unknown };
+    return { phone, email, city, socials, heroTitle, heroText, heroPhotos, ...(en ? { en } : {}), ...(zh ? { zh } : {}), revision };
   }
   throw new Problem(404, "Раздел не найден.");
 }
@@ -148,11 +149,9 @@ function formGalleryOrder(previous: Gallery, next: Gallery) {
   const sameInterior = same(priorInterior, interior);
   if (sameInterior && same(previous.images.filter((_, i) => !priorSlots[i]), exterior)) return previous.images;
 
-  // The form edits two lists, while the public gallery can interleave them.
   const lastExterior = priorSlots.lastIndexOf(false);
   const lastInterior = priorSlots.lastIndexOf(true);
   if (lastExterior < 0 || lastInterior < 0) return next.images;
-  // Первым в подборке может быть превью. При добавлении и удалении не переставляем остальные кадры.
   const retained = priorInterior.filter(photo => interiorKeys.has(photoKey(photo)));
   const reordered = !same(retained, interior.filter(photo => priorKeys.has(photoKey(photo))));
   const inGallery = previous.images.filter((photo, i) => priorSlots[i] && interiorKeys.has(photoKey(photo)));

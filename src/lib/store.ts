@@ -1,91 +1,57 @@
 import { randomUUID } from "node:crypto";
-import { constants } from "node:fs";
-import { access, mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import pg, { type Pool, type PoolClient } from "pg";
-import database, { type StorageInfo } from "../../scripts/database.cjs";
-import { migrate } from "./postgres-migration.ts";
 
 export class Conflict extends Error {
   constructor(message = "Запись изменилась. Откройте свежую версию перед сохранением.") { super(message); }
 }
 
-type Store = { pool: Pool; db: PrismaClient; schema: string };
-const shared = globalThis as typeof globalThis & { vipBoatPostgres?: Promise<Store> };
+const shared = globalThis as typeof globalThis & { vipBoatPrisma?: Promise<PrismaClient> };
 
-async function initializeData(pool: Pool, db: PrismaClient, root: string, info: StorageInfo) {
-  // До окончания запуска пул доступен только Prisma. Проверки схемы и DDL
-  // должны работать на том же соединении, чтобы откатить и таблицы, и данные.
-  let connection: PoolClient | undefined;
-  const acquired = (client: PoolClient) => { connection = client; };
-  pool.on("acquire", acquired);
-  try {
-    await db.$transaction(async tx => {
-      const client = connection;
-      if (!client || pool.totalCount - pool.idleCount !== 1) throw database.problem("DB_TRANSACTION");
-      await database.prepareSchema(client, info);
-      await migrate(tx, root, info);
-      if (info.version! < database.supported) await database.inspect(client, info);
-      info.stage = "commit";
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, maxWait: 10_000, timeout: 120_000 });
-  } finally { pool.off("acquire", acquired); }
+function createClient() {
+  const value = process.env.DATABASE_URL;
+  if (!value) throw new Error("DATABASE_URL is not set");
+  const url = new URL(value);
+  const schema = url.searchParams.get("schema") || undefined;
+  url.searchParams.delete("schema");
+  const adapter = new PrismaPg(
+    { connectionString: url.href, max: 8, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000 },
+    schema ? { schema } : undefined,
+  );
+  return new PrismaClient({ adapter });
 }
 
-async function initialize(): Promise<Store> {
-  const info: StorageInfo = { stage: "configuration", started: Date.now() };
-  let pool: Pool | undefined;
-  let db: PrismaClient | undefined;
+async function initialize() {
+  const db = createClient();
   try {
-    pool = new pg.Pool({ ...database.connection(), max: 8, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
-    pool.on("error", error => console.error("VIP Boat PostgreSQL connection error",
-      JSON.stringify(database.diagnostic({ ...info, stage: "pool" }, error))));
-    info.stage = "data-volume";
-    const root = resolve(process.env.VIP_BOAT_DATA_DIR || "data");
-    await mkdir(root, { recursive: true, mode: 0o700 });
-    await access(root, constants.R_OK | constants.W_OK | constants.X_OK);
-    info.stage = "connect";
-    await database.inspectServer(pool, info);
-    info.stage = "prisma-client";
-    db = new PrismaClient({ adapter: new PrismaPg(pool, { schema: info.schema }) });
-    await initializeData(pool, db, root, info);
-    info.stage = "ready";
-    console.info("VIP Boat storage", JSON.stringify(database.diagnostic(info)));
-    return { db, pool, schema: info.schema! };
+    await db.$queryRaw`SELECT 1`;
+    console.info("VIP Boat storage ready");
+    return db;
   } catch (error) {
-    console.error("VIP Boat storage initialization failed", JSON.stringify(database.diagnostic(info, error)));
-    await db?.$disconnect().catch(() => undefined);
-    await pool?.end().catch(() => undefined);
+    console.error("VIP Boat storage initialization failed", (error as { code?: string }).code ?? "UNKNOWN");
+    await db.$disconnect().catch(() => undefined);
     throw error;
   }
 }
 
 function store() {
-  if (!shared.vipBoatPostgres) {
+  if (!shared.vipBoatPrisma) {
     const ready = initialize().catch(error => {
-      if (shared.vipBoatPostgres === ready) delete shared.vipBoatPostgres;
+      if (shared.vipBoatPrisma === ready) delete shared.vipBoatPrisma;
       throw error;
     });
-    shared.vipBoatPostgres = ready;
+    shared.vipBoatPrisma = ready;
   }
-  return shared.vipBoatPostgres;
+  return shared.vipBoatPrisma;
 }
 
-export async function openStore() { return (await store()).db; }
-
-// LISTEN должен оставаться на одном соединении независимо от запросов Prisma.
-export async function notificationPool() {
-  const { pool, schema } = await store();
-  return { pool, schema };
-}
+export async function openStore() { return store(); }
 
 export async function closeStore() {
-  const current = shared.vipBoatPostgres;
+  const current = shared.vipBoatPrisma;
   if (!current) return;
-  delete shared.vipBoatPostgres;
-  const { db, pool } = await current;
-  try { await db.$disconnect(); } finally { await pool.end(); }
+  delete shared.vipBoatPrisma;
+  await (await current).$disconnect();
 }
 
 export async function transaction<T>(operation: (client: Prisma.TransactionClient) => Promise<T>) {
@@ -93,7 +59,6 @@ export async function transaction<T>(operation: (client: Prisma.TransactionClien
 }
 
 export async function withUploadGuards<T>(keys: string[], operation: (client: Prisma.TransactionClient) => Promise<T>) {
-  // Конкурирующие вставки одного ключа ждут завершения транзакции. При откате ключи исчезнут сами.
   const ordered = [...new Set(keys)].sort();
   return transaction(async client => {
     await client.uploadGuard.createMany({ data: ordered.map(key => ({ key })) });
@@ -157,7 +122,6 @@ export async function listJson<T>(group: string, limit?: number): Promise<T[]> {
   return (await collection<T>(group, limit)).map(entry => entry.value);
 }
 
-// contains в PostgreSQL использует LIKE. Для поиска подстроки нужны буквальные %, _ и \.
 export function literalSearch(query: string) {
   return query.toLowerCase().replace(/[\\%_]/g, "\\$&");
 }
@@ -221,7 +185,6 @@ export async function claimDelivery(channels: string[], now = Date.now()) {
   });
   const token = randomUUID();
   for (const job of candidates) {
-    // Только один обработчик может заменить ранее прочитанный статус и токен.
     const claimed = await db.delivery.updateMany({
       where: job,
       data: { state: "sending", token, due: now + 120_000, attempts: { increment: 1 } },

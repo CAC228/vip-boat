@@ -38,7 +38,6 @@ function chatSocketUrl(source: string) {
 
 export function chatSocketPolicy(request: Request) {
   const url = chatSocketUrl(chatRequestOrigin(request));
-  // При локальном запуске порт может поменяться после перезапуска процесса.
   return directSocket(url) && !Number(process.env.VIP_BOAT_CHAT_WS_PORT) ? "ws://" + url.hostname + ":*" : url.origin;
 }
 
@@ -64,7 +63,6 @@ async function takeTicket(ticket: string, origin: string, kind: Grant["kind"]) {
   if (!ticketId.test(ticket)) return;
   const db = await openStore();
   try {
-    // Условия проверяются при удалении. Один билет нельзя использовать дважды.
     const row = await db.boatRecord.delete({
       where: { key: ticketKey(ticket), AND: [
         { payload: { path: ["origin"], equals: origin } },

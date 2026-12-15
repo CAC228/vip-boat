@@ -5,11 +5,12 @@ import { enabledChannels } from "./notification-channels.ts";
 import { aiConfigured } from "./gigachat.ts";
 import { Problem } from "./problem.ts";
 import { openStore, transaction } from "./store.ts";
+import { publishChatChange } from "./chat-events.ts";
 
 export const reviewMs = 7000;
 export const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 type Draft = { id: string; stage: "queued" | "generating" | "review" | "failed"; body?: string; lease?: string };
-type Thread = { id: string; source: string; mode: ChatMode; draft: Draft | null; due: bigint; revision: number };
+type Thread = { id: string; visitorHash: string; source: string; mode: ChatMode; draft: Draft | null; due: bigint; revision: number };
 export const chatVisitorKey = (token: string) => createHash("sha256").update(token).digest("hex");
 
 async function messages(db: Prisma.TransactionClient, id: string, limit = 260): Promise<ChatMessage[]> {
@@ -45,13 +46,16 @@ async function append(db: Prisma.TransactionClient, chat: { id: string }, messag
 
 class ChatChanged extends Error {}
 
-async function changeChat(operation: (client: Prisma.TransactionClient) => Promise<void>) {
-  // При одновременной отправке откатываем и сообщение, и уведомление, затем читаем свежий режим чата.
+async function changeChat(operation: (client: Prisma.TransactionClient) => Promise<Thread | void>) {
   for (let attempt = 0; attempt < 8; attempt++) {
-    try { return await transaction(operation); }
+    let changed: Thread | void;
+    try { changed = await transaction(operation); }
     catch (error) {
       if (!(error instanceof ChatChanged)) throw error;
+      continue;
     }
+    if (changed) publishChatChange({ id: changed.id, visitor: changed.visitorHash });
+    return;
   }
   throw new Problem(409, "Диалог изменился. Повторите отправку.");
 }
@@ -92,6 +96,7 @@ export function visitorSend(hash: string, source: string, id: string, body: stri
         data: [{ lead: "chat/" + chat.id + "/" + id, channel: "email" }], skipDuplicates: true,
       });
     }
+    return chat;
   });
 }
 
@@ -138,8 +143,10 @@ export function adminChange(id: string, action: { mode: ChatMode; draftId?: stri
       const last = action.mode === "ai" ? (await messages(client, id, 1))[0] : undefined;
       const draft: Draft | null = last?.role === "visitor" ? { id: randomUUID(), stage: "queued" } : null;
       await updateChat(client, chat, { mode: action.mode, draft: draft ?? Prisma.DbNull, due: draft ? now : 0 });
+      return chat;
     } else if (await append(client, chat, { ...action, role: "manager", at: now })) {
       await updateChat(client, chat, { mode: "manager", draft: Prisma.DbNull, due: 0, updated: now });
+      return chat;
     }
   });
 }
@@ -152,7 +159,7 @@ export async function claimDraft() {
       draft: { path: ["stage"], equals: stage },
     })) },
     orderBy: [{ due: "asc" }, { id: "asc" }], take: 8,
-    select: { id: true, source: true, lastVisitorPage: true, revision: true, draft: true },
+    select: { id: true, visitorHash: true, source: true, lastVisitorPage: true, revision: true, draft: true },
   });
   for (const chat of candidates) {
     const draft: Draft = { id: (chat.draft as Draft).id, stage: "generating", lease: randomUUID() };
@@ -160,7 +167,9 @@ export async function claimDraft() {
       where: { id: chat.id, revision: chat.revision, mode: "ai", due: { lte: now } },
       data: { draft, due: now + 70_000, revision: { increment: 1 } },
     });
-    if (claimed.count) return {
+    if (!claimed.count) continue;
+    publishChatChange({ id: chat.id, visitor: chat.visitorHash });
+    return {
       id: chat.id, page: chat.lastVisitorPage ?? chat.source, draft, messages: await messages(db, chat.id, 16),
     };
   }
@@ -170,14 +179,16 @@ export async function resolveDraft(chat: string, draft: Draft, body?: string) {
   const db = await openStore();
   const value: Draft = body ? { id: draft.id, stage: "review", body } : { id: draft.id, stage: "failed" };
   if (!draft.lease) return;
-  await db.chat.updateMany({
+  const updated = await db.chat.updateManyAndReturn({
     where: { id: chat, mode: "ai", AND: [
       { draft: { path: ["id"], equals: draft.id } },
       { draft: { path: ["lease"], equals: draft.lease } },
       { draft: { path: ["stage"], equals: "generating" } },
     ] },
     data: { draft: value, due: body ? Date.now() + reviewMs : 0, revision: { increment: 1 } },
+    select: { id: true, visitorHash: true },
   });
+  for (const row of updated) publishChatChange({ id: row.id, visitor: row.visitorHash });
 }
 
 export async function sendReviewedDrafts() {
@@ -186,17 +197,18 @@ export async function sendReviewedDrafts() {
   const ready = { mode: "ai", draft: { path: ["stage"], equals: "review" }, due: { lte: now } };
   const rows = await db.chat.findMany({
     where: ready, orderBy: [{ due: "asc" }, { id: "asc" }], take: 12,
-    select: { id: true, revision: true, draft: true },
+    select: { id: true, visitorHash: true, revision: true, draft: true },
   });
   for (const chat of rows) {
     const draft = chat.draft as Draft & { body: string };
-    await transaction(async client => {
-      // Перехват, новый вопрос или другой обработчик уже могли сменить ревизию.
+    const sent = await transaction(async client => {
       const claimed = await client.chat.updateMany({
         where: { ...ready, id: chat.id, revision: chat.revision },
         data: { draft: Prisma.DbNull, due: 0, updated: now, revision: { increment: 1 } },
       });
       if (claimed.count) await append(client, chat, { id: draft.id, role: "ai", body: draft.body, at: now });
+      return claimed.count > 0;
     });
+    if (sent) publishChatChange({ id: chat.id, visitor: chat.visitorHash });
   }
 }
