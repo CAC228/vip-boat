@@ -7,7 +7,7 @@ export async function verifyHeroMedia({ page, base, uploadedVideo, engine, json,
   const fields = page.locator("textarea[name=heroPhotos]");
   const save = page.getByRole("button", { name: "Сохранить", exact: true });
   const visitor = await page.context().browser().newPage({
-    viewport: page.viewportSize(), reducedMotion: engine === "webkit" ? "reduce" : "no-preference",
+    locale: "ru-RU", viewport: page.viewportSize(), reducedMotion: engine === "webkit" ? "reduce" : "no-preference",
   });
   const hero = visitor.locator(".hero--carousel");
   const video = hero.locator("video");

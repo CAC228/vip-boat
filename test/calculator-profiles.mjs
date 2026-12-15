@@ -213,7 +213,18 @@ export async function verifyCalculatorProfiles({ base, password, call, json, ver
       assert.ok((await sailCalc.locator('label:has([value="banquet"])').textContent()).includes("宴会"));
       assert.equal(await sailCalc.getByRole("checkbox").count(), 0);
       await mobile.goto(base + "/admin?section=pricing&id=" + scope);
-      assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const mode = mobile.locator('[name="rateMode"]');
+      const initialMode = await mode.inputValue();
+      await mobile.evaluate(() => document.fonts.ready);
+      for (const width of [360, 390, 320, 360]) {
+        await mobile.setViewportSize({ width, height: 800 });
+        for (const value of ["vessel", "category"]) {
+          await mode.selectOption(value);
+          assert.equal(await mobile.locator("[data-rate-fields]").isVisible(), value === "vessel");
+          assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), value + " at " + width);
+        }
+      }
+      await mode.selectOption(initialMode);
       await mobile.getByRole("button", { name: "Вернуть общие настройки" }).click();
       await mobile.locator(".saved").waitFor();
       assert.equal((await json(scoped)).inherited, true);

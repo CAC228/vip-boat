@@ -6,19 +6,6 @@ const keys = ["id", "label", "price", "unit", "enabled", "en", "zh"] as const;
 type Row = Partial<Record<(typeof keys)[number], string | number | boolean>>;
 const units = { booking: "за аренду", hour: "за час", guest: "за гостя" };
 const number = new Intl.NumberFormat("ru-RU");
-export const serviceScript = `
-function updateService(event) {
-  const service = event.target.closest("details.calc-service");
-  if (!service) return;
-  const value = key => service.querySelector('[name="extra.' + key + '"]').value;
-  const price = value("price");
-  service.querySelector("[data-service-name]").textContent = value("label").trim() || "Новая услуга";
-  service.querySelector("[data-service-rate]").textContent = price === "" ? "Цена не указана" :
-    new Intl.NumberFormat("ru-RU").format(Number(price)) + " ₽ " + ${JSON.stringify(units)}[value("unit")];
-  service.querySelector("[data-service-hidden]").hidden = value("enabled") !== "false";
-}
-document.addEventListener("input", updateService);
-document.addEventListener("change", updateService);`;
 
 function formRows(form: URLSearchParams) {
   const values = Object.fromEntries(keys.map((key) => [key, form.getAll("extra." + key)]));
@@ -55,7 +42,7 @@ function serviceRow(row: Row = {}) {
         ([v, text]) =>
           '<option value="' +
           v +
-          '"' +
+          '"' + (key === "unit" ? ' data-rate="' + units[v as keyof typeof units] + '"' : "") +
           (String(row[key] ?? fallback) === v ? " selected" : "") +
           ">" +
           text +

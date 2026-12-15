@@ -81,19 +81,6 @@ export function vesselRatesEditor(saved: VesselRates | null | undefined, inherit
     <button type="button" data-editor-action="add">Добавить событие</button></fieldset></fieldset>`);
 }
 
-export const vesselRatesScript = `
-document.addEventListener("change", event => {
-  if (event.target.name !== "rateMode") return;
-  const fields = event.target.form.querySelector("[data-rate-fields]");
-  fields.disabled = fields.hidden = event.target.value !== "vessel";
-});
-document.addEventListener("input", event => {
-  const season = event.target.closest(".rate-season");
-  if (!season) return;
-  const [from, to, factor] = Array.from(season.querySelectorAll("input"), field => field.value);
-  season.querySelector("small").textContent = from || to ? from + " – " + to + " · ×" + factor.replace(".", ",") : "Даты не заданы";
-});`;
-
 export function parseVesselRates(form: URLSearchParams) {
   if (form.get("rateMode") === "category") return null;
   if (form.get("rateMode") !== "vessel") throw new InvalidInput("Выберите правила категории или собственный тариф судна.");

@@ -15,7 +15,7 @@ import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, expect, webkit } from "@playwright/test";
@@ -131,6 +131,55 @@ async function json(path, method, body, headers, expected = 200) {
   assert.equal(r.status, expected, JSON.stringify(payload));
   return payload;
 }
+async function verifyFleetLookups() {
+  const api = "/api/v1/vessels";
+  const { items, total } = await json(api + "?limit=200");
+  assert.equal(items.length, total);
+  assert.equal(new Set(items.map(item => item.slug)).size, total);
+  const category = async section => (await json(api + "?limit=200&section=" + section)).items;
+  for (const section of new Set(items.map(item => item.section))) {
+    assert.deepEqual(await category(section), items.filter(item => item.section === section));
+  }
+  for (const { seo, ...listed } of items) {
+    const single = await json(api + "/" + listed.slug);
+    assert.deepEqual(single, listed, listed.slug);
+  }
+  const key = "/api/admin/vessels/jocore-a";
+  const original = await json(key);
+  const section = "arenda-catera";
+  const moved = await json(key, "PATCH", { section, tags: [] }, version(original.revision));
+  const card = await json(api + "/" + original.slug);
+  assert.equal(card.href, "/" + section + "/" + original.slug);
+  assert.deepEqual(card.images, original.images);
+  assert.deepEqual(card.en, original.en);
+  assert.deepEqual(card.zh, original.zh);
+  assert.ok(!(await category(original.section)).some(item => item.slug === original.slug));
+  assert.equal((await category(section)).filter(item => item.slug === original.slug).length, 1);
+  assert.equal((await call(original.href)).status, 404);
+  assert.equal((await call(card.href)).status, 200);
+  await json(key, "PATCH", { section: original.section, tags: original.tags }, version(moved.revision));
+  console.log("OK ·", total, "vessel lookups, category order, images and translations after moving a vessel");
+}
+
+async function verifyPanelScripts() {
+  const hooks = ["data-photo-order", "data-admin-chat", "data-fleet-order", "data-upload", "extra.unit", "rateMode"];
+  for (const [section, expected] of [
+    ["password", []], ["vessels", []], ["enquiries", []],
+    ["chat", ["data-admin-chat"]], ["fleet-order", ["data-fleet-order"]],
+    ["media", ["data-upload"]], ["pricing", ["extra.unit", "rateMode"]],
+    ["vessels&id=meridian-381", ["data-photo-order", "data-upload", "rateMode"]],
+  ]) {
+    const response = await call("/admin?section=" + section, "GET", undefined, auth);
+    assert.equal(response.status, 200, section);
+    const html = await response.text();
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+    assert.deepEqual(hooks.filter(hook => script.includes(hook)), expected, section);
+    if (!expected.length) assert.equal(script, "", section);
+    const allow = script ? "'sha256-" + createHash("sha256").update(script).digest("base64") + "'" : "'none'";
+    assert.ok(response.headers.get("content-security-policy").includes("script-src " + allow + ";"), section);
+  }
+}
+
 const version = (n) => ({ "If-Match": '"' + n + '"' });
 const legacy = {
   slug: "meridian-381",
@@ -155,6 +204,7 @@ try {
   await cp(join(root, ".next/standalone"), dir, { recursive: true });
   await Promise.all([
     cp(join(root, ".next/static"), join(dir, ".next/static"), { recursive: true }),
+    cp(join(root, "certs"), join(dir, "certs"), { recursive: true }),
     cp(join(root, "public"), join(dir, "public"), { recursive: true }),
     mkdir(join(data, "vessels"), { recursive: true }),
     mkdir(join(data, "leads"), { recursive: true }),
@@ -165,6 +215,8 @@ try {
   ] });
   await start();
   await verifyInitialPassword({base, data, password, database});
+  await verifyPanelScripts();
+  await verifyFleetLookups();
   for (const path of ["/admin", "/api/admin/vessels", "/api/admin/enquiries", "/api/admin/uploads"]) {
     assert.equal((await fetch(base + path)).status, 401, path);
   }
@@ -434,7 +486,7 @@ try {
       const actual = await (await call("/arenda-yachty/meridian-381")).text();
       assert.ok(actual.includes(nextTour) && actual.includes(uploadedVideo));
       assert.ok(actual.includes(legacy.seo.title));
-      const visitor = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+      const visitor = await browser.newPage({ locale: "ru-RU", viewport: { width, height: 900 }, reducedMotion: "reduce" });
       try {
         await visitor.goto(base + "/arenda-yachty/meridian-381");
         const overview = visitor.locator(".vessel-video__player");
@@ -521,7 +573,7 @@ try {
   assert.equal((await call("/arenda-catera/demo-boat")).status, 200);
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: "ru-RU" });
     await page.goto(base + "/arenda-catera/demo-boat?utm_source=browser#estimate");
     await page.locator("#estimate-drawer").getByRole("button", { name: "Продолжить к заявке" }).click();
     const modal = page.locator("dialog.enquire-dialog form");
