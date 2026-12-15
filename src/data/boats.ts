@@ -1,4 +1,3 @@
-// Сгенерировано из сохранённой главной страницы vip-boat.ru
 import type { Boat } from './types';
 
 export const boats: Boat[] = [

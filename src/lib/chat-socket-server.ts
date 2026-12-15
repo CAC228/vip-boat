@@ -1,54 +1,20 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import type { Pool, PoolClient, Notification } from "pg";
 import { WebSocket, WebSocketServer } from "ws";
 import { adminRevision } from "./admin-auth";
 import { chatCommand, chatObject, chatSnapshot } from "./chat-commands";
 import { uuid } from "./chat-store";
 import { chatSocketPath, chatSocketProtocol, chatSocketRuntime, takeChatTicket } from "./chat-ticket";
 import { Problem, problem } from "./management";
-import { notificationPool } from "./store";
+import { subscribeChatChanges } from "./chat-events";
 
 type Grant = NonNullable<Awaited<ReturnType<typeof takeChatTicket>>>;
-type ChatChange = { schema: string; id: string; visitor: string };
 type Peer = {
   ws: WebSocket;
   grant: Grant;
   alive: boolean;
   refresh: () => void;
 };
-const channel = "vip_boat_chat_changes";
-
-async function listenForChanges(pool: Pool, schema: string, update: (change?: ChatChange) => void) {
-  let client: PoolClient | undefined;
-  let disconnected = false;
-  function retry() {
-    if (disconnected) return;
-    disconnected = true;
-    if (client) {
-      client.off("notification", notify);
-      client.off("error", retry);
-      client.off("end", retry);
-      client.release(true);
-    }
-    setTimeout(() => void listenForChanges(pool, schema, update), 1000).unref();
-  }
-  function notify(event: Notification) {
-    if (event.channel !== channel || !event.payload) return;
-    try {
-      const change = JSON.parse(event.payload) as ChatChange;
-      if (change.schema === schema) update(change);
-    } catch { /* Ignore a notification that this app did not create. */ }
-  }
-  try {
-    client = await pool.connect();
-    client.once("error", retry);
-    client.once("end", retry);
-    client.on("notification", notify);
-    await client.query("LISTEN " + channel);
-    if (!disconnected) update();
-  } catch { retry(); }
-}
 
 function addPeer(ws: WebSocket, grant: Grant, peers: Set<Peer>) {
   const { subscription } = grant;
@@ -121,7 +87,6 @@ function addPeer(ws: WebSocket, grant: Grant, peers: Set<Peer>) {
 }
 
 async function start() {
-  const { pool, schema } = await notificationPool();
   const host = process.env.VIP_BOAT_CHAT_WS_HOST || "127.0.0.1";
   const port = Number(process.env.VIP_BOAT_CHAT_WS_PORT || 0);
   const peers = new Set<Peer>();
@@ -160,10 +125,10 @@ async function start() {
       }
     }
   }, 25_000).unref();
-  await listenForChanges(pool, schema, change => {
+  subscribeChatChanges(change => {
     for (const peer of peers) {
       const { subscription } = peer.grant;
-      if (!change || subscription.kind === "inbox" ||
+      if (subscription.kind === "inbox" ||
         (subscription.kind === "dialog" && subscription.id === change.id) ||
         (subscription.kind === "visitor" && subscription.key === change.visitor)) peer.refresh();
     }

@@ -27,8 +27,8 @@ export const fleetSections = {
     nav: "ships",
     description: {
       ru: "Теплоходы с открытыми палубами и банкетными залами для свадеб, корпоративов и других событий на воде.",
-      en: "Explore event boats with open decks and banquet rooms for weddings and corporate receptions.",
-      zh: "适合婚礼、私人庆典及企业活动的宴会船，配有开放式甲板和宴会厅。",
+      en: "Explore riverboats with open decks and banquet rooms for weddings and corporate receptions.",
+      zh: "适合婚礼、私人庆典及企业活动的游船，配有开放式甲板和宴会厅。",
     },
   },
   "arenda-parusnyh-yacht": {
@@ -107,7 +107,6 @@ const motorboats = examples("arenda-catera", [
   { slug: "montferrand", name: "Катер «Монферран»", capacity: 10, price: 26000 },
 ]);
 
-// The operator confirms seating capacity for each event layout.
 const ships = examples("arenda-teplohoda", [
   {
     slug: "siesta", name: "Теплоход «Сиеста»", capacity: 30, price: 14500,

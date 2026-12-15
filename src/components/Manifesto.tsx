@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { fleetContent, readLanding } from "@/lib/content";
+import { interfaceText, localized, type Language } from "@/data/locale";
 import { Reveal } from "./Reveal";
 
 const stats = [
-  { section: "arenda-yachty", label: "Яхты" },
-  { section: "arenda-catera", label: "Катера" },
-  { section: "arenda-teplohoda", label: "Теплоходы" },
+  { section: "arenda-yachty", label: "yachts" },
+  { section: "arenda-catera", label: "boats" },
+  { section: "arenda-teplohoda", label: "ships" },
 ] as const;
 
-export async function Manifesto() {
-  const { introTitle, introText } = await readLanding();
-  const counts = await Promise.all(stats.map(async stat => (await fleetContent(stat.section)).length));
+export async function Manifesto({ language = "ru" }: { language?: Language }) {
+  const { introTitle, introText } = await readLanding(language);
+  const counts = await Promise.all(stats.map(async stat => (await fleetContent(stat.section, language)).length));
   return (
     <section className="manifesto" id="intro">
       <Reveal>
@@ -28,8 +29,8 @@ export async function Manifesto() {
           {stats.map((s, i) => (
             <li key={s.label}>
               <Reveal delay={150 + i * 100}>
-                <Link href={"/" + s.section} prefetch={false}>
-                  <b>{counts[i]}</b><span>{s.label} →</span>
+                <Link href={localized(language, "/" + s.section)} prefetch={false}>
+                  <b>{counts[i]}</b><span>{interfaceText[language][s.label]} →</span>
                 </Link>
               </Reveal>
             </li>

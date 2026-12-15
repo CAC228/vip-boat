@@ -12,7 +12,6 @@ export function heroMediaType(value: string) {
   if (path.startsWith("/uploads/") && !uploaded.test(path)) return;
   if (videoSource(url)?.direct) return "video";
   if (imageFile.test(path)) return "photo";
-  // Image delivery services can use extensionless HTTPS paths.
   if (url.startsWith("https://") && !videoSource(url) && !path.split("/").pop()?.includes(".")) return "photo";
 }
 

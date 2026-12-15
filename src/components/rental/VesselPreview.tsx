@@ -12,7 +12,6 @@ const labels = {
 type Connection = EventTarget & { saveData?: boolean; effectiveType?: string };
 
 function play(video: HTMLVideoElement | null) {
-  // A browser can decline autoplay. The visitor can still use the play button.
   if (video?.paused) void video.play().catch(() => undefined);
 }
 
@@ -93,7 +92,6 @@ export function VesselPreview({ url, language }: { url: string; language: Langua
       setMode("pause");
       player.current.pause();
     } else {
-      // Keep the first manual play inside the user gesture on iOS.
       flushSync(() => { setMode("play"); setStarted(true); });
       play(player.current);
     }

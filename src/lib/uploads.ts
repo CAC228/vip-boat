@@ -36,7 +36,6 @@ async function library(query: string, requested?: number) {
     const page = Math.min(requested ?? 1, pages);
     const offset = (page - 1) * limit;
     const size = requested === undefined ? total : limit;
-    // Сначала совпадения имени файла, потом названия судна. Страница может пересекать границу.
     const items = offset < named ? await media.findMany({
       where: byName, select: fields, orderBy, skip: offset, take: size,
     }) : [];
@@ -76,7 +75,6 @@ export async function deleteUploadedPhoto(url: string) {
     if (reference) throw new Problem(409, "Фотография используется на сайте. Сначала уберите её из карточки или настроек.");
     await client.boatRecord.deleteMany({ where: { key } });
   });
-  // За время между транзакциями тот же файл могли снова загрузить.
   await withUploadGuards([key], async client => {
     const current = await client.boatRecord.findUnique({ where: { key }, select: { key: true } });
     if (current) return;
@@ -134,12 +132,6 @@ export async function upload(request: Request) {
       await file.close();
     }
     const hash = digest.digest("hex");
-    const db = await openStore();
-    const catalogMatch = await db.catalogMedia.findFirst({
-      where: { hashes: { hasSome: [hash, hash.slice(0, 24)] } }, orderBy: { url: "asc" },
-      select: { name: true, url: true, type: true, bytes: true },
-    });
-    if (catalogMatch) return { ...catalogMatch, createdAt: null, duplicate: true };
     if (!ext && /\.mp4$/i.test(name))
       throw new Problem(415, "Не удалось прочитать видеодорожку MP4. Проверьте исходный ролик или экспортируйте его в MP4 (H.264).");
     if (!ext) throw new Problem(415, "Поддерживаются JPG, PNG, WebP, MP4, WebM и PDF.");

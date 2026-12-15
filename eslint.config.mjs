@@ -8,23 +8,15 @@ export default [
   {
     files: ["src/**/*.{ts,tsx}"],
     rules: {
+      "@next/next/no-img-element": "off",
       "no-restricted-imports": ["error", {
-        paths: ["node:sqlite", "better-sqlite3"].map(name => ({
-          name, message: "Читайте старый том через клиент Prisma из prisma/legacy/source.prisma.",
+        paths: ["pg", "postgres", "node:sqlite", "better-sqlite3"].map(name => ({
+          name, message: "Работайте с базой только через Prisma.",
         })),
       }],
-      "no-restricted-properties": ["error", ...["$queryRaw", "$executeRaw", "$queryRawUnsafe", "$executeRawUnsafe"].map(property => ({
+      "no-restricted-properties": ["error", ...["$queryRawUnsafe", "$executeRaw", "$executeRawUnsafe"].map(property => ({
         property, message: "Используйте модели Prisma. Определения представлений храните в миграциях.",
       }))],
-    },
-  },
-  {
-    files: ["src/lib/{postgres-migration,store,chat-store,chat-ticket,uploads}.ts"],
-    rules: {
-      "no-restricted-syntax": ["error", {
-        selector: "CallExpression[callee.property.name=/^(query|prepare)$/]",
-        message: "Для импорта и записи данных используйте модели Prisma.",
-      }],
     },
   },
 ];

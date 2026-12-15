@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
-// Снимаем и нижний край строки. Подчёркивание может выходить за границу элемента.
 async function checkUnderline(page, target) {
   await target.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const before = await target.boundingBox();
@@ -47,7 +46,6 @@ test("hover underlines clear the descenders of contact numbers and model names",
     await expect(phone).toHaveCSS("text-decoration-line", "none");
     await page.locator("#site-contact .modal__close").focus();
     await page.keyboard.press("Tab");
-    // В стандартном профиле WebKit Tab пропускает ссылки.
     if (browserName === "webkit") await phone.focus();
     await expect(phone).toBeFocused();
     await expect(phone).toHaveCSS("outline-style", "solid");

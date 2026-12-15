@@ -15,7 +15,6 @@ function requestedSection(questions: string[]) {
   for (let i = questions.length - 1; i >= 0; i--) {
     const text = clean(questions[i]);
     if (/(?:любое судно|любой тип|тип не важен|без разницы|any vessel)/u.test(text)) return;
-    // В следующих репликах сохраняем только явно заданное ограничение.
     const strict = text.match(/(?:^| )(?:только|именно|only) (.+)$/u)?.[1];
     const request = strict ?? (i === questions.length - 1
       ? text.match(/(?:^| )(?:нужна|нужен|нужны|ищу|ищем|хочу|хотим|подбери(?:те)?|предложи(?:те)?|need|want|suggest) (.+)$/u)?.[1]
@@ -38,7 +37,6 @@ export function selectChatFleet(fleet: RentalVessel[], page: string, questions: 
   const focus = mentioned ?? fleet.find(vessel => vessel.href === page);
 
   if (guests) {
-    // Открытая карточка нужна для ответа о ней. Её категория сама по себе не ограничивает подбор.
     const section = requestedSection(questions);
     const price = (vessel: RentalVessel) => vessel.price || Number.MAX_SAFE_INTEGER;
     const choices = fleet.filter(vessel => vessel.capacity >= guests && (!section || vessel.section === section))

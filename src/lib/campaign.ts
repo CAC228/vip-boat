@@ -15,6 +15,6 @@ export function visitCampaign() {
   try {
     if (current.size) sessionStorage.setItem(sessionKey, current.toString());
     else return campaignParams(new URLSearchParams(sessionStorage.getItem(sessionKey) ?? ""));
-  } catch { /* The current URL still works when browser storage is disabled. */ }
+  } catch { }
   return current;
 }

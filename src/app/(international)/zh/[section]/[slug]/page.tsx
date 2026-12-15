@@ -1,6 +1,5 @@
-import Detail, { detailMetadata, generateStaticParams, type DetailProps } from "@/views/Detail";
-export { generateStaticParams };
-export const revalidate = 120;
+import Detail, { detailMetadata, type DetailProps } from "@/views/Detail";
+export const dynamic = "force-dynamic";
 
 export function generateMetadata({ params }: DetailProps) {
   return detailMetadata("zh", params);

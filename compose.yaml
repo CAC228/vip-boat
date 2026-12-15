@@ -19,10 +19,7 @@ services:
     image: ${VIP_BOAT_IMAGE:-vip-boat:local}
     build: .
     environment:
-      PGHOST: db
-      PGDATABASE: vip_boat
-      PGUSER: vip_boat
-      PGPASSWORD: ${VIP_BOAT_DB_PASSWORD}
+      DATABASE_URL: postgresql://vip_boat:${VIP_BOAT_DB_PASSWORD}@db:5432/vip_boat
       VIP_BOAT_ADMIN_PASSWORD: ${VIP_BOAT_ADMIN_PASSWORD:-}
       VIP_BOAT_SITE_URL: ${VIP_BOAT_SITE_URL:-http://localhost:${VIP_BOAT_PORT:-3000}}
       VIP_BOAT_NOTIFY_CHANNELS: ${VIP_BOAT_NOTIFY_CHANNELS:-}
@@ -33,6 +30,8 @@ services:
       VIP_BOAT_TELEGRAM_CHAT_ID: ${VIP_BOAT_TELEGRAM_CHAT_ID:-}
       VIP_BOAT_MAX_TOKEN: ${VIP_BOAT_MAX_TOKEN:-}
       VIP_BOAT_MAX_CHAT_ID: ${VIP_BOAT_MAX_CHAT_ID:-}
+      VIP_BOAT_MAX_USER_ID: ${VIP_BOAT_MAX_USER_ID:-}
+      VIP_BOAT_MAX_API_URL: ${VIP_BOAT_MAX_API_URL:-}
       VIP_BOAT_CHAT_AI_ENABLED: ${VIP_BOAT_CHAT_AI_ENABLED:-}
       GIGACHAT_AUTH_KEY: ${GIGACHAT_AUTH_KEY:-}
       GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-}
@@ -45,6 +44,7 @@ services:
       - "127.0.0.1:${VIP_BOAT_CHAT_WS_PORT:-3001}:${VIP_BOAT_CHAT_WS_PORT:-3001}"
     volumes:
       - site_data:/app/data
+      - site_media:/app/public/media
     depends_on:
       db:
         condition: service_healthy
@@ -52,3 +52,4 @@ services:
 volumes:
   postgres_data:
   site_data:
+  site_media:

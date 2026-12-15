@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { FeaturedLengthRibbon, type LengthRibbonHandle } from "./FeaturedLengthRibbon";
+import type { Language } from "@/data/locale";
+import { t } from "@/i18n/messages";
 
 type FeaturedSize = {
   length: string;
@@ -31,7 +33,8 @@ type Gesture = {
   dragged: boolean;
 };
 
-export function FeaturedBoatSelector({ sizes }: { sizes: FeaturedSize[] }) {
+export function FeaturedBoatSelector({ sizes, language = "ru" }: { sizes: FeaturedSize[]; language?: Language }) {
+  const copy = t(language).featured;
   const [active, setActive] = useState(0);
   const [pending, setPending] = useState<Selection | null>(null);
   const [failed, setFailed] = useState<Selection | null>(null);
@@ -187,7 +190,6 @@ export function FeaturedBoatSelector({ sizes }: { sizes: FeaturedSize[] }) {
     if (current.dragged && !reducedMotion()) {
       const steps = -current.dx / current.pixelsPerStep;
       const distance = Math.abs(steps);
-      // The tape continues to respond as a long swipe reaches the next position.
       const travel = distance <= .82 ? distance : .82 + .25 * (1 - Math.exp(-4 * (distance - .82)));
       showPosition(current.from + Math.sign(steps) * travel);
     }
@@ -218,7 +220,7 @@ export function FeaturedBoatSelector({ sizes }: { sizes: FeaturedSize[] }) {
           event.preventDefault();
           event.stopPropagation();
         }}>
-        <FeaturedLengthRibbon ref={ribbon} lengths={sizes.map(item => item.length)} onSelect={position => select(position, "step")}>
+        <FeaturedLengthRibbon ref={ribbon} lengths={sizes.map(item => item.length)} unit={copy.unit} onSelect={position => select(position, "step")}>
           {photos.map(index => {
             const item = sizes[index];
             const waiting = index !== visible;
@@ -228,8 +230,8 @@ export function FeaturedBoatSelector({ sizes }: { sizes: FeaturedSize[] }) {
           })}
         </FeaturedLengthRibbon>
         {count > 1 && <>
-          <div className="featured__meter absolute z-3 pointer-events-none" role="slider" tabIndex={0} aria-label="Длина яхты" aria-controls="featured-yachts"
-            aria-valuemin={1} aria-valuemax={count} aria-valuenow={visible + 1} aria-valuetext={size.length + " м"}
+          <div className="featured__meter absolute z-3 pointer-events-none" role="slider" tabIndex={0} aria-label={copy.length} aria-controls="featured-yachts"
+            aria-valuemin={1} aria-valuemax={count} aria-valuenow={visible + 1} aria-valuetext={size.length + " " + copy.unit}
             onKeyDown={event => {
               const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
               if (!direction && event.key !== "Home" && event.key !== "End") return;
@@ -239,27 +241,27 @@ export function FeaturedBoatSelector({ sizes }: { sizes: FeaturedSize[] }) {
               const target = direction ? Math.max(0, Math.min(count - 1, index + direction)) : event.key === "Home" ? 0 : count - 1;
               select(from + target - index, "instant");
             }} />
-          <button type="button" className="featured__arrow left-0" aria-label="Предыдущая длина"
+          <button type="button" className="featured__arrow left-0" aria-label={copy.previous}
             aria-controls="featured-yachts" onClick={event => select((request.current?.position ?? active) - 1, event.detail > 0 ? "step" : "instant")}>‹</button>
-          <button type="button" className="featured__arrow right-0" aria-label="Следующая длина"
+          <button type="button" className="featured__arrow right-0" aria-label={copy.next}
             aria-controls="featured-yachts" onClick={event => select((request.current?.position ?? active) + 1, event.detail > 0 ? "step" : "instant")}>›</button>
         </>}
-        {loading && <span className="featured__feedback absolute z-4 top-[9%] left-1/2 max-w-[62%] py-1.5 px-2.5 bg-[#174e57] text-white text-center" role="status">Загружаем фото…</span>}
+        {loading && <span className="featured__feedback absolute z-4 top-[9%] left-1/2 max-w-[62%] py-1.5 px-2.5 bg-[#174e57] text-white text-center" role="status">{copy.loading}</span>}
         {failed && <button className="featured__feedback absolute z-4 top-[9%] left-1/2 max-w-[62%] py-1.5 px-2.5 bg-[#174e57] text-white text-center" type="button"
-          onClick={event => select(failed.position, event.detail > 0 ? failed.motion : "instant")}>Повторить загрузку фото</button>}
+          onClick={event => select(failed.position, event.detail > 0 ? failed.motion : "instant")}>{copy.retry}</button>}
       </div>
       <section className="featured__info" id="featured-yachts" aria-labelledby="featured-length-heading">
-        {count > 1 && <p className="featured__gesture hidden">Смахните, чтобы изменить длину</p>}
-        <h3 id="featured-length-heading" aria-live="polite">Длина {size.length} м</h3>
-        <ul className="featured__matches list-none m-0 p-0 border-t border-t-rule" aria-label="Подходящие яхты">
+        {count > 1 && <p className="featured__gesture hidden">{copy.swipe}</p>}
+        <h3 id="featured-length-heading" aria-live="polite">{copy.heading} {size.length} {copy.unit}</h3>
+        <ul className="featured__matches list-none m-0 p-0 border-t border-t-rule" aria-label={copy.matches}>
           {size.yachts.map(boat => (
             <li key={boat.slug}>
               <Link className="featured__match grid items-center min-h-12 py-[11px]" href={boat.href} prefetch={false}>
                 <span className="featured__match-name wrap-anywhere">{boat.name}</span>
                 <span className="featured__match-arrow text-brand-hover" aria-hidden="true">→</span>
                 <span className="featured__match-details flex flex-wrap items-baseline text-[13px]">
-                  <span className="featured__meta">до {boat.capacity} чел.</span>
-                  <span className="featured__price font-[650]">{boat.priceOld && <s>{boat.priceOld}</s>}от {boat.price} / час</span>
+                  <span className="featured__meta">{copy.upTo(boat.capacity)}</span>
+                  <span className="featured__price font-[650]">{boat.priceOld && <s>{boat.priceOld}</s>}{copy.from(boat.price)}</span>
                 </span>
               </Link>
             </li>

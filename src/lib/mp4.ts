@@ -2,7 +2,6 @@ import type { FileHandle } from "node:fs/promises";
 
 const trackPath = ["moov", "trak", "mdia"];
 
-// MP4 exporters can put the movie index after the media, and use different ftyp brands.
 export async function hasMp4Video(file: FileHandle, bytes: number) {
   const window = Buffer.allocUnsafe(8192);
   let windowStart = 0;
@@ -15,7 +14,6 @@ export async function hasMp4Video(file: FileHandle, bytes: number) {
     while (position < end) {
       const remaining = end - position;
       if (remaining < 8) return false;
-      // 16 bytes cover an extended box header, 12 more cover the handler type.
       const needed = Math.min(28, remaining);
       if (position < windowStart || position + needed > windowEnd) {
         const { bytesRead } = await file.read(window, 0, Math.min(window.length, bytes - position), position);

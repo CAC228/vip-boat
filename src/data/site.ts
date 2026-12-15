@@ -1,10 +1,3 @@
-/**
- * Данные взяты с главной страницы vip-boat.ru (сохранённая копия от 22.11.2026).
- * Всё, что можно править руками, лежит здесь и в boats.ts.
- *
- * Варианты фотографий из облака сайта сохранены в public/media.
- */
-
 export const site = {
   name: "Vip Boat",
   fullName: "Vip Boat — аренда и продажа яхт, катеров и теплоходов в Санкт-Петербурге",
@@ -13,7 +6,6 @@ export const site = {
   city: "Санкт-Петербург",
   phone: "+7 964 333-36-36",
   phoneHref: "tel:+79643333636",
-  // На сайте e-mail и адрес офиса не указаны — добавьте при необходимости.
   email: "",
   socials: [
     { label: "Telegram", href: "https://t.me/pavloydkzd" },
@@ -36,12 +28,10 @@ export const site = {
 
 export type Link = { label: string; href: string };
 
-/** Верхнее меню сайта (как на vip-boat.ru) */
 export const topNav: Link[] = [
   { label: "Круизы", href: "/cruises" },
   { label: "Кейтеринг", href: "/catering" },
 ];
-/** Категории каталога — те же, что на vip-boat.ru */
 export type Category = Link & { count?: number; image: string };
 
 export const categories: Category[] = [
@@ -49,13 +39,11 @@ export const categories: Category[] = [
   { label: "Аренда катера в СПб", href: "/arenda-catera", image: "_Maxum.webp" },
   { label: "Аренда теплохода в СПб", href: "/arenda-teplohoda", image: "Аренда теплохода альта 45.webp" },
   { label: "Парусные яхты", href: "/arenda-parusnyh-yacht", image: "hero" },
-  // Новый раздел, которого не было на старом сайте.
   { label: "Продажа яхт", href: "/prodazha-yacht", image: "Яхта Princess 68.webp" },
   { label: "Маршруты", href: "/routes", image: "Маршруты по каналам .webp" },
   { label: "Мероприятия", href: "/events", image: "arenda_katera.webp" },
 ];
 
-/** Главное меню в шапке (как у образца: аренда / продажа) */
 export const mainNav: Link[] = [
   { label: "Яхты", href: "/arenda-yachty" },
   { label: "Катера", href: "/arenda-catera" },
@@ -63,12 +51,6 @@ export const mainNav: Link[] = [
   { label: "Продажа яхт", href: "/prodazha-yacht" },
 ];
 
-/**
- * Блок «Продажа яхт». ЧЕРНОВОЙ текст: на vip-boat.ru раздела продажи не было,
- * поэтому формулировки и шаги ниже — заготовка, замените их своими.
- * Когда появятся реальные предложения, добавьте их в saleListings
- * (название, характеристики, цена, ссылка, имя файла фото) — они выведутся карточками.
- */
 export const sale = {
   kicker: "Продажа яхт",
   title: ["купить", "яхту"],
@@ -81,12 +63,23 @@ export const sale = {
   ],
 };
 
-export type SaleListing = { name: string; meta: string; price: string; href: string; image: string };
+export const saleCategories = {
+  "motor-yachts": "Моторные яхты",
+  boats: "Катера",
+  sailing: "Парусные яхты",
+} as const;
+export type SaleCategory = keyof typeof saleCategories;
+export type SaleCopy = { name?: string; meta?: string; price?: string; description?: string; specifications?: string[] };
+export type SaleListing = {
+  name: string; meta: string; price: string; href: string; image: string; category?: SaleCategory;
+  builder?: string; model?: string; year?: number; length?: number; priceEur?: number;
+  description?: string; specifications?: string[]; photos?: string[]; interiorPhotos?: string[];
+  deckPlans?: { title: string; titleEn?: string; titleZh?: string; photo: string }[]; videoLink?: string;
+  en?: SaleCopy; zh?: SaleCopy;
+};
 export const saleListings: SaleListing[] = [
-  // { name: "Название яхты", meta: "Верфь · 19 м · 2018", price: "от 0 €", href: "/prodazha-yacht/slug", image: "файл.webp" },
 ];
 
-/** Дополнительные разделы из меню «Популярный выбор» / «Каталог услуг» */
 export const extraNav: Link[] = [
   { label: "Фотосессия на яхте", href: "/fotosessiya-na-yachte" },
   { label: "Новости", href: "/news" },

@@ -18,7 +18,6 @@ async function swipe(page, track, vertical = false) {
       await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(step)] });
       await delay(35);
     }
-    // Release a stationary finger so this exercises one deliberate swipe, without a fling.
     await delay(140);
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } finally {

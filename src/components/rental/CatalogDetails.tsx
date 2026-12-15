@@ -4,10 +4,16 @@ import type { ReactNode } from "react";
 import { fullSizePhoto, responsivePhoto } from "@/lib/media";
 import { publicMediaUrl } from "@/lib/media-urls";
 import { Photo } from "../Photo";
+import { t } from "@/i18n/messages";
 import { DescriptionDisclosure } from "./DescriptionDisclosure";
 
 function linkUrl(value: string) {
   return value === "/" ? value : publicMediaUrl(value);
+}
+
+function strong(text: string, key: number) {
+  if (!text.includes("**")) return [text];
+  return text.split(/\*\*([^*\n]+)\*\*/g).map((part, index) => index % 2 ? <strong key={key + "-" + index}>{part}</strong> : part);
 }
 
 function inline(text: string) {
@@ -15,13 +21,13 @@ function inline(text: string) {
   let start = 0;
   for (const match of text.matchAll(/\[([^\]\n]+)\]\(([^)\n]+)\)/g)) {
     const url = linkUrl(match[2]);
-    nodes.push(text.slice(start, match.index), url ? <a key={match.index} href={url}>{match[1]}</a> : match[1]);
+    nodes.push(...strong(text.slice(start, match.index), start), url ? <a key={match.index} href={url}>{match[1]}</a> : match[1]);
     start = match.index + match[0].length;
   }
-  return [...nodes, text.slice(start)];
+  return [...nodes, ...strong(text.slice(start), start)];
 }
 
-function description(body: string) {
+export function description(body: string, illustration = "Иллюстрация к описанию") {
   const result: ReactNode[] = [];
   let list: ReactNode[] = [], kind = "", start = 1;
   function flush() {
@@ -44,7 +50,7 @@ function description(body: string) {
     const image = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(line);
     const key = result.length;
     if (image && (responsivePhoto(image[2], "") || publicMediaUrl(image[2]))) {
-      result.push(<figure key={key}><a href={fullSizePhoto(image[2])}><Photo src={image[2]} label={image[1] || "Иллюстрация к описанию"} sizes="(max-width: 760px) 94vw, 760px" /></a></figure>);
+      result.push(<figure key={key}><a href={fullSizePhoto(image[2])}><Photo src={image[2]} label={image[1] || illustration} sizes="(max-width: 760px) 94vw, 760px" /></a></figure>);
     } else if (line.startsWith("### ")) result.push(<h3 key={key}>{inline(line.slice(4))}</h3>);
     else result.push(<p key={key}>{inline(line)}</p>);
   }
@@ -62,7 +68,6 @@ function splitDescription(body: string) {
       return [lines.slice(0, i).join("\n"), lines.slice(i).join("\n")];
     if (!prose) continue;
     if (line.length > 700) {
-      // Keep inline links intact, even when the introduction is a single long paragraph.
       const cut = [...line.matchAll(/\[[^\]]*\]\([^)]+\)|\s+/g)].find(match => match.index >= 440 && /^\s/.test(match[0]));
       if (cut && line.length - cut.index > 100)
         return [[...lines.slice(0, i), line.slice(0, cut.index)].join("\n"),
@@ -74,17 +79,29 @@ function splitDescription(body: string) {
   return [body];
 }
 
+const headings = {
+  ru: { body: "Подробное описание", specifications: "Характеристики", faq: "Вопросы и ответы" },
+  en: { body: "Full description", specifications: "Specifications", faq: "Questions and answers" },
+  zh: { body: "详细介绍", specifications: "参数", faq: "常见问题" },
+};
+
 export function CatalogDetails({ item, language, vessel = false }: { item: CatalogCopy; language: Language; vessel?: boolean }) {
-  const { bodyRu: body, faqRu: faq, materials, guestReviews } = item;
-  const specifications = vessel ? undefined : item.specifications;
-  if (language !== "ru" || !(body || faq || specifications?.length || materials?.length || guestReviews?.length)) return null;
+  const foreign = language === "ru" ? undefined : item[language];
+  if (language !== "ru" && !foreign) return null;
+  const body = foreign ? foreign.body?.trim() || undefined : item.bodyRu;
+  const faq = foreign ? foreign.faq?.trim() || undefined : item.faqRu;
+  const materials = foreign ? undefined : item.materials;
+  const guestReviews = foreign ? undefined : item.guestReviews;
+  const specifications = vessel ? undefined : foreign ? foreign.specifications : item.specifications;
+  const labels = headings[language];
+  if (!(body || faq || specifications?.length || materials?.length || guestReviews?.length)) return null;
   const [intro, more] = body && vessel ? splitDescription(body) : [body];
-  return <section className="catalog-details max-w-[78ch] wrap-anywhere">
-    {intro && <><h2 className="vessel-section-title">Подробное описание</h2>{description(intro)}
-      {more && <DescriptionDisclosure>{description(more)}</DescriptionDisclosure>}</>}
-    {Boolean(specifications?.length) && <><h2 className="vessel-section-title">Характеристики</h2>
+  return <section className="catalog-details max-w-[78ch] wrap-anywhere" lang={language}>
+    {intro && <><h2 className="vessel-section-title">{labels.body}</h2>{description(intro, t(language).details.illustration)}
+      {more && <DescriptionDisclosure language={language}>{description(more, t(language).details.illustration)}</DescriptionDisclosure>}</>}
+    {Boolean(specifications?.length) && <><h2 className="vessel-section-title">{labels.specifications}</h2>
       <ul>{specifications?.map((value, i) => <li key={i}>{value}</li>)}</ul></>}
-    {faq && <><h2 className="vessel-section-title">Вопросы и ответы</h2>{faq.trim().split(/\r?\n\s*\r?\n/).map((entry, i) => {
+    {faq && <><h2 className="vessel-section-title">{labels.faq}</h2>{faq.trim().split(/\r?\n\s*\r?\n/).map((entry, i) => {
       const [question, ...lines] = entry.split(/\r?\n/);
       return lines.length ? <details key={i}><summary>{question}</summary><p>{lines.join(" ")}</p></details> : <p key={i}>{question}</p>;
     })}</>}

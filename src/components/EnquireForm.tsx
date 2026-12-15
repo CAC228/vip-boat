@@ -5,6 +5,7 @@ import { consentDocuments, enquiryText, pastRentalDateText } from "@/data/enquir
 import { interfaceText, type Language } from "@/data/locale";
 import { rub } from "@/lib/img";
 import { visitCampaign } from "@/lib/campaign";
+import { t } from "@/i18n/messages";
 
 import type { RentalSelection } from "@/lib/estimate";
 
@@ -37,6 +38,7 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
   const copy = interfaceText[language];
   const labels = quoteText[language];
   const submission = enquiryText[language];
+  const owners = t(language).owners;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,15 +98,15 @@ export function EnquireForm({ language = "ru", note, quote, owner = false }: {
       <label><span>{copy.name}</span><input name="name" type="text" required pattern={".*\\S.*"} maxLength={80} autoComplete="off" /></label>
       <label><span>{copy.phone}</span><input name="contact" type="text" required pattern={".*\\S.*"} maxLength={120} autoComplete="off" spellCheck={false} /></label>
       {owner && <div className="owner-fields grid grid-cols-2 gap-3">
-        <label><span>Название судна</span><input name="boat" required maxLength={100} /></label>
-        <label><span>Тип судна</span><select name="type" required defaultValue="">
-          <option value="" disabled>Выберите тип</option>
-          <option>Моторная яхта</option><option>Парусная яхта</option><option>Катер</option><option>Теплоход</option><option>Другое</option>
+        <label><span>{owners.boat}</span><input name="boat" required maxLength={100} /></label>
+        <label><span>{owners.type}</span><select name="type" required defaultValue="">
+          <option value="" disabled>{owners.chooseType}</option>
+          {Object.entries(owners.types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        <label><span>Вместимость</span><input name="capacity" type="number" min="1" max="9999999" step="1" required /></label>
-        <label><span>Базовый причал</span><input name="pier" required maxLength={150} /></label>
-        <label><span>Тариф аренды</span><input name="rate" maxLength={80} /></label>
-        <label><span>Ссылка на фото и описание</span><input name="photos" type="url" maxLength={800} /></label>
+        <label><span>{owners.capacity}</span><input name="capacity" type="number" min="1" max="9999999" step="1" required /></label>
+        <label><span>{owners.pier}</span><input name="pier" required maxLength={150} /></label>
+        <label><span>{owners.rate}</span><input name="rate" maxLength={80} /></label>
+        <label><span>{owners.photos}</span><input name="photos" type="url" maxLength={800} /></label>
       </div>}
       <label><span>{copy.message} <small>{labels.optional}</small></span><textarea name="message" rows={note ? 4 : 2} defaultValue={note} maxLength={800} /></label>
       <div className="grid gap-2">

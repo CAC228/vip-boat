@@ -14,6 +14,7 @@ import { Photo } from "@/components/Photo";
 import { enquiryText } from "@/data/enquiries";
 import { editorialContent, fleetPaths, readMediaSettings, readSite } from "@/lib/content";
 import { FavoritesList } from "@/components/rental/Favorites";
+import { socialLabel, t } from "@/i18n/messages";
 
 export type SectionProps = { params: Promise<{ section: string }> };
 
@@ -22,8 +23,8 @@ function isSupplementary(value: string): value is keyof typeof supplementary {
 }
 
 export function sectionParams(language: Language) {
-  const sections = [...Object.keys(editorial), "contacts", "spasibo", "izbrannoe"];
-  if (language === "ru") sections.push(...Object.keys(supplementary), ...Object.keys(documents));
+  const sections = [...Object.keys(editorial), "contacts", "spasibo", "izbrannoe", "prodazha-yacht", "sudovladeltsam"];
+  if (language === "ru") sections.push("fotosessiya-na-yachte", "news", ...Object.keys(documents));
   return sections.map((section) => ({ section }));
 }
 
@@ -63,24 +64,31 @@ async function SectionContent({ language, params }: SectionProps & { language: L
       <div className="interior-content contact-page">
         <a href={site.phoneHref}>{site.phone}</a>
         {site.email && <a href={"mailto:" + site.email}>{site.email}</a>}
-        <p>{site.legal.owner}</p>
-        <div className="editorial-actions">{site.socials.slice(0, 2).map(item => <a key={item.label} className="link-arrow" href={item.href}>{item.label} ↗</a>)}</div>
+        {language === "ru" && <p>{site.legal.owner}</p>}
+        <div className="editorial-actions">{site.socials.slice(0, 2).map(item => <a key={item.label} className="link-arrow" href={item.href}>{socialLabel(item.label, language)} ↗</a>)}</div>
       </div>
     </>
   );
-  if (language !== "ru") notFound();
+  const pages = t(language).pages;
   if (section === "sudovladeltsam") return (
     <>
-      <InteriorHeading home={home} title={supplementary.sudovladeltsam.title} subtitle={supplementary.sudovladeltsam.description} />
+      <InteriorHeading home={home} title={pages.sudovladeltsam.title} subtitle={pages.sudovladeltsam.description} />
       <section className="interior-content owners grid">
         <div>
-          <h2 className="h2">Добавить судно</h2>
-          <p>Расскажите о судне, вместимости, причале и условиях аренды. Если есть галерея или видео, приложите ссылку. Мы свяжемся с вами и согласуем публикацию.</p>
+          <h2 className="h2">{t(language).owners.title}</h2>
+          <p>{t(language).owners.text}</p>
         </div>
-        <EnquireForm owner />
+        <EnquireForm owner language={language} />
       </section>
     </>
   );
+  if (section === "prodazha-yacht") return (
+    <>
+      <InteriorHeading home={home} title={pages["prodazha-yacht"].title} subtitle={pages["prodazha-yacht"].description} />
+      <SaleSection language={language} />
+    </>
+  );
+  if (language !== "ru") notFound();
   if (Object.hasOwn(documents, section)) {
     const url = (await readMediaSettings()).documents?.[section];
     if (url) redirect(url);
@@ -101,7 +109,7 @@ async function SectionContent({ language, params }: SectionProps & { language: L
   return (
     <>
       <InteriorHeading title={page.title} subtitle={page.description} />
-      {section === "prodazha-yacht" ? <SaleSection /> : section === "news" ? (
+      {section === "news" ? (
         <div className="interior-content"><p>Публикаций пока нет.</p></div>
       ) : (
         <div className="interior-content">

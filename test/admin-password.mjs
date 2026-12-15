@@ -40,7 +40,7 @@ export async function verifyInitialPassword({base, data, password, database}) {
     assert.ok(!(await readdir(data)).includes(files[0]));
     assert.equal((await access(base, "admin")).status,401);
     assert.equal((await access(base, password)).status,200);
-    const stored = (await database.pool.query("SELECT payload FROM vip_boat_records WHERE key='private/admin-password'")).rows[0].payload;
+    const stored = (await database.db.boatRecord.findUniqueOrThrow({ where: { key: "private/admin-password" } })).payload;
     assert.deepEqual(Object.keys(stored).sort(), ["hash","salt"]);
     assert.ok(!JSON.stringify(stored).includes(password));
     const next = await browser.newPage({httpCredentials:{username:"admin",password}});

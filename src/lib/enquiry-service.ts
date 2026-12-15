@@ -9,6 +9,7 @@ import { Problem } from "./management";
 import { enabledChannels } from "./notification-channels";
 import { priorEnquiry, saveEnquiry } from "./store";
 import { campaignParams } from "./campaign";
+import { log } from "./log";
 
 const quoteInput = z.object({
   slug,
@@ -125,7 +126,10 @@ export async function acceptEnquiry(form: URLSearchParams, idempotencyKey: strin
     .update(JSON.stringify([v, campaign]))
     .digest("hex");
   const existing = await priorEnquiry(idempotencyKey, fingerprint);
-  if (existing) return existing;
+  if (existing) {
+    log("info", "enquiry.repeated", { id: existing });
+    return existing;
+  }
   const estimate =
     v.estimate && (await quote(v.estimate.selection ? v.estimate : await oldQuote(v.estimate)));
   const createdAt = new Date();
@@ -154,5 +158,11 @@ export async function acceptEnquiry(form: URLSearchParams, idempotencyKey: strin
         }
       : {}),
   };
-  return saveEnquiry(value, idempotencyKey, fingerprint, enabledChannels());
+  const channels = enabledChannels();
+  const saved = await saveEnquiry(value, idempotencyKey, fingerprint, channels);
+  log(channels.length ? "info" : "warn", "enquiry.saved", {
+    id: saved, kind: v.kind ?? "charter", vessel: estimate ? estimate.vessel : undefined, channels,
+    hint: channels.length ? undefined : "VIP_BOAT_NOTIFY_CHANNELS is empty: nothing will be sent",
+  });
+  return saved;
 }

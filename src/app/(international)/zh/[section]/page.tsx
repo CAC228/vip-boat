@@ -1,10 +1,6 @@
-import Section, { sectionMetadata, sectionParams, type SectionProps } from "@/views/Section";
+import Section, { sectionMetadata, type SectionProps } from "@/views/Section";
 
-export const revalidate = 120;
-
-export function generateStaticParams() {
-  return sectionParams("zh");
-}
+export const dynamic = "force-dynamic";
 
 export function generateMetadata({ params }: Pick<SectionProps, "params">) {
   return sectionMetadata("zh", params);

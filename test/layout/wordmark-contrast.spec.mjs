@@ -16,9 +16,7 @@ test("the home header keeps the page visible around the white logo plate", async
   const clip = { x: 0, y: 0, width: Math.floor(bar.width), height: Math.floor(bar.height) };
 
   const sampleHeader = async (style) => {
-    // В WebKit атрибут шапки меняется раньше, чем отрисуется новый градиент.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    // У края на полпикселя WebKit при уменьшении снимка подмешивает цвет фона.
     const png = await page.screenshot({ style, scale: "device", clip });
     const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const scale = info.width / clip.width;
@@ -30,7 +28,6 @@ test("the home header keeps the page visible around the white logo plate", async
     return { pixel, devicePixel, scale, png };
   };
   const { devicePixel, scale, png } = await sampleHeader();
-  // Проверяем обе кромки по всей высоте, включая стык белой рамки и SVG.
   for (const edge of ["left", "right"]) {
     let minChannel = 255;
     for (let dx = 1; dx < 3 * scale; dx++) {
@@ -46,7 +43,6 @@ test("the home header keeps the page visible around the white logo plate", async
   const intro = page.locator(".manifesto");
   await intro.evaluate(section => section.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect(header).toHaveAttribute("data-past-hero", "");
-  // Край фото над плашкой должен выглядеть так же, как при скрытой шапке.
   const checkBackground = async () => {
     const { pixel } = await sampleHeader();
     const { pixel: pagePixel } = await sampleHeader(".header { opacity: 0 !important }");
@@ -60,7 +56,6 @@ test("the home header keeps the page visible around the white logo plate", async
       expect(pixel(x, plate.y + 3)).toEqual([255, 255, 255]);
     }
   };
-  // При переходе по якорю scroll-margin оставляет над секцией белую полосу категорий.
   for (const position of ["anchor", "section top"]) {
     if (position === "section top") {
       await intro.evaluate(section => scrollBy({ top: section.getBoundingClientRect().top, behavior: "instant" }));
@@ -81,7 +76,6 @@ test("the home header keeps the page visible around the white logo plate", async
 });
 
 test("home navigation resets when scrolling back through the exact hero boundary", async ({ page }) => {
-  // При такой высоте край первого экрана попадает на целый пиксель.
   await page.setViewportSize({ width: page.viewportSize().width, height: 920 });
   await page.goto("/");
   const header = page.getByRole("banner");
@@ -110,7 +104,6 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
   const logo = page.locator(".header-logo");
   await expect(logo).toHaveAttribute("data-cutout-ready", "");
   const plate = await logo.boundingBox();
-  // Give both ends of the page enough scroll range for an independent compositor scroll.
   await page.addStyleTag({ content: "body::after{content:'';display:block;height:100vh;flex:none}" });
   if (scene === "footer") {
     await expect.poll(() => page.locator(".footer__phone").evaluate(async (phone, top) => {
@@ -127,7 +120,6 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
     });
   }
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  // Touch scrolling can move the page before the main thread gets its next frame.
   await page.evaluate(() => { window.holdWordmarkScroll = true; });
   const crop = { x: Math.ceil(plate.x + 5), y: 0, width: Math.floor(plate.width - 10), height: Math.ceil(plate.y + plate.height + 80) };
   const captured = async () => {
@@ -171,7 +163,6 @@ for (const scene of ["catalog", "footer"]) test("the " + scene + " keeps the wor
         longestStrip = Math.max(longestStrip, run);
       }
     }
-    // Text antialiasing can differ around individual strokes. A leaked brush spans the plate.
     expect(longestStrip, "no visible strip above or below the logo").toBeLessThan(crop.width / 8);
   }
 });
@@ -225,7 +216,6 @@ test("the logo inverts only overlapping type and dark UI, including where both c
   });
   await page.goto("/", { waitUntil: "networkidle" });
   const logo = page.getByRole("banner").getByRole("link", { name: "Vip Boat", exact: true });
-  // Wait for the header to hydrate before inserting a scene into the page.
   await expect(logo).toHaveAttribute("data-cutout-ready", "");
   const solid = 0x142830;
   const photo = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#142830" } }).png().toBuffer();
@@ -268,9 +258,7 @@ test("the logo inverts only overlapping type and dark UI, including where both c
       });
     }
     await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
-    // Let WebKit settle after the scroll and capture both layers, including on busy workers.
     await expect(async () => {
-      // Read the original page glyphs at precisely the same location.
       const unpaint = await page.addStyleTag({ content: ".header {opacity:0!important;transition:none!important}" });
       await expect(page.getByRole("banner")).toHaveCSS("opacity", "0");
       const backdrop = await sample();
@@ -283,7 +271,6 @@ test("the logo inverts only overlapping type and dark UI, including where both c
       for (let y = 2; y < height - 2; y++) {
         for (let x = 2; x < width - 2; x++) {
           const i = (y * width + x) * channels;
-          // Two opposite backgrounds distinguish a fully open letter from its anti-aliased rim.
           if (reference.data.readUIntBE(i, 3) !== solid || lightReference.data.readUIntBE(i, 3) !== (0xffffff ^ solid)) continue;
           if (Math.abs(x - width / 2) < 4) continue;
           const raw = backdrop.data.readUIntBE(i, 3);
@@ -295,7 +282,6 @@ test("the logo inverts only overlapping type and dark UI, including where both c
           totals[source]++;
           if (source === "surface") {
             const r = observed >> 16, g = (observed >> 8) & 255, b = observed & 255;
-            // A dark teal surface becomes warm ink with at least 4.5:1 contrast on white.
             if (r > g && g > b && b > (solid & 255) && r <= 118) matches.surface++;
             continue;
           }

@@ -1,9 +1,11 @@
 import { readLanding } from "@/lib/content";
+import type { Language } from "@/data/locale";
+import { t } from "@/i18n/messages";
 import { MediaCarousel } from "./MediaCarousel";
 import { Photo } from "./Photo";
 
-export async function Reasons() {
-  const { reasons } = await readLanding();
+export async function Reasons({ language = "ru" }: { language?: Language }) {
+  const { reasons } = await readLanding(language);
   if (!reasons.length) return null;
   const frames = reasons.map(r => (
         <article key={r.first + r.second} className="reason grid min-h-[80vh] border-t border-t-rule">
@@ -23,7 +25,7 @@ export async function Reasons() {
   ));
   return (
     <section className="reasons">
-      <MediaCarousel frames={frames} label="Прогулки с Vip Boat" className="reason-carousel" autoplay pauseOnHover={false} />
+      <MediaCarousel frames={frames} label={t(language).home.reasonsLabel} language={language} className="reason-carousel" autoplay pauseOnHover={false} />
     </section>
   );
 }

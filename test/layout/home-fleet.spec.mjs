@@ -28,7 +28,6 @@ async function cardLayout(page, path) {
   });
 }
 
-// Включаем границы сеток описания и карточек, затем сужаем то же окно.
 const listingWidths = [
   320, 360, 375, 390, 430, 560, 561, 699, 700, 767, 768, 860, 861,
   960, 1024, 1100, 1199, 1200, 1280, 1366, 1440, 1536, 1600, 1760, 1920, 2560,
@@ -172,7 +171,6 @@ async function checkCardSpacing(page, path, widths) {
 }
 
 test("vessel names stay below the photos across the rental catalogs", async ({ page, isMobile }) => {
-  // При смене числа колонок WebKit может оставить прежнюю высоту строки с фото.
   const widths = isMobile ? [page.viewportSize().width] : [390, 1440, 767, 768, 1280];
   for (const path of [
     "/arenda-catera?size=all",
@@ -286,8 +284,6 @@ test("the letters reveal a photograph without an outline and stay filled on plai
       const left = x < width / 2;
       if (a === (left ? blue : orange) && b === (left ? orange : blue)) cutout[left ? 0 : 1]++;
       if (a === 0xffffff && b === 0xffffff) paper++;
-      // The photograph and white paper both have a green channel of at least 107.
-      // Any darker rim around the cutouts would introduce a third color.
       if (Math.min(first.data[offset + 1], second.data[offset + 1]) < 105) outline++;
       if (a !== b && white.readUIntBE(offset, 3) === 0x1f2b2e) filled++;
     }
@@ -302,7 +298,6 @@ test("the letters reveal a photograph without an outline and stay filled on plai
     const edge = await pixelsOn("#19313c");
     const { width, height, channels } = edge.info;
     const redAt = (x, y) => edge.data[(y * width + x) * channels];
-    // Both slices cross the plate from border to border, clear of the letters.
     const row = Array.from({ length: width }, (_, x) => redAt(x, 4));
     const column = Array.from({ length: height }, (_, y) => redAt(width - 5, y));
     for (const line of [row, column]) {
@@ -338,7 +333,6 @@ test("the first screen keeps its layout as scripts and fonts arrive", async ({ p
     await page.goto("/", { waitUntil: "commit" });
     await expect(pause).toBeVisible();
     await expect(page.getByRole("banner")).toHaveCSS("color", "rgb(255, 255, 255)");
-    // Let the browser paint the fallback on a slow first visit.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 300))));
     first = await geometry();
   } finally {

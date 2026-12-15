@@ -40,7 +40,6 @@ export function meetsVesselFilter(vessel: RentalVessel, filter: string) {
 export function similarVessels(vessel: RentalVessel, fleet: RentalVessel[]) {
   const features = vesselFilters[vessel.section].filter(({ id }) =>
     id !== "large-group" && meetsVesselFilter(vessel, id));
-  // Compare features within similar party sizes, including large passenger ships.
   const capacityStep = Math.max(2, Math.ceil(vessel.capacity / 4));
   const index = fleet.findIndex(item => item.slug === vessel.slug);
   const ordered = index < 0 ? fleet : [...fleet.slice(index + 1), ...fleet.slice(0, index)];

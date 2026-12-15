@@ -11,7 +11,7 @@ import type { ChatMessage } from "./chat-types";
 async function reply(source: string, messages: ChatMessage[]) {
   const sections = Object.keys(fleetSections) as FleetSection[];
   const [site, prompt, fleets, routes, cruises, catering, calculators] = await Promise.all([
-    readSite(), chatPrompt(), Promise.all(sections.map(fleetContent)),
+    readSite(), chatPrompt(), Promise.all(sections.map(section => fleetContent(section))),
     editorialContent("routes"), editorialContent("cruises"), editorialContent("catering"),
     Promise.all(sections.map(calculatorFor)),
   ]);
@@ -28,7 +28,7 @@ async function reply(source: string, messages: ChatMessage[]) {
   const data = {
     company: site.name, city: site.city, phone: site.phone, email: site.email || undefined, page: source,
     contacts: localized(language, "/contacts"), requestedGuests: guests, askedVessel: focus && describe(focus),
-    booking: "В карточке судна выберите «Рассчитать аренду», укажите дату, гостей и услуги, затем нажмите «Продолжить к заявке». Доступность, посадку и итоговую стоимость подтверждает менеджер.",
+    booking: "В карточке судна выберите «Калькулятор аренды», укажите дату, гостей и услуги, затем нажмите «Продолжить к заявке». Доступность, посадку и итоговую стоимость подтверждает менеджер.",
     servicePages: {
       routes: localized(language, "/routes"), cruises: localized(language, "/cruises"), catering: localized(language, "/catering"),
     },

@@ -10,6 +10,7 @@ const labels = {
 };
 const interval = 5500;
 const photoTimeout = 12000;
+const fadeDuration = 800;
 type Slide = { index: number; key: string; external?: boolean };
 
 export function MediaCarousel({ frames, label, language = "ru", autoplay = false, pauseOnHover = true, initialIndex = 0, onSlideChange, className = "", backgroundVideos, fallback, showLoading = true }: {
@@ -36,6 +37,8 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
   const [reduced, setReduced] = useState(true);
   const [saveData, setSaveData] = useState(false);
   const [clipIssue, setClipIssue] = useState<{ key: string; failed: boolean } | null>(null);
+  const [leaving, setLeaving] = useState<Slide | null>(null);
+  const shown = useRef<Slide | null>(null);
   const player = useRef<HTMLVideoElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const candidate = useRef<HTMLDivElement>(null);
@@ -63,6 +66,16 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
 
   useLayoutEffect(() => { onSlideChange?.(displayed); }, [displayed, onSlideChange]);
 
+  const visibleSlide = previous ?? { index: target, key };
+  useLayoutEffect(() => {
+    const last = shown.current;
+    shown.current = { index: visibleSlide.index, key: visibleSlide.key };
+    if (!last || last.key === visibleSlide.key || reduced || !autoplay) return;
+    setLeaving(last);
+    const timer = window.setTimeout(() => setLeaving(current => current?.key === last.key ? null : current), fadeDuration);
+    return () => window.clearTimeout(timer);
+  }, [visibleSlide.key, visibleSlide.index, reduced, autoplay]);
+
   useLayoutEffect(() => {
     if (!backgroundVideos) return;
     if (root.current?.hasAttribute("data-media-started")) {
@@ -78,7 +91,6 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
     let active = true;
     let decoding = false;
     let settled = false;
-    // A video's poster is optional. Its play button can be used without the poster.
     const images = Array.from(layer.querySelectorAll("img")).filter(img => !img.closest(".external-media"));
     if (loadOnRequest) images.forEach(img => { img.loading = "eager"; });
     const current = () => active && !settled && candidate.current === layer;
@@ -90,7 +102,6 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
     };
     const check = (event?: Event) => {
       if (decoding || !current() || images.some(img => !img.complete)) return;
-      // В WebKit у отложенного фото complete бывает true ещё до выбора источника из srcset.
       if (event?.type !== "error" && images.some(img => img.loading === "lazy" && !img.currentSrc)) return;
       if (images.some(img => !img.naturalWidth)) { rejected(); return; }
       decoding = true;
@@ -104,7 +115,6 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
       }, () => {
         if (!current()) return;
         decoding = false;
-        // A responsive source can change while decoding after a resize or rotation.
         if (images.some((img, i) => img.currentSrc !== sources[i])) check();
         else rejected();
       });
@@ -222,20 +232,22 @@ export function MediaCarousel({ frames, label, language = "ru", autoplay = false
         if (Date.now() - swipedAt.current < 400) event.preventDefault();
         else if (autoplay && event.target.closest(".external-media")) setRotation("stopped");
       }}>
-      {(previous ? [previous, request] : [request]).map(slide => {
+      {(previous ? [previous, request] : leaving && leaving.key !== key && leaving.index < count ? [leaving, request] : [request]).map(slide => {
         const incoming = slide.key === key;
         const hidden = incoming && Boolean(previous);
-        // Keep a video's poster while loading a photo, but release the player immediately.
+        const fading = !previous && Boolean(leaving) && !incoming;
         const poster = !incoming && previous?.external === true;
+        const slideClip = incoming ? clip : backgroundVideos?.[slide.index];
         return <div key={poster ? "poster-" + slide.key : slide.key} ref={incoming ? candidate : undefined} className="media-carousel__frame h-full"
-          data-pending={hidden || undefined} inert={hidden || poster} aria-hidden={hidden || poster || undefined}>
+          data-pending={hidden || undefined} data-leaving={fading || undefined} data-entering={incoming && !previous && leaving ? "" : undefined}
+          inert={hidden || poster || fading} aria-hidden={hidden || poster || fading || undefined}>
           {frames[slide.index]}
           {incoming && failed && !previous && fallback && <div className="media-carousel__fallback">{fallback}</div>}
-          {incoming && clip && <video ref={attachPlayer} className="hero__video" data-src={clip} muted playsInline loop={count === 1} suppressHydrationWarning
+          {slideClip && <video ref={incoming ? attachPlayer : undefined} className="hero__video" data-src={slideClip} muted playsInline loop={count === 1} suppressHydrationWarning
             preload="none" aria-hidden="true"
             onPlaying={event => { event.currentTarget.dataset.visible = ""; }}
-            onError={event => { delete event.currentTarget.dataset.visible; setClipIssue({ key, failed: true }); }}
-            onEnded={() => { if (!stopped && !reduced && count > 1) step(1); else setRotation("stopped"); }} />}
+            onError={incoming ? event => { delete event.currentTarget.dataset.visible; setClipIssue({ key, failed: true }); } : undefined}
+            onEnded={incoming ? () => { if (!stopped && !reduced && count > 1) step(1); else setRotation("stopped"); } : undefined} />}
         </div>;
       })}
       {((failed && !clip) || (pending && loadOnRequest)) && (

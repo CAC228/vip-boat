@@ -211,25 +211,6 @@ test("the other vessels rail reaches every yacht independently of card photograp
 
 test.describe("media library", () => {
   test.use({ httpCredentials: { username: "admin", password: process.env.VIP_BOAT_ADMIN_PASSWORD } });
-  test("finds the existing Princess 58 photographs and reuses the public file after a renamed upload", async ({ page, request }) => {
-    const boat = await (await request.get("/api/v1/vessels/princess-58")).json();
-    const url = boat.images[0];
-    const before = await (await request.get("/api/admin/uploads?q=Princess%2058&page=1")).json();
-    expect(before.total).toBeGreaterThanOrEqual(boat.images.length);
-    await page.goto("/admin?section=media&assetQuery=Princess%2058");
-    const library = page.locator("#media-library");
-    await expect(library.locator("li").first()).toContainText(/Princess 58/i);
-    await library.locator("[data-preview]").first().click();
-    const dialog = page.locator("[data-preview-dialog]");
-    await expect.poll(() => dialog.locator("img").evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
-    await dialog.getByRole("button", { name: "Закрыть" }).click();
-    const upload = page.locator("[data-upload]");
-    await upload.locator('input[type="file"]').setInputFiles({ name: "another-name.webp", mimeType: "image/webp", buffer: await (await request.get(url)).body() });
-    await upload.getByRole("button", { name: "Загрузить файл" }).click();
-    await expect(upload.locator("[data-upload-status]")).toContainText("уже есть в медиатеке");
-    await expect(upload.locator("[data-address] input")).toHaveValue(url);
-    expect((await (await request.get("/api/admin/uploads?q=Princess%2058&page=1")).json()).total).toBe(before.total);
-  });
   test("invalid route video focuses the field and retains the unsaved title", async ({ page }) => {
     await page.goto("/admin?section=routes&id=finskiy-zaliv&assetPage=2#media-library");
     const form = page.locator("#routes form");

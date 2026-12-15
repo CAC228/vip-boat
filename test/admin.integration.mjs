@@ -4,17 +4,16 @@ import { verifyCalculatorProfiles } from "./calculator-profiles.mjs";
 import { verifySeoCatalog } from "./seo-catalog.mjs";
 import { verifyHeroMedia } from "./hero-media.mjs";
 import { verifyVesselRates } from "./vessel-rates.mjs";
-import { testDatabase } from "./postgres.mjs";
+import { testDatabase } from "./database.mjs";
 import { verifyInitialPassword, verifyPasswordRotation } from "./admin-password.mjs";
 import { verifyChat } from "./chat.mjs";
 import { mockGigaChat } from "./fixtures/mock-gigachat.mjs";
 import { verifyFleetAndPhotoControls } from "./fleet-admin.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -30,7 +29,6 @@ let initialPassword = "";
 const auth = { Authorization: "Basic " + Buffer.from("admin:" + password).toString("base64") };
 const smtpMessages = [];
 const smtp = createServer((socket) => {
-  // Restarting the fixture can disconnect a sender before it completes the SMTP session.
   socket.on("error", error => {
     if (error.code !== "ECONNRESET" && error.code !== "EPIPE") throw error;
   });
@@ -161,22 +159,10 @@ try {
     mkdir(join(data, "vessels"), { recursive: true }),
     mkdir(join(data, "leads"), { recursive: true }),
   ]);
-  await writeFile(join(data, "vessels/meridian-381.json"), JSON.stringify(legacy));
-  // Проверяем клиент SQLite внутри standalone-сборки и возврат к JSON на пустом томе.
-  const sqlite = new DatabaseSync(join(data, "vip-boat.sqlite"));
-  sqlite.close();
-  const leadFile = join(data, "leads/" + leadId + ".json");
-  await writeFile(leadFile, "{");
-  await assert.rejects(start(""), /Local server failed to start/);
-  assert.equal(child.exitCode, 1, "Failed migration must stop the production server");
-  assert.match(errors, /"stage":"import-legacy"/);
-  assert.match(errors, /"code":"DB_JSON"/);
-  assert.doesNotMatch(errors, /postgres(ql)?:\/\//i);
-  await writeFile(leadFile, JSON.stringify(legacyLead));
-  await start("");
-  const imported = await database.pool.query("SELECT payload FROM vip_boat_records WHERE key=$1", ["leads/" + leadId]);
-  assert.deepEqual(imported.rows[0]?.payload, legacyLead, "Startup must import the old volume before the first data request");
-  await stop();
+  await database.db.boatRecord.createMany({ data: [
+    { key: "vessels/meridian-381", payload: legacy, revision: 1 },
+    { key: "leads/" + leadId, payload: legacyLead, revision: 1 },
+  ] });
   await start();
   await verifyInitialPassword({base, data, password, database});
   for (const path of ["/admin", "/api/admin/vessels", "/api/admin/enquiries", "/api/admin/uploads"]) {
@@ -229,8 +215,7 @@ try {
   boat = await json(fleet + "/demo-boat", "PATCH", { published: true }, version(boat.revision));
   assert.ok((await (await call("/arenda-catera/demo-boat")).text()).includes(fields.name));
   assert.ok((await (await call("/sitemap.xml")).text()).includes("/arenda-catera/demo-boat"));
-  await database.pool.query("INSERT INTO vip_boat_records (key,payload,revision) VALUES ($1,$2,1)",
-    ["settings/pricing", JSON.stringify({peak:1.75,decor:9123})]);
+  await database.db.boatRecord.create({ data: { key: "settings/pricing", payload: { peak: 1.75, decor: 9123 }, revision: 1 } });
   const v = await json("/api/admin/pricing");
   assert.equal(v.peak,1.75);
   assert.equal(v.extras.find(s=>s.id==="decor").price,9123);
@@ -255,7 +240,7 @@ try {
   };
   const retryHeaders = { "Idempotency-Key": randomUUID() };
   const past = { ...quote, selection: { ...selection, date: "2001-01-01" } };
-  const countLeads = async () => (await database.pool.query("SELECT count(*) FROM vip_boat_records WHERE key LIKE 'leads/%'")).rows[0].count;
+  const countLeads = () => database.db.boatRecord.count({ where: { key: { startsWith: "leads/" } } });
   const countBefore = await countLeads();
   assert.equal((await call("/api/v1/estimate", "POST", past)).status, 422);
   const invalid = await call("/api/v1/enquiries", "POST", { ...input, estimate: past });
@@ -529,7 +514,6 @@ try {
   await start();
   assert.equal((await json(privateLead + testId)).status, "done");
   assert.ok(await json("/api/v1/vessels/demo-boat"));
-  assert.equal(await readFile(join(data, "vessels/meridian-381.json"), "utf8"), JSON.stringify(legacy));
   boat = await json(fleet + "/demo-boat", "DELETE", undefined, version(boat.revision));
   assert.equal((await call("/arenda-catera/demo-boat")).status, 404);
   assert.ok(!(await (await call("/sitemap.xml")).text()).includes("/arenda-catera/demo-boat"));

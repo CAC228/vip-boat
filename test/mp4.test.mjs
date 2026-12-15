@@ -25,7 +25,6 @@ test("a video with leading padding and its index after media data is an MP4", as
   const movieSize = source.readUInt32BE(brandSize);
   assert.equal(source.toString("latin1", brandSize + 4, brandSize + 8), "moov");
   const movie = source.subarray(brandSize, brandSize + movieSize);
-  // Keep the original media offsets while moving the index to the end of the file.
   const padding = Buffer.alloc(movieSize);
   padding.writeUInt32BE(1);
   padding.write("free", 4);

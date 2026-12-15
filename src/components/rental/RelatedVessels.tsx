@@ -23,7 +23,6 @@ function visibleRange(list: HTMLUListElement, count: number) {
 function scrollToCard(list: HTMLUListElement, index: number, behavior: ScrollBehavior = "instant") {
   const card = list.children[index];
   if (!card) return;
-  // Относительная прокрутка останавливается на первой карточке при scroll-snap-stop: always.
   const left = list.scrollLeft + card.getBoundingClientRect().left - list.getBoundingClientRect().left;
   list.scrollTo({ left, behavior });
 }
@@ -49,7 +48,6 @@ export function RelatedVessels({ title, language, count, children }: {
       if (resized && touch.matches) scrollToCard(list, selected);
       const current = visibleRange(list, count);
       if (!current) return;
-      // В конце ленты после поворота выбранное судно может стать третьим в ряду.
       if (!resized && current.start !== firstVisible) selected = current.start;
       width = list.clientWidth;
       firstVisible = current.start;

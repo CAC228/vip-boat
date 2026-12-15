@@ -10,7 +10,6 @@
 @source "../views/**/*.tsx";
 @source "./**/*.tsx";
 
-/* Сохраняем включительные границы мобильных макетов. */
 @custom-variant compact (@media (max-width: 1100px));
 @custom-variant tablet (@media (max-width: 860px));
 @custom-variant phone (@media (max-width: 560px));

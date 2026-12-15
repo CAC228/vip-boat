@@ -37,7 +37,7 @@ test.describe("Rental dates in St Petersburg", () => {
 test("Back dismisses the estimate on California, Forward restores it and the next Back reaches the yacht list", async ({ page }) => {
   await page.goto(catalog);
   await page.locator('[data-vessel="kalifornia-62"] .card__body').click();
-  const opener = page.getByRole("button", { name: /Рассчитать аренду/ });
+  const opener = page.getByRole("button", { name: /Калькулятор аренды/ });
   const drawer = page.locator("#estimate-drawer");
   await opener.click();
   await drawer.getByLabel("Часов", { exact: true }).selectOption("4");

@@ -43,7 +43,6 @@ export function FavoriteButton({ href, language }: { href: string; language: Lan
         localStorage.setItem(key, JSON.stringify(active ? saved.filter(value => value !== href) : [...saved, href]));
         window.dispatchEvent(new Event(change));
       } catch {
-        // The current browser may block persistent storage.
       }
     }}>{active ? copy[language].saved : copy[language].save}</button>
   );

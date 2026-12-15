@@ -1,4 +1,4 @@
-import { categoryRates, hourlyRate, type VesselRates } from "./vessel-rates.ts";
+import { categoryRates, hourlyRate, isWeekend, seasonOf, withinHours, type VesselRates } from "./vessel-rates.ts";
 
 export type CateringOption = "none" | "buffet" | "banquet";
 export type ServiceUnit = "booking" | "hour" | "guest";
@@ -12,7 +12,22 @@ export type ExtraService = {
   enabled: boolean;
 };
 
+export type MinHoursRule = {
+  days: "all" | "weekend";
+  period: "any" | "season" | "peak";
+  fromHour: number;
+  toHour: number;
+  hours: number;
+};
+
+export const riverboatMinHours: MinHoursRule[] = [
+  { days: "weekend", period: "any", fromHour: 0, toHour: 24, hours: 4 },
+  { days: "all", period: "any", fromHour: 18, toHour: 8, hours: 4 },
+];
+
 export type CalculatorConfig = {
+  rates?: VesselRates | null;
+  minHoursRules?: MinHoursRule[];
   minHours: number;
   maxHours: number;
   peak: number;
@@ -130,6 +145,25 @@ export function cateringCapacity(vessel: RentalPricing, format: CateringOption) 
   return Math.min(vessel.capacity, vessel.configuration?.[format] ?? vessel.capacity);
 }
 
+export function calculatorRates(config: RentalCalculator) {
+  return config.rentalRates ?? categoryRates(config);
+}
+
+export function minimumHours(config: RentalCalculator, date: string, hour: number) {
+  let minimum = config.minHours;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return minimum;
+  const rates = calculatorRates(config);
+  const season = seasonOf(date, rates);
+  for (const rule of config.minHoursRules ?? []) {
+    if (rule.days === "weekend" && !isWeekend(date)) continue;
+    if (rule.period === "peak" && season !== "peak") continue;
+    if (rule.period === "season" && season !== "peak" && season !== "summer") continue;
+    if (!withinHours(hour, rule.fromHour, rule.toHour)) continue;
+    minimum = Math.max(minimum, rule.hours);
+  }
+  return Math.min(minimum, config.maxHours);
+}
+
 export function estimateRental(
   vessel: RentalPricing,
   selection: RentalSelection,
@@ -142,7 +176,7 @@ export function estimateRental(
     hour < 0 ||
     hour > 23 ||
     !Number.isInteger(hours) ||
-    hours < config.minHours ||
+    hours < minimumHours(config, date, hour) ||
     hours > config.maxHours ||
     !Number.isInteger(guests) ||
     guests < 1 ||
@@ -163,7 +197,7 @@ export function estimateRental(
     return { id, label, en, zh, unit, unitPrice, quantity, price: unitPrice * quantity };
   });
   firstHour.setUTCHours(hour);
-  const rates = config.rentalRates ?? categoryRates(config);
+  const rates = calculatorRates(config);
   let hire = 0;
   for (let offset = 0; offset < hours; offset++) {
     hire += hourlyRate(vessel.price, new Date(firstHour.getTime() + offset * 3600000), rates);

@@ -7,12 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-// Журнал старых импортов. Новые миграции ведёт Prisma Migrate.
-model LegacyMigration {
-  version Int @id
-  @@map("vip_boat_migrations")
-}
-
 model BoatRecord {
   key      String @id
   payload  Json
@@ -31,18 +25,6 @@ model Delivery {
   @@map("vip_boat_deliveries")
 }
 
-model CatalogMedia {
-  url    String   @id
-  name   String
-  type   String
-  bytes  Int
-  hashes String[]
-  titles String
-  @@index([hashes], type: Gin, map: "vip_boat_catalog_media_hashes")
-  @@map("vip_boat_catalog_media")
-}
-
-// Строки существуют только внутри транзакции, которая меняет файл или ссылку на него.
 model UploadGuard {
   key String @id
   @@map("vip_boat_upload_guards")

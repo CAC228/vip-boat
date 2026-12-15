@@ -5,6 +5,7 @@ import { forwardRef, useId, useImperativeHandle, useState, type ReactNode } from
 export type LengthRibbonHandle = { moveTo: (position: number) => void };
 type Props = {
   lengths: string[];
+  unit?: string;
   onSelect: (position: number) => void;
   children: ReactNode;
 };
@@ -60,7 +61,6 @@ function markPose(offset: number, behind: boolean) {
   const x = coordinate(baseline.x, t);
   const y = coordinate(baseline.y, t);
   const right = offset > 0;
-  // The text stays upright on both sides of the ribbon.
   const flip = behind === right ? -1 : 1;
   const angle = Math.atan2(y.tangent * flip, Math.abs(x.tangent)) * 180 / Math.PI;
   const approach = Math.max(0, 1 - distance / 1.55);
@@ -77,7 +77,7 @@ function markPose(offset: number, behind: boolean) {
 }
 
 export const FeaturedLengthRibbon = forwardRef<LengthRibbonHandle, Props>(function FeaturedLengthRibbon(
-  { lengths, onSelect, children }, ref,
+  { lengths, unit = "м", onSelect, children }, ref,
 ) {
   const id = useId();
   const [position, setPosition] = useState(0);
@@ -126,7 +126,7 @@ export const FeaturedLengthRibbon = forwardRef<LengthRibbonHandle, Props>(functi
                   data-distance={Math.min(3, Math.round(distance))}
                   data-selected={!behind && step === centre ? "" : undefined}
                   onClick={behind ? undefined : () => onSelect(step)}>
-                  {lengths[index]}<tspan className="featured__unit"> м</tspan>
+                  {lengths[index]}<tspan className="featured__unit"> {unit}</tspan>
                 </text>
                 <path className="featured__ribbon-tick stroke-[#52716c] opacity-45" d="M 0 5 v 5" />
               </g>

@@ -3,6 +3,7 @@ import { enquiryText, pastRentalDateText } from "@/data/enquiries";
 import { acceptEnquiry, PastRentalDate } from "@/lib/enquiry-service";
 import { Problem, fields, problem } from "@/lib/management";
 import { readBody, readUrlEncoded } from "@/lib/urlencoded";
+import { errorInfo, log } from "@/lib/log";
 
 export async function POST(request: Request) {
   const json = request.headers.get("content-type")?.split(";")[0] === "application/json";
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
     const locale = form.get("language") ?? "";
     language = isLanguage(locale) ? locale : "ru";
     form.set("language", language);
+    log("info", "enquiry.received", { json, language, fields: [...new Set(form.keys())].sort() });
+    if (form.get("website")?.trim()) log("warn", "enquiry.ignored", { reason: "hidden website field is filled (spam trap or browser autofill)" });
     const id = form.get("website")?.trim()
       ? undefined
       : await acceptEnquiry(form, request.headers.get("idempotency-key"));
@@ -44,6 +47,7 @@ export async function POST(request: Request) {
       return wantsJson ? Response.json({ code: "past_date", error: message }, { status: 422 }) : new Response(message, { status: 422 });
     }
     const failure = problem(error);
+    log(failure.status >= 500 ? "error" : "warn", "enquiry.rejected", { status: failure.status, detail: failure.message, ...(failure.status >= 500 ? errorInfo(error) : {}) });
     const status = !json && failure.status === 422 ? 400 : failure.status;
     return wantsJson
       ? Response.json(
